@@ -175,6 +175,21 @@ namespace Shooter.Presentation.View
                 (carry.Z * sprint + 0.010f * crouch * hip - 0.07f * wall * hip) * amp);
         }
 
+        /// <summary>ADR-147: the wall-lowering part of <see cref="PositionOffset"/> alone (metres).</summary>
+        public Float3 WallPositionOffset(float ads, bool reducedMotion)
+        {
+            float hip = 1f - Math.Clamp(ads, 0f, 1f), amp = reducedMotion ? 0.4f : 1f;
+            return new Float3(0.012f * wall * hip * amp, -0.05f * wall * hip * amp, -0.07f * wall * hip * amp);
+        }
+
+        /// <summary>ADR-147: the wall-lowering part of <see cref="RotationDegrees"/> alone (degrees).</summary>
+        public Float3 WallRotationDegrees(float ads, bool reducedMotion)
+        {
+            if (reducedMotion) return default;
+            float hip = 1f - Math.Clamp(ads, 0f, 1f);
+            return new Float3(28f * wall * hip, -8f * wall * hip, 0f);
+        }
+
         /// <summary>Weapon Euler offset (degrees). Rotation fades fully at ADS so the optic stays aligned.</summary>
         public Float3 RotationDegrees(byte slot, float ads, bool reducedMotion)
         {

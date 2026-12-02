@@ -71,6 +71,30 @@ internal sealed class ShooterViewPoseStage : IDisposable
     }
 
     /// <summary>Re-poses the shown weapon (after a tuning change) without respawning it.</summary>
+    /// <summary>The sight the shown rifle carries (the armory choice in the game); null for the factory sight.</summary>
+    public void SetSight(string? sight) =>
+        presentation.SightReader = sight == null ? null : (Func<EntityId, DefinitionId>)(_ => new DefinitionId("sights/" + sight));
+
+    /// <summary>Game-like frames: 60 Hz steps.</summary>
+    public void SettleRealtime(bool ads, int frames)
+    {
+        if (snapshot == null) return;
+        for (int i = 0; i < frames; i++)
+            presentation.Sync(snapshot, lifecycle, null, 0, shown, ads, 1f / 60f, Array.Empty<CombatEvent>(), tick++);
+    }
+
+    /// <summary>Starts a 150-tick reload and plays it at 60 Hz up to <paramref name="fraction"/> of its window.</summary>
+    public void Reload(float fraction)
+    {
+        if (snapshot == null) return;
+        var state = lifecycle.State;
+        var reload = new CombatEvent(new EventId(1, tick, shown, 1), CombatEventKind.ReloadStarted, shown, default, new ActionPayload(state.ActiveWeaponSlot, tick, tick + 150));
+        lifecycle.State = new Shooter.Game.Contracts.ActorLifecycleState(shown, 1, true, 100, default, 0, 0, state.ActiveWeaponSlot, 30, 90, WeaponAction.Reloading, state.ActiveWeaponDefinition);
+        int frames = (int)(150 * fraction);
+        for (int i = 0; i < frames; i++)
+            presentation.Sync(snapshot, lifecycle, null, 0, shown, false, 1f / 60f, i == 0 ? new[] { reload } : Array.Empty<CombatEvent>(), tick++);
+    }
+
     public void Settle(bool ads, int frames = 3)
     {
         if (snapshot == null) return;
@@ -239,9 +263,11 @@ public static class ShooterViewPoseSweep
                 string[] views = { "view" };
                 bool native = false;
                 foreach (var licensed in LicensedViewPack.All) licensed.ResetFraming();
+                stage.SetSight(null);
                 foreach (var token in tokens.Skip(2))
                 {
                     if (token == "native") { native = true; continue; } // the definition's own pose, no override
+                    if (token.StartsWith("sight=", StringComparison.Ordinal)) { stage.SetSight(token.Substring(6)); continue; }
                     // ADR-145 licensed view model hip framing.
                     var licensedPack = LicensedViewPack.For(new DefinitionId("weapons/" + weapon));
                     if (licensedPack != null && token.StartsWith("lbias=", StringComparison.Ordinal)) { licensedPack.HipOffset = ParseVector(token.Substring(6)); continue; }
@@ -271,6 +297,9 @@ public static class ShooterViewPoseSweep
                         case "grip": ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.42f, -.2f, .32f), new Vector3(.06f, -.2f, .34f)); break;
                         case "fov100": stage.SetFov(100f); stage.Settle(false); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SetFov(80f); stage.Settle(false); break;
                         case "ads": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Settle(false, 12); break;
+                        case "adsrt": stage.SettleRealtime(true, 60); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SettleRealtime(false, 60); break;
+                        case "reload30": stage.Reload(.3f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
+                        case "reload60": stage.Reload(.6f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "adsright": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.75f, -.15f, .45f), new Vector3(0f, -.08f, .25f)); stage.Settle(false, 12); break;
                         case "adsleft": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(-.75f, .05f, .2f), new Vector3(0f, -.05f, .15f)); stage.Settle(false, 12); break;
                         default: throw new FormatException("unknown view " + view);

@@ -124,6 +124,9 @@ namespace Shooter.Simulation.Tests.View
             Assert.True(pose.RotationDegrees(0, 0f, false).X > 20f, "muzzle down");
             Assert.True(pose.PositionOffset(0, 0f, false).Y < -.04f && pose.PositionOffset(0, 0f, false).Z < -.05f, "pulled down and back");
             Assert.Equal(0f, pose.RotationDegrees(0, 1f, false).X, 4);
+            // ADR-147: the wall terms alone, so a licensed reload can take them back out.
+            Assert.True(pose.WallRotationDegrees(0f, false).X > 20f && pose.WallPositionOffset(0f, false).Y < -.04f);
+            Assert.Equal(0f, pose.WallRotationDegrees(1f, false).X, 4);
             var clear = new FirstPersonLocomotionInput(false, true, false, false, 0f, 0f, 0f);
             for (int i = 0; i < 90; i++) pose.Step(clear, 1f / 60f, 0f, false, 0f, 0f);
             Assert.Equal(0f, pose.WallBlend);

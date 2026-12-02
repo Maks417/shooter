@@ -23,11 +23,19 @@ The owner asked for the M4 pack after the elbow fix. Recorded in [ADR-147](../..
 - `Test-SourceProvenance.ps1` PASS.
 - IL2CPP client build PASS (`build-client-20261202T192354408Z-01df52f3`); map-load smoke PASS (`smoke-client-20261202T192650946Z-88216c24`).
 
+**Real-client recordings** (owner approved; `Tools/Record-ViewModel.ps1` with the native map cache):
+- **`client-ak47`:** ADS was off the sight line. `SampleAnimation` does not pose the clips in a player; measurements now go through the Playables graph.
+- **`client-ak47-2` and `client-m4a1`:** both rifles aim on the crosshair; the M4's muzzle flash sits at its muzzle. Both lost the gun during reload at the wall the bot run sprints into.
+- **`client-ak47-3`:** the reload shows at the wall. Idle and sprint at the wall still hid the gun, so licensed packs now keep half the wall lowering. Verified by EditMode 143/143 (`tests-editmode-20261202T202342344Z-e34c8a05`), the build (`build-client-20261202T202840519Z-c238f82d`) and the map-load smoke (`smoke-client-20261202T202944789Z-d8385d41`), but **not yet recorded**.
+
+During the M4 recording the armory primary was switched to the M4A1 and then restored.
+
 **Pending:**
-- a real-client recording (fire, reload, empty reload, draw);
+- a recording of the half wall lowering;
 - owner review in play;
 - GPU time at Low;
 - the AK pack's gun-mesh credit;
+- sight choices are ignored by the licensed guns (they show their iron sights, while the ADS FOV follows the chosen sight);
 - not in an installer.
 
 ## ADR-146 bent support elbows — 2026-12-02

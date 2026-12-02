@@ -1014,7 +1014,8 @@ namespace Shooter.Presentation.Rig
                         moveRotation.Z - carryRotation.z * sprintBlend * hipShare);
                     licensedView.Step(new LicensedViewInput(dtSeconds, adsPresent, locomotionInput.HorizontalSpeed, sprintBlend,
                         localHandling.IsSwitching ? -1f : reload, localHandling.EquipBlend, localHandling.IsSwitching, localShotPulse, magazineEmpty),
-                        fpsCamera!.transform, layerOffset, layerRotation);
+                        fpsCamera!.transform, layerOffset, layerRotation,
+                        V(localLocomotion.WallPositionOffset(adsPresent, reducedMotion)), V(localLocomotion.WallRotationDegrees(adsPresent, reducedMotion)));
                     var licensedRenderers = licensedView.Renderers;
                     for (int r = 0; r < licensedRenderers.Count; r++) ApplyAmbient(licensedRenderers[r], visibility, true);
                     fpArms?.SetArmVisible(0, false); fpArms?.SetArmVisible(1, false);

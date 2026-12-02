@@ -2885,6 +2885,13 @@ Date 2026-12-02. **Context.** After the AK pilot (ADR-145) and the elbow fix (AD
   - GPU time at Low;
   - not in an installer.
 
+**In-player verification (same day, `Tools/Record-ViewModel.ps1`).** The first real-client recording found three faults the editor renders could not:
+1. **ADS off the sight line in the player.** The camera-bone, bore and front-sight measurements posed the rig with `AnimationClip.SampleAnimation`, which does not pose these clips in a player build, so the player measured the bind pose. The measurements now pose the rig through the same hand-evaluated Playables graph that plays the clips. The recording after the fix shows the AK and M4 sights on the crosshair.
+2. **Gun lost during reload at a wall.** The game's wall lowering (28° down, 5 cm down, 7 cm back) stacked on the reload clip's own motion. A licensed view model now takes the lowering back out while a reload or equip clip plays. The recording after the fix shows the AK reload in view at the wall.
+3. **Gun lost when idle or sprinting at a wall.** The lowering was tuned for the procedural guns. A licensed gun sits lower and magnified, so it keeps only half (`LicensedViewModel.WallLoweringRemoved` 0.5). This last change passed EditMode, the build and the map-load smoke, but is **not yet seen in the player**.
+
+Recordings: `Artifacts/visual-design/adr-147-m4-pilot/client-ak47` (before the fixes), `client-ak47-2` and `client-m4a1` (measurement fix), `client-ak47-3` (wall-during-action fix). The bot run sprints the player into a wall, so later steps face it.
+
 Rollback: remove `LicensedViewPack.M4a1` from `LicensedViewPack.All` (the M4A1 returns to the procedural gun and IK).
 
 Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-147-licensed-m4a1--2026-12-02).

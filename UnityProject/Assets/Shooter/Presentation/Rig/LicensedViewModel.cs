@@ -143,6 +143,8 @@ namespace Shooter.Presentation.Rig
     public sealed class LicensedViewModel : IDisposable
     {
         public static bool Supports(DefinitionId weapon) => LicensedViewPack.For(weapon) != null;
+        /// <summary>Share of the game's wall lowering a licensed view model takes back out at rest (ADR-147).</summary>
+        public const float WallLoweringRemoved = .5f;
 
         public LicensedViewPack Pack { get; }
         public LicensedWeaponRig Rig { get; }
@@ -180,26 +182,8 @@ namespace Shooter.Presentation.Rig
                 var clip = pack.Clips[role];
                 if (clip != null && !Rig.Clips.ContainsKey(clip)) throw new InvalidOperationException("ADR-145: " + pack.Weapon + " clip missing: " + clip);
             }
-            string idle = pack.ClipFor(LicensedClipRole.Idle);
-            Rig.Sample(idle, 0f);
-            var root = Rig.Root.transform;
-            var cameraBone = Rig.CameraBone ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no camera bone " + pack.CameraBone);
-            // The pack's character faces its root +Z; the camera bone's view in its own frame, measured at rest.
-            viewToBone = Quaternion.Inverse(cameraBone.rotation) * Quaternion.LookRotation(root.forward, root.up);
-            weaponBone = Rig.Bone(pack.WeaponBone) ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no weapon bone " + pack.WeaponBone);
-            muzzleLocal = MeasureMuzzle(root.forward, root.up, out var boreLocal, out var frontSightLocal);
-            // ADS: the pack's camera bone is not on the sight line. In the aimed clip (or the idle when there is none), find
-            // the bore and the front sight in the eye's frame and record the turn and shift that lay the bore along the view
-            // with the post on it.
-            Rig.Sample(pack.ClipFor(LicensedClipRole.IdleAim), 0f);
-            var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
-            var boreEye = eye * (weaponBone.rotation * boreLocal);
-            var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
-            adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
-            var turned = adsRotation * frontEye;
-            adsOffset = new Vector3(-turned.x, -turned.y, 0f);
-            Rig.Sample(idle, 0f);
-            Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, pack.UpperArmFrom);
+            // The graph is built first: measurements pose the rig through it, which works in players as well as the
+            // editor (AnimationClip.SampleAnimation does not pose these clips at runtime).
             graph = PlayableGraph.Create("ADR-145 " + pack.Weapon);
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             // Unity's fake null defeats "??" on components.
@@ -233,11 +217,39 @@ namespace Shooter.Presentation.Rig
             foreach (var held in new[] { LicensedClipRole.Idle, LicensedClipRole.Walk, LicensedClipRole.Run, LicensedClipRole.IdleAim, LicensedClipRole.WalkAim })
                 loops[input[(int)held]] = true;
             output.SetSourcePlayable(mixer);
-            mixer.SetInputWeight(input[(int)LicensedClipRole.Idle], 1f);
-            graph.Evaluate(0f);
+
+            PoseAt(LicensedClipRole.Idle);
+            var root = Rig.Root.transform;
+            var cameraBone = Rig.CameraBone ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no camera bone " + pack.CameraBone);
+            // The pack's character faces its root +Z; the camera bone's view in its own frame, measured at rest.
+            viewToBone = Quaternion.Inverse(cameraBone.rotation) * Quaternion.LookRotation(root.forward, root.up);
+            weaponBone = Rig.Bone(pack.WeaponBone) ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no weapon bone " + pack.WeaponBone);
+            muzzleLocal = MeasureMuzzle(root.forward, root.up, out var boreLocal, out var frontSightLocal);
+            // ADS: the pack's camera bone is not on the sight line. In the aimed clip (or the idle when there is none), find
+            // the bore and the front sight in the eye's frame and record the turn and shift that lay the bore along the view
+            // with the post on it.
+            PoseAt(LicensedClipRole.IdleAim);
+            var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
+            var boreEye = eye * (weaponBone.rotation * boreLocal);
+            var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
+            adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
+            var turned = adsRotation * frontEye;
+            adsOffset = new Vector3(-turned.x, -turned.y, 0f);
+            PoseAt(LicensedClipRole.Idle);
+            Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, pack.UpperArmFrom);
+            PoseAt(LicensedClipRole.Idle);
             renderers.AddRange(Rig.Renderers);
             renderers.AddRange(Arms.Renderers[0]);
             renderers.AddRange(Arms.Renderers[1]);
+        }
+
+        /// <summary>Poses the rig at the start of one role's clip through the graph (measurements; any rig pose).</summary>
+        private void PoseAt(LicensedClipRole role)
+        {
+            int index = input[(int)role];
+            for (int i = 0; i < playables.Length; i++) mixer.SetInputWeight(i, i == index ? 1f : 0f);
+            playables[index].SetTime(0);
+            graph.Evaluate(0f);
         }
 
         private FirstPersonSkinFollower.Arm DriverArm(string s)
@@ -287,7 +299,10 @@ namespace Shooter.Presentation.Rig
 
         /// <summary>Plays one frame and places the rig: the camera bone on <paramref name="camera"/>, then the cosmetic
         /// layers (<paramref name="layerOffset"/> metres, <paramref name="layerRotation"/>) in the camera's frame.</summary>
-        public void Step(in LicensedViewInput input, Transform camera, Vector3 layerOffset, Quaternion layerRotation)
+        /// <param name="wallOffset">The wall-lowering part of <paramref name="layerOffset"/>, and <paramref name="wallEuler"/> of the
+        /// rotation: taken back out while a reload or equip clip plays, so the action stays in view at a wall.</param>
+        public void Step(in LicensedViewInput input, Transform camera, Vector3 layerOffset, Quaternion layerRotation,
+            Vector3 wallOffset = default, Vector3 wallEuler = default)
         {
             float dt = Mathf.Max(0f, input.Dt);
             float ads = Mathf.Clamp01(input.Ads);
@@ -317,6 +332,12 @@ namespace Shooter.Presentation.Rig
                 weights[action] += actionWeight;
             }
             for (int i = 0; i < weights.Length; i++) mixer.SetInputWeight(i, weights[i]);
+            // The wall lowering was tuned for the procedural guns. A licensed gun sits lower and magnified, so it keeps
+            // half of it (the full drop takes it off the screen), and none while its hands are busy (reload, equip).
+            bool handsBusy = action == equip || action == reload;
+            float wallRemoved = Mathf.Max(WallLoweringRemoved, handsBusy ? actionWeight : 0f);
+            layerOffset -= wallOffset * wallRemoved;
+            layerRotation *= Quaternion.Euler(-wallEuler * wallRemoved);
             graph.Evaluate(0f);
             // Lock the pack's camera bone to the game camera, then apply the cosmetic layers in the camera frame.
             var root = Rig.Root.transform;
