@@ -159,6 +159,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-144](#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer) | Accepted | licensed first-person arms (glove and sleeve) through a code-owned GLB importer | extends ADR-124 (`.glb`); first-person arms only |
 | [ADR-145](#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model) | Accepted | licensed first-person AK pilot: an animated weapon pack drives the view model | first-person AK only; extends ADR-124 (`Art/Weapons`) and ADR-142 (view-model framing FOV) |
 | [ADR-146](#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders) | Accepted | bent first-person support elbows: an authored elbow limit and low, forward support shoulders | amends ADR-129/143 first-person arm IK; presentation and weapon content |
+| [ADR-147](#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models) | Accepted | licensed first-person M4A1 and per-pack view models | extends ADR-145 to a second pack; first-person M4A1 only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2834,3 +2835,56 @@ Date 2026-12-02. **Context.** The owner: the support elbow "looks incorrect — 
 Rollback: remove `supportElbowDegrees` and restore the ADR-143 support shoulder (−0.32, −0.44, −0.01) and pole (−0.7, −0.55, 0.15) on the long guns.
 
 Regression tests: `FirstPersonHandVisibilityTests`, `FirstPersonViewPoseTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-146-bent-support-elbows--2026-12-02).
+
+## ADR-147 — Accepted: licensed first-person M4A1 and per-pack view models
+
+Date 2026-12-02. **Context.** After the AK pilot (ADR-145) and the elbow fix (ADR-146), the owner asked for the M4 pack next: BarcodeGames' CC-BY "M4 – FPS Weapon Animations Pack (v.1)". It has clean provenance and no third-party parts. It differs from the AK pack:
+- **File layout:** one FBX with six takes (Idle, Fire, Reload, Reload_Empty, Draw, Holster) rather than one file per clip.
+- **Rig:** Mixamo-style arm bones and a `FPS_Camera` bone; the gun is rigid parts parented to joints rather than skinned meshes.
+- **Textures:** colour and normal maps only.
+- **Missing roles:** no walk, run or aimed clips. Its idle is a shouldered aim: gun centred under the eye, trigger forearm under the stock a few centimetres below the eye.
+
+**Decision (first person only; presentation and the art track).**
+- **Pack.** `barcodegames-m4-fps`: `M4.fbx` with the M4 and 5.56 cartridge colour and normal maps, unchanged, pinned with the CC-BY attribution. The pack's glove and hand textures are not imported.
+- **Per-pack descriptors (`LicensedViewPack`).** The pilot code is no longer AK-specific. Each pack names:
+  - its weapon, resource and model;
+  - the clip for each role (idle, walk, run, aimed idle and walk, fire, aimed fire, reload, empty reload, equip);
+  - its camera, weapon and magazine bones;
+  - its arm bone names;
+  - its material textures (the AK uses the `_albedo|normal|roughness` convention; the M4 a slot map with metal and smoothness factors);
+  - its framing.
+
+  **Missing roles** fall back (walk and run → idle, aimed → hip, aimed fire → fire, empty reload → reload), and a pack without a run keeps the procedural sprint carry.
+
+  `ProductActorPresentation` keeps one licensed view model per weapon, and `LicensedViewModel.Supports` covers `weapons/ak47` and `weapons/m4a1`.
+- **Importer.** `WeaponArtPostprocessor` v2 keeps take names for multi-take files and reads `_D`/`_N` colour and normal maps.
+- **Measurement.** Muzzle and front-sight measurement includes rigid parts, not only skinned meshes.
+- **Empty reload.** An empty magazine plays the pack's empty reload.
+- **M4 framing:**
+  - **hip offset** 12 cm right, 5 cm down and 2 cm forward, with −2° pitch, −10° yaw and −8° cant (low-right, side-on);
+  - **eye relief at ADS** of 6 cm;
+  - **upper arms** drawn only near the elbow;
+  - **trigger arm** hidden once aiming passes 60 %, because JUST's sleeve, bulkier than the pack's own arm, would reach the lens at the cheek weld.
+- **View-model projection at ADS** (both packs, `ViewModelProjection.KeepsDollyAtAds`). While a licensed pack shows, the dolly stays on at ADS instead of blending to the identity. It scales about the view axis, so the sight stays centred, and parts at the lens draw smaller and further instead of being cut by the near plane.
+
+**Tests.** `LicensedViewModelTests` runs for both packs:
+- the licensed gun draws with the view-model flag, and the procedural gun and IK arms are hidden;
+- the framing FOV and the ADS dolly are set, and are restored when handing back to the Mk14;
+- the muzzle sits ahead of the eye;
+- the aimed muzzle is within 8° of the view axis;
+- the M4's trigger arm hides at the cheek weld;
+- the reload moves the magazine bone more than 5 cm.
+
+**Consequences.**
+- The two most-used loadout rifles play authored first-person animation on PBR guns.
+- Other guns keep the procedural meshes with the ADR-146 IK.
+- Pending:
+  - the AK pack's gun-mesh credit (ADR-145);
+  - a real-client recording;
+  - owner review in play;
+  - GPU time at Low;
+  - not in an installer.
+
+Rollback: remove `LicensedViewPack.M4a1` from `LicensedViewPack.All` (the M4A1 returns to the procedural gun and IK).
+
+Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-147-licensed-m4a1--2026-12-02).

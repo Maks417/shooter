@@ -78,6 +78,23 @@ internal sealed class ShooterViewPoseStage : IDisposable
             presentation.Sync(snapshot, lifecycle, null, 0, shown, ads, .1f, Array.Empty<CombatEvent>(), tick++);
     }
 
+    /// <summary>ADR-147 review: the licensed view model's muzzle and gun bounds in the camera frame, when one is drawn.</summary>
+    public string LicensedProbe()
+    {
+        var view = presentation.LicensedView;
+        if (view == null) return "";
+        var muzzle = Camera.transform.InverseTransformPoint(view.MuzzleWorld);
+        var text = new StringBuilder(string.Format(CultureInfo.InvariantCulture, " licensedMuzzle=({0:F3},{1:F3},{2:F3})", muzzle.x, muzzle.y, muzzle.z));
+        foreach (var r in view.Rig.Renderers)
+        {
+            var c = Camera.transform.InverseTransformPoint(r.bounds.center);
+            text.Append(string.Format(CultureInfo.InvariantCulture, " [{0} c=({1:F2},{2:F2},{3:F2}) size={4:F2}]", r.name, c.x, c.y, c.z, r.bounds.size.magnitude));
+        }
+        var weapon = Camera.transform.InverseTransformPoint(view.WeaponBone.position);
+        text.Append(string.Format(CultureInfo.InvariantCulture, " weaponBone=({0:F2},{1:F2},{2:F2})", weapon.x, weapon.y, weapon.z));
+        return text.ToString();
+    }
+
     public FirstPersonArmsProbe Probe()
     {
         var arms = presentation.FirstPersonArms!;
@@ -221,15 +238,16 @@ public static class ShooterViewPoseSweep
                 var draft = ViewPoseDraft.From(weapon);
                 string[] views = { "view" };
                 bool native = false;
-                LicensedViewModel.HipOffset = LicensedViewModel.DefaultHipOffset; LicensedViewModel.HipEulerDegrees = LicensedViewModel.DefaultHipEulerDegrees;
-                LicensedViewModel.ViewModelFieldOfView = LicensedViewModel.DefaultViewModelFieldOfView;
+                foreach (var licensed in LicensedViewPack.All) licensed.ResetFraming();
                 foreach (var token in tokens.Skip(2))
                 {
                     if (token == "native") { native = true; continue; } // the definition's own pose, no override
                     // ADR-145 licensed view model hip framing.
-                    if (token.StartsWith("lbias=", StringComparison.Ordinal)) { LicensedViewModel.HipOffset = ParseVector(token.Substring(6)); continue; }
-                    if (token.StartsWith("lrot=", StringComparison.Ordinal)) { LicensedViewModel.HipEulerDegrees = ParseVector(token.Substring(5)); continue; }
-                    if (token.StartsWith("vfov=", StringComparison.Ordinal)) { LicensedViewModel.ViewModelFieldOfView = float.Parse(token.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture); continue; }
+                    var licensedPack = LicensedViewPack.For(new DefinitionId("weapons/" + weapon));
+                    if (licensedPack != null && token.StartsWith("lbias=", StringComparison.Ordinal)) { licensedPack.HipOffset = ParseVector(token.Substring(6)); continue; }
+                    if (licensedPack != null && token.StartsWith("lrot=", StringComparison.Ordinal)) { licensedPack.HipEulerDegrees = ParseVector(token.Substring(5)); continue; }
+                    if (licensedPack != null && token.StartsWith("lads=", StringComparison.Ordinal)) { licensedPack.AdsOffset = ParseVector(token.Substring(5)); continue; }
+                    if (licensedPack != null && token.StartsWith("vfov=", StringComparison.Ordinal)) { licensedPack.ViewModelFieldOfView = float.Parse(token.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture); continue; }
                     int eq = token.IndexOf('=');
                     if (eq <= 0) throw new FormatException("expected key=value: " + token);
                     string key = token.Substring(0, eq), value = token.Substring(eq + 1);
@@ -241,7 +259,7 @@ public static class ShooterViewPoseSweep
                 ProductActorPresentation.ViewTuningOverride = native ? null : d => d.Equals(id) ? tuning : (ProductActorPresentation.ViewTuning?)null;
                 stage.SetFov(80f);
                 stage.Show(weapon, false);
-                string probe = stage.Probe().ToString();
+                string probe = stage.Probe().ToString() + stage.LicensedProbe();
                 foreach (var view in views)
                 {
                     string path = Path.Combine(output, name + "-" + view + ".png");
@@ -253,6 +271,8 @@ public static class ShooterViewPoseSweep
                         case "grip": ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.42f, -.2f, .32f), new Vector3(.06f, -.2f, .34f)); break;
                         case "fov100": stage.SetFov(100f); stage.Settle(false); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SetFov(80f); stage.Settle(false); break;
                         case "ads": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Settle(false, 12); break;
+                        case "adsright": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.75f, -.15f, .45f), new Vector3(0f, -.08f, .25f)); stage.Settle(false, 12); break;
+                        case "adsleft": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(-.75f, .05f, .2f), new Vector3(0f, -.05f, .15f)); stage.Settle(false, 12); break;
                         default: throw new FormatException("unknown view " + view);
                     }
                 }
@@ -260,7 +280,7 @@ public static class ShooterViewPoseSweep
                 log.AppendLine(name + " " + line.Substring(line.IndexOf(weapon, StringComparison.Ordinal)) + " | " + probe);
             }
             File.WriteAllText(Path.Combine(output, "sweep.txt"), log.ToString());
-            LicensedViewModel.HipOffset = LicensedViewModel.DefaultHipOffset; LicensedViewModel.HipEulerDegrees = LicensedViewModel.DefaultHipEulerDegrees;
+            foreach (var licensed in LicensedViewPack.All) licensed.ResetFraming();
             Debug.Log("SHOOTER_POSE_SWEEP_DONE variants=" + lines.Length);
         }
         catch (Exception error) { Debug.LogError("SHOOTER_FAILURE: " + error); EditorApplication.Exit(1); }
@@ -415,7 +435,9 @@ public static class ShooterWeaponArtCapture
                 var key = new GameObject("Sun").AddComponent<Light>(); key.transform.SetParent(stage.transform, false);
                 key.type = LightType.Directional; key.intensity = 1.5f; key.color = new Color(1, .94f, .84f); key.transform.rotation = Quaternion.Euler(44, -32, 0);
                 sky = GeneratedSky.Apply(stage.transform, false);
-                var rig = LicensedWeaponRig.Load(LicensedWeaponRig.AkPilot, "RIG_UE5_Comando", stage.transform, owned.Add);
+                string only = ShooterBuild.Argument("-shooterWeaponPack");
+                var pack = LicensedViewPack.All.First(p => p.Weapon.ToString().EndsWith("/" + only, StringComparison.Ordinal));
+                var rig = LicensedWeaponRig.Load(pack.Resource, pack.Model, stage.transform, owned.Add, pack.Slots, pack.CameraBone, pack.ClipFolder);
                 foreach (var r in rig.Renderers)
                     if (r is SkinnedMeshRenderer s) s.SetShaderUserValue(0x8000FFFFu); else if (r is MeshRenderer m) m.SetShaderUserValue(0x8000FFFFu);
                 var camera = new GameObject("Pack camera").AddComponent<Camera>(); camera.transform.SetParent(stage.transform, false);
@@ -423,17 +445,17 @@ public static class ShooterWeaponArtCapture
                 camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.16f, .20f, .25f);
                 var log = new StringBuilder();
                 log.AppendLine("bones camera=" + (rig.CameraBone != null) + " clips=" + string.Join(",", rig.Clips.Keys.OrderBy(k => k)));
-                if (rig.Clips.ContainsKey("AK_Idle"))
+                if (rig.CameraBone != null)
                 {
-                    rig.Sample("AK_Idle", 0f);
-                    var cb = rig.CameraBone!; var wb = rig.Bone("DEF-Weapon") ?? rig.Root.transform;
+                    rig.Sample(pack.ClipFor(LicensedClipRole.Idle), 0f);
+                    var cb = rig.CameraBone!; var wb = rig.Bone(pack.WeaponBone) ?? rig.Root.transform;
                     var bounds = rig.Renderers[0].bounds;
                     log.AppendLine(string.Format(CultureInfo.InvariantCulture, "camera pos={0} fwd={1} up={2} right={3} lossy={4} | weapon pos={5} | gun bounds c={6} size={7} | rootScale={8}",
                         cb.position.ToString("F3"), cb.forward.ToString("F2"), cb.up.ToString("F2"), cb.right.ToString("F2"), cb.lossyScale.ToString("F3"),
                         wb.position.ToString("F3"), bounds.center.ToString("F3"), bounds.size.ToString("F3"), rig.Root.transform.lossyScale.ToString("F3")));
                 }
                 // The pack's character faces +Z: the camera bone's view, in its own frame, measured once at rest.
-                rig.Sample(rig.Clips.ContainsKey("AK_Idle") ? "AK_Idle" : rig.Clips.Keys.First(), 0f);
+                rig.Sample(pack.ClipFor(LicensedClipRole.Idle), 0f);
                 var restBone = rig.CameraBone ?? rig.Root.transform;
                 Vector3 viewLocal = Quaternion.Inverse(restBone.rotation) * rig.Root.transform.forward, upLocal = Quaternion.Inverse(restBone.rotation) * rig.Root.transform.up;
                 foreach (var pair in rig.Clips.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -450,7 +472,7 @@ public static class ShooterWeaponArtCapture
                     }
                     rig.Sample(pair.Key, 0f);
                     var cameraBone = rig.CameraBone ?? rig.Root.transform;
-                    var weapon = rig.Bone("DEF-Weapon") ?? rig.Root.transform;
+                    var weapon = rig.Bone(pack.WeaponBone) ?? rig.Root.transform;
                     var side = rig.Root.transform;
                     camera.transform.position = cameraBone.position + side.right * .7f - side.up * .1f + side.forward * .2f;
                     camera.transform.LookAt(weapon.position, side.up);

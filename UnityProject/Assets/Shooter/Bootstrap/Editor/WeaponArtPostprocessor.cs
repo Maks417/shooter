@@ -9,7 +9,8 @@ namespace Shooter.Build
     /// <summary>
     /// ADR-145: import settings for licensed first-person weapon art under <see cref="Root"/> are code, so the .meta
     /// files are reproducible. Each pack is a rigged FBX (arms, gun and their bones) plus one FBX per animation clip,
-    /// with PBR texture sets named <c>&lt;material&gt;_albedo|normal|metallic|roughness</c>:
+    /// with PBR texture sets named <c>&lt;material&gt;_albedo|normal|metallic|roughness</c> (or <c>_D</c>/<c>_N</c> colour
+    /// and normal maps):
     /// <list type="bullet">
     /// <item>models import as Generic rigs, readable, without cameras or lights, with materials kept for their slot names;</item>
     /// <item>each clip takes its file's name (minus the rig prefix) and loops when the name says it is a held state;</item>
@@ -22,7 +23,7 @@ namespace Shooter.Build
     {
         public const string Root = "Assets/Shooter/Art/Weapons/";
         public const int MaxSize = 2048, PackedSourcePlaceholderSize = 32;
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         private static bool Owned(string path) => path.Replace('\\', '/').StartsWith(Root, StringComparison.Ordinal);
 
@@ -72,8 +73,9 @@ namespace Shooter.Build
             string name = ClipName(assetPath);
             for (int i = 0; i < clips.Length; i++)
             {
-                clips[i].name = clips.Length == 1 ? name : name + "_" + i;
-                bool loop = Loops(name);
+                // One take per file (the AK pack) takes the file's name; a multi-take file (the M4 pack) keeps take names.
+                clips[i].name = clips.Length == 1 ? name : clips[i].takeName;
+                bool loop = Loops(clips[i].name);
                 clips[i].loopTime = loop;
                 clips[i].loopPose = false;
             }
@@ -81,15 +83,17 @@ namespace Shooter.Build
         }
 
         private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal);
+        private static bool IsNormal(string path) => path.EndsWith("_normal.jpg", StringComparison.Ordinal) || path.EndsWith("_N.png", StringComparison.Ordinal);
+        private static bool IsColour(string path) => path.EndsWith("_albedo.jpg", StringComparison.Ordinal) || path.EndsWith("_D.png", StringComparison.Ordinal);
         private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal);
 
         private void OnPreprocessTexture()
         {
             if (!Owned(assetPath) || assetImporter is not TextureImporter importer) return;
             string path = assetPath.Replace('\\', '/');
-            bool normal = path.EndsWith("_normal.jpg", StringComparison.Ordinal);
+            bool normal = IsNormal(path);
             importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            importer.sRGBTexture = path.EndsWith("_albedo.jpg", StringComparison.Ordinal);
+            importer.sRGBTexture = IsColour(path);
             importer.mipmapEnabled = true;
             importer.isReadable = false;
             importer.wrapMode = TextureWrapMode.Repeat;

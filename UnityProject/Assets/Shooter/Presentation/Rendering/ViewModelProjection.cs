@@ -37,12 +37,20 @@ namespace Shooter.Presentation.Rendering
         /// licensed view model authored for a narrower first-person view (set by the presentation while it shows).
         /// </summary>
         public static float? ModelFieldOfViewOverride { get; private set; }
+        /// <summary>
+        /// ADR-147: the dolly stays on at ADS (instead of blending to the identity). The dolly scales about the view axis,
+        /// so a sight on the axis stays on it, and parts at the lens (a licensed pack's stock and trigger arm under the
+        /// eye) draw smaller and further instead of being cut by the near plane.
+        /// </summary>
+        public static bool KeepsDollyAtAds { get; private set; }
 
-        /// <summary>Sets or clears the model framing FOV and re-applies the projection to the last view camera.</summary>
-        public static void SetModelFieldOfView(float? degrees)
+        /// <summary>Sets or clears the model framing FOV (and whether the dolly stays on at ADS) and re-applies the
+        /// projection to the last view camera.</summary>
+        public static void SetModelFieldOfView(float? degrees, bool keepDollyAtAds = false)
         {
-            if (ModelFieldOfViewOverride == degrees) return;
+            if (ModelFieldOfViewOverride == degrees && KeepsDollyAtAds == keepDollyAtAds) return;
             ModelFieldOfViewOverride = degrees;
+            KeepsDollyAtAds = keepDollyAtAds;
             if (eye != null) Shader.SetGlobalVector(GlobalId, Store(Parameters(lastWorld, lastAds)));
         }
 
@@ -52,7 +60,7 @@ namespace Shooter.Presentation.Rendering
         public static Vector2 Parameters(float worldFovDegrees, float adsBlend)
         {
             float world = Mathf.Clamp(worldFovDegrees, 1f, 179f) * .5f * Mathf.Deg2Rad, model = (ModelFieldOfViewOverride ?? FieldOfViewDegrees) * .5f * Mathf.Deg2Rad;
-            float ads = Mathf.Clamp01(adsBlend);
+            float ads = KeepsDollyAtAds ? 0f : Mathf.Clamp01(adsBlend);
             float hipScale = Mathf.Tan(world) / Mathf.Tan(model) * (PivotMeters + DollyMeters) / PivotMeters;
             return new Vector2(Mathf.Lerp(hipScale, 1f, ads), Mathf.Lerp(DollyMeters, 0f, ads));
         }

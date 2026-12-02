@@ -13,59 +13,151 @@ namespace Shooter.Presentation.Rig
     public readonly struct LicensedViewInput
     {
         public readonly float Dt, Ads, Speed, Sprint, ReloadPhase, EquipBlend;
-        public readonly bool Shot, Switching;
-        public LicensedViewInput(float dt, float ads, float speed, float sprint, float reloadPhase, float equipBlend, bool switching, bool shot)
-        { Dt = dt; Ads = ads; Speed = speed; Sprint = sprint; ReloadPhase = reloadPhase; EquipBlend = equipBlend; Switching = switching; Shot = shot; }
+        public readonly bool Shot, Switching, Empty;
+        public LicensedViewInput(float dt, float ads, float speed, float sprint, float reloadPhase, float equipBlend, bool switching, bool shot, bool empty = false)
+        { Dt = dt; Ads = ads; Speed = speed; Sprint = sprint; ReloadPhase = reloadPhase; EquipBlend = equipBlend; Switching = switching; Shot = shot; Empty = empty; }
+    }
+
+    /// <summary>Clip roles a licensed pack can fill; a missing role plays its fallback (see <see cref="LicensedViewPack"/>).</summary>
+    public enum LicensedClipRole { Idle, Walk, Run, IdleAim, WalkAim, Fire, AimFire, Reload, ReloadEmpty, Equip, Count }
+
+    /// <summary>
+    /// ADR-145/147: one licensed first-person weapon pack: where it lives, which clip fills each role, its bone names,
+    /// material textures and framing. The framing fields are review hooks (the pose sweep edits them); the product values
+    /// are the initial ones.
+    /// </summary>
+    public sealed class LicensedViewPack
+    {
+        public DefinitionId Weapon { get; }
+        public string Resource { get; }
+        public string Model { get; }
+        public string ClipFolder { get; }
+        public string CameraBone { get; }
+        public string WeaponBone { get; }
+        public string MagazineBone { get; }
+        public IReadOnlyDictionary<string, LicensedWeaponRig.SlotTextures>? Slots { get; }
+        public string?[] Clips { get; }
+        /// <summary>Bone names of one arm ("L" or "R"): upper arm, forearm, hand, then three joints per digit (thumb … little).</summary>
+        public Func<string, (string upper, string lower, string hand, string[][] digits)> ArmBones { get; }
+        public Vector3 HipOffset { get; set; }
+        public Vector3 HipEulerDegrees { get; set; }
+        public float ViewModelFieldOfView { get; set; }
+        /// <summary>Camera-local shift added at full ADS (eye relief: a pack whose aimed pose sits the stock at the lens).</summary>
+        public Vector3 AdsOffset { get; set; }
+        public float UpperArmFrom { get; }
+        public readonly Vector3 DefaultHipOffset, DefaultHipEulerDegrees;
+        public readonly float DefaultViewModelFieldOfView;
+        public Vector3 DefaultAdsOffset { get; private set; }
+        /// <summary>
+        /// The trigger arm is hidden once aiming passes 60 %: in this pack's cheek weld the forearm runs under the stock a
+        /// few centimetres below the eye, where the licensed sleeve (bulkier than the pack's own arm) would reach the lens.
+        /// </summary>
+        public bool HidesTriggerArmAtAds { get; private set; }
+        public LicensedViewPack HidingTriggerArmAtAds() { HidesTriggerArmAtAds = true; return this; }
+        public bool HasRun => Clips[(int)LicensedClipRole.Run] != null;
+
+        public LicensedViewPack(DefinitionId weapon, string resource, string model, string clipFolder, string cameraBone, string weaponBone, string magazineBone,
+            IReadOnlyDictionary<string, LicensedWeaponRig.SlotTextures>? slots, string?[] clips,
+            Func<string, (string, string, string, string[][])> armBones, Vector3 hipOffset, Vector3 hipEuler, float viewModelFov, float upperArmFrom)
+        {
+            if (clips.Length != (int)LicensedClipRole.Count || clips[(int)LicensedClipRole.Idle] == null || clips[(int)LicensedClipRole.Fire] == null
+                || clips[(int)LicensedClipRole.Reload] == null || clips[(int)LicensedClipRole.Equip] == null)
+                throw new ArgumentException("A licensed pack needs at least idle, fire, reload and equip clips.");
+            Weapon = weapon; Resource = resource; Model = model; ClipFolder = clipFolder; CameraBone = cameraBone; WeaponBone = weaponBone;
+            MagazineBone = magazineBone; Slots = slots; Clips = clips; ArmBones = armBones; UpperArmFrom = upperArmFrom;
+            HipOffset = DefaultHipOffset = hipOffset; HipEulerDegrees = DefaultHipEulerDegrees = hipEuler;
+            ViewModelFieldOfView = DefaultViewModelFieldOfView = viewModelFov;
+        }
+
+        public void ResetFraming() { HipOffset = DefaultHipOffset; HipEulerDegrees = DefaultHipEulerDegrees; ViewModelFieldOfView = DefaultViewModelFieldOfView; AdsOffset = DefaultAdsOffset; }
+
+        public LicensedViewPack WithAdsOffset(Vector3 offset) { AdsOffset = DefaultAdsOffset = offset; return this; }
+
+        /// <summary>The role that plays when <paramref name="role"/> has no clip.</summary>
+        public static LicensedClipRole Fallback(LicensedClipRole role) => role switch
+        {
+            LicensedClipRole.Walk => LicensedClipRole.Idle,
+            LicensedClipRole.Run => LicensedClipRole.Idle,
+            LicensedClipRole.IdleAim => LicensedClipRole.Idle,
+            LicensedClipRole.WalkAim => LicensedClipRole.IdleAim,
+            LicensedClipRole.AimFire => LicensedClipRole.Fire,
+            LicensedClipRole.ReloadEmpty => LicensedClipRole.Reload,
+            _ => role,
+        };
+
+        public string ClipFor(LicensedClipRole role)
+        {
+            while (Clips[(int)role] == null) role = Fallback(role);
+            return Clips[(int)role]!;
+        }
+
+        /// <summary>ADR-145: DuqueCD7's "FPS Character Animation Pack Ak-47" (Rigify, 11 clips).</summary>
+        public static readonly LicensedViewPack Ak47 = new LicensedViewPack(new DefinitionId("weapons/ak47"), LicensedWeaponRig.AkPilot,
+            "RIG_UE5_Comando", "animations", "Camera", "DEF-Weapon", "Magazine", null,
+            new string?[] { "AK_Idle", "AK_Walk", "AK_Run", "AK_Idle_Aim", "AK_Walk_Aim", "AK_Fire", "AK_Aim_Fire", "AK_Reload", null, "AK_Equip" },
+            s =>
+            {
+                string[] Digit(string d) => new[] { $"DEF-{d}.01.{s}", $"DEF-{d}.02.{s}", $"DEF-{d}.03.{s}" };
+                return ("DEF-upper_arm." + s, "DEF-forearm." + s, "DEF-hand." + s,
+                    new[] { Digit("thumb"), Digit("f_index"), Digit("f_middle"), Digit("f_ring"), Digit("f_pinky") });
+            },
+            new Vector3(.02f, .05f, -.05f), new Vector3(-3f, -9f, -6f), 62f, .5f);
+
+        /// <summary>ADR-147: BarcodeGames' "M4 – FPS Weapon Animations Pack (v.1)" (Mixamo-style arms, 6 takes in one file).</summary>
+        public static readonly LicensedViewPack M4a1 = new LicensedViewPack(new DefinitionId("weapons/m4a1"), LicensedWeaponRig.M4Pilot,
+            "M4", "", "FPS_Camera", "Main_j", "Mag1_j",
+            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
+            {
+                ["M4_D"] = new LicensedWeaponRig.SlotTextures("M4_D", "M4_N", null, .55f, .42f),
+                ["Bullet5_56x45mm_D"] = new LicensedWeaponRig.SlotTextures("Bullet5.56x45mm_D", "Bullet5.56x45mm_N", null, .8f, .55f),
+            },
+            new string?[] { "Idle", null, null, null, null, "Fire", null, "Reload", "Reload_Empty", "Draw" },
+            s =>
+            {
+                string side = s == "L" ? "Left" : "Right";
+                string[] Digit(string d) => new[] { $"{side}Hand{d}1", $"{side}Hand{d}2", $"{side}Hand{d}3" };
+                return (side + "Arm", side + "ForeArm", side + "Hand",
+                    new[] { Digit("Thumb"), Digit("Index"), Digit("Middle"), Digit("Ring"), Digit("Pinky") });
+            },
+            // The pack's idle is a shouldered aim: the hip offset carries the gun low right, ADS adds 6 cm of eye relief,
+            // and only the elbow end of the upper arms is drawn (the trigger upper arm passes the eye at the cheek weld).
+            new Vector3(.12f, -.05f, .02f), new Vector3(-2f, -10f, -8f), 62f, .85f).WithAdsOffset(new Vector3(0f, 0f, .06f)).HidingTriggerArmAtAds();
+
+        public static readonly LicensedViewPack[] All = { Ak47, M4a1 };
+        public static LicensedViewPack? For(DefinitionId weapon) => All.FirstOrDefault(p => p.Weapon.Equals(weapon));
     }
 
     /// <summary>
-    /// ADR-145: a licensed first-person weapon pack (the AK pilot) playing its own authored clips from the game's state,
-    /// with JUST's glove-and-sleeve arms riding the pack's arm bones. Cosmetic and camera-local: it never moves the
-    /// camera or the aim.
+    /// ADR-145/147: a licensed first-person weapon pack playing its own authored clips from the game's state, with JUST's
+    /// glove-and-sleeve arms riding the pack's arm bones. Cosmetic and camera-local: it never moves the camera or the aim.
     /// <list type="bullet">
-    /// <item>Clips mix through a Playables graph that is evaluated by hand: idle, walk and run by speed; hip or aimed by
-    /// the ADS blend; reload and equip at the game's own progress (the clip is time-scaled to the authoritative window);
-    /// a fire clip restarted on each local shot.</item>
-    /// <item>The pack's camera bone is locked to the game camera every frame (position and view), so aimed clips keep
-    /// their sights on the camera ray and the authored camera motion turns into gun motion against a steady eye.</item>
+    /// <item>Clips mix through a Playables graph evaluated by hand: idle, walk and run by speed; hip or aimed by the ADS
+    /// blend; reload (or the empty reload) and equip at the game's own progress (time-scaled to the authoritative window);
+    /// a fire clip restarted on each local shot. Roles a pack lacks play their fallback.</item>
+    /// <item>The pack's camera bone is locked to the game camera every frame, so the authored camera motion turns into gun
+    /// motion against a steady eye. An ADS correction measured from the gun mesh lays the aimed bore along the view.</item>
     /// <item>The game's cosmetic layers (look lag, wall lowering, landing, recoil spring) are applied on top as a
     /// camera-local transform of the whole rig.</item>
     /// </list>
     /// </summary>
     public sealed class LicensedViewModel : IDisposable
     {
-        public static readonly DefinitionId AkPilotWeapon = new DefinitionId("weapons/ak47");
-        public static bool Supports(DefinitionId weapon) => weapon.Equals(AkPilotWeapon);
-        /// <summary>
-        /// Camera-local hip framing added to the pack's own at the hip (fades out at ADS): the pack's idle holds the gun
-        /// low for its own camera. Review hooks; the product values are the defaults.
-        /// </summary>
-        public static Vector3 HipOffset { get; set; } = DefaultHipOffset;
-        public static Vector3 HipEulerDegrees { get; set; } = DefaultHipEulerDegrees;
-        public static readonly Vector3 DefaultHipOffset = new Vector3(.02f, .05f, -.05f), DefaultHipEulerDegrees = new Vector3(-3f, -9f, -6f);
-        /// <summary>
-        /// Framing FOV of the pack's view model (vertical degrees): it was authored for a narrower first-person view than
-        /// the game's 80, so it is drawn magnified through the view-model projection (the world FOV is unchanged).
-        /// </summary>
-        public static float ViewModelFieldOfView { get; set; } = DefaultViewModelFieldOfView;
-        public const float DefaultViewModelFieldOfView = 62f;
-        /// <summary>The pack's shoulders sit beside the eye: only the outer part of the skin's upper arm is drawn.</summary>
-        public static float UpperArmFrom { get; set; } = .5f;
+        public static bool Supports(DefinitionId weapon) => LicensedViewPack.For(weapon) != null;
 
-        private static readonly string[] ClipOrder = { "AK_Idle", "AK_Walk", "AK_Run", "AK_Idle_Aim", "AK_Walk_Aim", "AK_Fire", "AK_Aim_Fire", "AK_Reload", "AK_Equip" };
-        private const int Idle = 0, Walk = 1, Run = 2, IdleAim = 3, WalkAim = 4, Fire = 5, AimFire = 6, Reload = 7, Equip = 8;
-
+        public LicensedViewPack Pack { get; }
         public LicensedWeaponRig Rig { get; }
         public FirstPersonSkinFollower Arms { get; }
         /// <summary>Every drawn renderer: the gun and both skin arms (fixed after construction; no per-frame allocation).</summary>
         public IReadOnlyList<Renderer> Renderers => renderers;
         private readonly List<Renderer> renderers = new List<Renderer>();
-        private readonly float[] weights = new float[ClipOrder.Length];
         private readonly Transform holder;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
+        /// <summary>Per role: its playable input (shared when roles fall back to the same clip).</summary>
+        private readonly int[] input = new int[(int)LicensedClipRole.Count];
         private readonly AnimationClipPlayable[] playables;
-        private readonly float[] lengths;
+        private readonly float[] lengths, weights;
+        private readonly bool[] loops;
         private readonly Quaternion viewToBone;
         private readonly Transform weaponBone;
         private readonly Vector3 muzzleLocal;
@@ -77,31 +169,38 @@ namespace Shooter.Presentation.Rig
         private float loopTime, fireTime = 99f, actionWeight;
         private bool fireAimed;
 
-        public LicensedViewModel(Transform camera, GameObject armsPrefab, Action<UnityEngine.Object> own)
+        public LicensedViewModel(LicensedViewPack pack, Transform camera, GameObject armsPrefab, Action<UnityEngine.Object> own)
         {
-            holder = new GameObject("Licensed view model").transform;
+            Pack = pack;
+            holder = new GameObject("Licensed view model " + pack.Weapon).transform;
             holder.SetParent(camera, false);
-            Rig = LicensedWeaponRig.Load(LicensedWeaponRig.AkPilot, "RIG_UE5_Comando", holder, own);
-            foreach (var name in ClipOrder) if (!Rig.Clips.ContainsKey(name)) throw new InvalidOperationException("ADR-145: AK pilot clip missing: " + name);
-            Rig.Sample("AK_Idle", 0f);
+            Rig = LicensedWeaponRig.Load(pack.Resource, pack.Model, holder, own, pack.Slots, pack.CameraBone, pack.ClipFolder);
+            for (int role = 0; role < (int)LicensedClipRole.Count; role++)
+            {
+                var clip = pack.Clips[role];
+                if (clip != null && !Rig.Clips.ContainsKey(clip)) throw new InvalidOperationException("ADR-145: " + pack.Weapon + " clip missing: " + clip);
+            }
+            string idle = pack.ClipFor(LicensedClipRole.Idle);
+            Rig.Sample(idle, 0f);
             var root = Rig.Root.transform;
-            var cameraBone = Rig.CameraBone ?? throw new InvalidOperationException("ADR-145: AK pilot has no camera bone.");
+            var cameraBone = Rig.CameraBone ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no camera bone " + pack.CameraBone);
             // The pack's character faces its root +Z; the camera bone's view in its own frame, measured at rest.
             viewToBone = Quaternion.Inverse(cameraBone.rotation) * Quaternion.LookRotation(root.forward, root.up);
-            weaponBone = Rig.Bone("DEF-Weapon") ?? throw new InvalidOperationException("ADR-145: AK pilot has no DEF-Weapon bone.");
+            weaponBone = Rig.Bone(pack.WeaponBone) ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no weapon bone " + pack.WeaponBone);
             muzzleLocal = MeasureMuzzle(root.forward, root.up, out var boreLocal, out var frontSightLocal);
-            // ADS: the pack's camera bone is not on the sight line. In the aimed clip, find the bore and the front sight in
-            // the eye's frame and record the eye-space turn and shift that lay the bore along the view with the post on it.
-            Rig.Sample("AK_Idle_Aim", 0f);
+            // ADS: the pack's camera bone is not on the sight line. In the aimed clip (or the idle when there is none), find
+            // the bore and the front sight in the eye's frame and record the turn and shift that lay the bore along the view
+            // with the post on it.
+            Rig.Sample(pack.ClipFor(LicensedClipRole.IdleAim), 0f);
             var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
             var boreEye = eye * (weaponBone.rotation * boreLocal);
             var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
             adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
             var turned = adsRotation * frontEye;
             adsOffset = new Vector3(-turned.x, -turned.y, 0f);
-            Rig.Sample("AK_Idle", 0f);
-            Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, UpperArmFrom);
-            graph = PlayableGraph.Create("ADR-145 AK pilot");
+            Rig.Sample(idle, 0f);
+            Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, pack.UpperArmFrom);
+            graph = PlayableGraph.Create("ADR-145 " + pack.Weapon);
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             // Unity's fake null defeats "??" on components.
             var animator = Rig.Root.GetComponent<Animator>();
@@ -109,20 +208,32 @@ namespace Shooter.Presentation.Rig
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var output = AnimationPlayableOutput.Create(graph, "fp", animator);
-            mixer = AnimationMixerPlayable.Create(graph, ClipOrder.Length);
-            playables = new AnimationClipPlayable[ClipOrder.Length];
-            lengths = new float[ClipOrder.Length];
-            for (int i = 0; i < ClipOrder.Length; i++)
+            var distinct = new List<string>();
+            for (int role = 0; role < (int)LicensedClipRole.Count; role++)
             {
-                var clip = Rig.Clips[ClipOrder[i]];
+                string clip = pack.ClipFor((LicensedClipRole)role);
+                int index = distinct.IndexOf(clip);
+                if (index < 0) { index = distinct.Count; distinct.Add(clip); }
+                input[role] = index;
+            }
+            mixer = AnimationMixerPlayable.Create(graph, distinct.Count);
+            playables = new AnimationClipPlayable[distinct.Count];
+            lengths = new float[distinct.Count];
+            weights = new float[distinct.Count];
+            loops = new bool[distinct.Count];
+            for (int i = 0; i < distinct.Count; i++)
+            {
+                var clip = Rig.Clips[distinct[i]];
                 playables[i] = AnimationClipPlayable.Create(graph, clip);
                 playables[i].SetApplyFootIK(false);
                 playables[i].Pause();
                 lengths[i] = Mathf.Max(clip.length, 1e-3f);
                 graph.Connect(playables[i], 0, mixer, i);
             }
+            foreach (var held in new[] { LicensedClipRole.Idle, LicensedClipRole.Walk, LicensedClipRole.Run, LicensedClipRole.IdleAim, LicensedClipRole.WalkAim })
+                loops[input[(int)held]] = true;
             output.SetSourcePlayable(mixer);
-            mixer.SetInputWeight(Idle, 1f);
+            mixer.SetInputWeight(input[(int)LicensedClipRole.Idle], 1f);
             graph.Evaluate(0f);
             renderers.AddRange(Rig.Renderers);
             renderers.AddRange(Arms.Renderers[0]);
@@ -131,10 +242,9 @@ namespace Shooter.Presentation.Rig
 
         private FirstPersonSkinFollower.Arm DriverArm(string s)
         {
-            Transform B(string name) => Rig.Bone(name) ?? throw new InvalidOperationException("ADR-145: AK pilot bone missing: " + name);
-            Transform[] Digit(string d) => new[] { B($"DEF-{d}.01.{s}"), B($"DEF-{d}.02.{s}"), B($"DEF-{d}.03.{s}") };
-            return new FirstPersonSkinFollower.Arm(B("DEF-upper_arm." + s), B("DEF-forearm." + s), B("DEF-hand." + s),
-                new[] { Digit("thumb"), Digit("f_index"), Digit("f_middle"), Digit("f_ring"), Digit("f_pinky") });
+            Transform B(string name) => Rig.Bone(name) ?? throw new InvalidOperationException("ADR-145: " + Pack.Weapon + " bone missing: " + name);
+            var (upper, lower, hand, digits) = Pack.ArmBones(s);
+            return new FirstPersonSkinFollower.Arm(B(upper), B(lower), B(hand), digits.Select(d => d.Select(B).ToArray()).ToArray());
         }
 
         /// <summary>
@@ -146,14 +256,23 @@ namespace Shooter.Presentation.Rig
             boreLocal = Quaternion.Inverse(weaponBone.rotation) * bore;
             frontSightLocal = Vector3.zero;
             var points = new List<Vector3>();
-            foreach (var r in Rig.Renderers.OfType<SkinnedMeshRenderer>())
+            foreach (var r in Rig.Renderers)
             {
-                var baked = new Mesh();
-                r.BakeMesh(baked, true);
-                foreach (var v in baked.vertices) points.Add(r.transform.TransformPoint(v));
-                UnityEngine.Object.DestroyImmediate(baked);
+                if (r is SkinnedMeshRenderer skinned)
+                {
+                    var baked = new Mesh();
+                    // Unscaled bake: vertices in the renderer's rotated frame, already in world units (FBX scales stay out).
+                    skinned.BakeMesh(baked, false);
+                    foreach (var v in baked.vertices) points.Add(r.transform.position + r.transform.rotation * v);
+                    UnityEngine.Object.DestroyImmediate(baked);
+                }
+                else if (r.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null)
+                {
+                    // Rigid parts parented to the gun's joints (the M4 pack).
+                    foreach (var v in filter.sharedMesh.vertices) points.Add(r.transform.TransformPoint(v));
+                }
             }
-            if (points.Count == 0) return Vector3.zero;
+            if (points.Count == 0) throw new InvalidOperationException("ADR-145: " + Pack.Weapon + " gun has no measurable vertices.");
             float far = points.Max(p => Vector3.Dot(p, bore));
             var tip = points.Where(p => Vector3.Dot(p, bore) > far - .01f).ToList();
             var centre = tip.Aggregate(Vector3.zero, (a, p) => a + p) / tip.Count;
@@ -163,6 +282,8 @@ namespace Shooter.Presentation.Rig
         }
 
         public Vector3 MuzzleWorld => weaponBone.TransformPoint(muzzleLocal);
+        public Transform? MagazineBone => Rig.Bone(Pack.MagazineBone);
+        public Transform WeaponBone => weaponBone;
 
         /// <summary>Plays one frame and places the rig: the camera bone on <paramref name="camera"/>, then the cosmetic
         /// layers (<paramref name="layerOffset"/> metres, <paramref name="layerRotation"/>) in the camera's frame.</summary>
@@ -175,17 +296,19 @@ namespace Shooter.Presentation.Rig
             if (input.Shot) { fireTime = 0f; fireAimed = ads > .5f; } else fireTime += dt;
             Array.Clear(weights, 0, weights.Length);
             // Held states: idle and walk at the hip and aimed, run when sprinting.
-            weights[Idle] = (1f - ads) * (1f - walk) * (1f - run);
-            weights[Walk] = (1f - ads) * walk * (1f - run);
-            weights[Run] = run;
-            weights[IdleAim] = ads * (1f - walk);
-            weights[WalkAim] = ads * walk;
-            Set(Idle, loopTime); Set(Walk, loopTime); Set(Run, loopTime); Set(IdleAim, loopTime); Set(WalkAim, loopTime);
+            Add(LicensedClipRole.Idle, (1f - ads) * (1f - walk) * (1f - run));
+            Add(LicensedClipRole.Walk, (1f - ads) * walk * (1f - run));
+            Add(LicensedClipRole.Run, run);
+            Add(LicensedClipRole.IdleAim, ads * (1f - walk));
+            Add(LicensedClipRole.WalkAim, ads * walk);
+            for (int i = 0; i < playables.Length; i++) if (loops[i]) Set(i, loopTime);
             // Actions override the held states: equip, then reload, then the fire one-shot.
             float target = 0f; int action = -1; float actionTime = 0f;
-            if (input.Switching) { action = Equip; actionTime = Mathf.Clamp01(input.EquipBlend) * lengths[Equip]; target = 1f; }
-            else if (input.ReloadPhase >= 0f) { action = Reload; actionTime = Mathf.Clamp01(input.ReloadPhase) * lengths[Reload]; target = 1f; }
-            else if (fireTime < lengths[Fire]) { action = fireAimed ? AimFire : Fire; actionTime = fireTime; target = 1f; }
+            int equip = this.input[(int)LicensedClipRole.Equip], fire = this.input[(int)(fireAimed ? LicensedClipRole.AimFire : LicensedClipRole.Fire)];
+            int reload = this.input[(int)(input.Empty ? LicensedClipRole.ReloadEmpty : LicensedClipRole.Reload)];
+            if (input.Switching) { action = equip; actionTime = Mathf.Clamp01(input.EquipBlend) * lengths[equip]; target = 1f; }
+            else if (input.ReloadPhase >= 0f) { action = reload; actionTime = Mathf.Clamp01(input.ReloadPhase) * lengths[reload]; target = 1f; }
+            else if (fireTime < lengths[fire]) { action = fire; actionTime = fireTime; target = 1f; }
             actionWeight = target > actionWeight ? Mathf.MoveTowards(actionWeight, target, dt / .06f) : Mathf.MoveTowards(actionWeight, target, dt / .15f);
             if (action >= 0)
             {
@@ -201,19 +324,22 @@ namespace Shooter.Presentation.Rig
             var boneRelative = Quaternion.Inverse(root.rotation) * cameraBone.rotation;
             var bonePosition = root.InverseTransformPoint(cameraBone.position);
             float hip = 1f - ads;
-            layerOffset += HipOffset * hip + adsOffset * ads;
-            layerRotation *= Quaternion.Euler(HipEulerDegrees * hip) * Quaternion.Slerp(Quaternion.identity, adsRotation, ads);
+            layerOffset += Pack.HipOffset * hip + (adsOffset + Pack.AdsOffset) * ads;
+            layerRotation *= Quaternion.Euler(Pack.HipEulerDegrees * hip) * Quaternion.Slerp(Quaternion.identity, adsRotation, ads);
             var view = camera.rotation * layerRotation;
             var rootRotation = view * Quaternion.Inverse(viewToBone) * Quaternion.Inverse(boneRelative);
             root.rotation = rootRotation;
             root.position = camera.position + camera.rotation * layerOffset - rootRotation * Vector3.Scale(bonePosition, root.lossyScale);
             Arms.SyncAll();
+            Arms.SetVisible(0, !(Pack.HidesTriggerArmAtAds && ads > .6f));
         }
+
+        private void Add(LicensedClipRole role, float weight) => weights[input[(int)role]] += weight;
 
         private void Set(int index, float time)
         {
             float length = lengths[index];
-            float t = index <= WalkAim ? Mathf.Repeat(time, length) : Mathf.Clamp(time, 0f, length - 1e-3f);
+            float t = loops[index] ? Mathf.Repeat(time, length) : Mathf.Clamp(time, 0f, length - 1e-3f);
             playables[index].SetTime(t);
         }
 

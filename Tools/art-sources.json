@@ -59,6 +59,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"FPS Character Animation Pack Ak-47\" by Cristian David Duque Camacho (https://sketchfab.com/DuqueCD7), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-145 AK pilot: the rig FBX (RIG_UE5_Comando.fbx, a Blender Rigify first-person character holding an AK-47), its 11 clip FBX files and the gun's two 4K texture sets (Material.000, Material.007), unchanged from the source zip AK_firsp.zip inside the Sketchfab download (2026-12-02). The pack's own body, shirt and glove textures were not imported; the game strips those material slots and draws JUST's arms instead. The author states the pack uses free elements from Sketchfab without naming them: upstream credits for the gun mesh are unresolved before any release (ADR-145)."
+    },
+    {
+      "id": "barcodegames-m4-fps",
+      "title": "M4 - FPS Weapon Animations Pack (v.1)",
+      "author": "BarcodeGames (Sketchfab @barcodegames)",
+      "sourceUrl": "https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef",
+      "license": "CC-BY-4.0",
+      "attribution": "\"M4 - FPS Weapon Animations Pack (v.1)\" by BarcodeGames (https://sketchfab.com/barcodegames), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-147 M4 pilot: M4.fbx (rig, M4 and arms meshes, six takes: Idle, Fire, Reload, Reload_Empty, Draw, Holster) with the M4 and 5.56 cartridge colour and normal maps, unchanged from the Sketchfab download (2026-12-02). The pack's glove and hand textures were not imported; the game strips those slots and draws JUST's arms. The pack credits no third-party parts."
     }
   ],
   "files": [
@@ -251,6 +260,31 @@
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Swat.fbx",
       "sha256": "3c5eda6fe78350350363cb1e2ff8be0c7d8a02d58fc60584992b471c04357fa0",
       "pack": "quaternius-umm"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/Bullet5.56x45mm_D.png",
+      "sha256": "2eb16c17764d5c7498d7e43cd648c6401c5a4e86d31c642207ec11d973f18f6d",
+      "pack": "barcodegames-m4-fps"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/Bullet5.56x45mm_N.png",
+      "sha256": "25b2e6206b43eb0182ef0bbc7b8de299cf571cb75a6ecf4da5ad5b31c9f47ea6",
+      "pack": "barcodegames-m4-fps"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/M4_D.png",
+      "sha256": "a0520210ecfe151d43b7914f28bafa63a52c89d955a5746605c699408811f499",
+      "pack": "barcodegames-m4-fps"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/M4_N.png",
+      "sha256": "82befe4b9f10c3cc74058a6ec83a278efaf6f9ed4d08f7fd1e9370213e3b5589",
+      "pack": "barcodegames-m4-fps"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/M4.fbx",
+      "sha256": "71635a4ecd5662911d36644f2117b4ea8c6f5defdcac7629ac676baa98a53a43",
+      "pack": "barcodegames-m4-fps"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK__Run.fbx",

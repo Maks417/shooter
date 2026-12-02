@@ -2,6 +2,34 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-147 licensed M4A1 — 2026-12-02
+
+The owner asked for the M4 pack after the elbow fix. Recorded in [ADR-147](../../decisions.md#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models); the source is on top of `6494e47` (ADR-146).
+
+**Intake.** BarcodeGames' CC-BY M4 pack has clean provenance (no third-party credits). It was confirmed through the Sketchfab API. `M4.fbx` and the M4 and 5.56 cartridge colour and normal maps are pinned unchanged.
+
+**Review sets** (`Artifacts/visual-design/adr-147-m4-pilot/`):
+- `clips/`: the six takes from the pack's eye.
+- `m1`–`m8`: framing iterations:
+  - the pack's idle is a shouldered aim, so a hip offset carries it low right;
+  - at ADS the trigger sleeve reached the lens (hidden once aiming passes 60 %), and the dolly now stays on at ADS;
+  - the M4's rigid gun parts were missed by the muzzle measurement (fixed: muzzle 0.75 m ahead, sights centred).
+- `after/`: `CaptureHandling`.
+- `before-after.png`.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- EditMode 143/143 (`tests-editmode-20261202T191605649Z-fa7b75d6`), with `LicensedViewModelTests` for the AK and the M4.
+- PlayMode 39/39 (`tests-playmode-20261202T192057670Z-8d648316`).
+- `Test-SourceProvenance.ps1` PASS.
+- IL2CPP client build PASS (`build-client-20261202T192354408Z-01df52f3`); map-load smoke PASS (`smoke-client-20261202T192650946Z-88216c24`).
+
+**Pending:**
+- a real-client recording (fire, reload, empty reload, draw);
+- owner review in play;
+- GPU time at Low;
+- the AK pack's gun-mesh credit;
+- not in an installer.
+
 ## ADR-146 bent support elbows — 2026-12-02
 
 The owner noted that the support elbow looked too long and unnatural. Recorded in [ADR-146](../../decisions.md#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders); the source is on top of `020f11f` (ADR-145).

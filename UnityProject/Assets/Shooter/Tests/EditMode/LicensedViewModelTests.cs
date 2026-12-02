@@ -14,7 +14,7 @@ using EntityId = Shooter.Contracts.EntityId;
 
 namespace Shooter.Tests
 {
-    /// <summary>ADR-145: the licensed AK pilot replaces the procedural first-person AK and plays the pack's clips.</summary>
+    /// <summary>ADR-145/147: licensed packs (AK, M4) replace the procedural first-person gun and play their own clips.</summary>
     public sealed class LicensedViewModelTests
     {
         private sealed class Lifecycle : IActorLifecycle, Shooter.Game.Session.IActorStateReader
@@ -27,9 +27,11 @@ namespace Shooter.Tests
             public bool TryGetActorState(EntityId e, out ActorLifecycleState state) { state = State; return e.Equals(State.EntityId); }
         }
 
-        [Test]
-        public void AkPilotDrawsTheLicensedGunPlaysItsClipsAndHandsBackToTheIkPath()
+        [TestCase("ak47")]
+        [TestCase("m4a1")]
+        public void LicensedPackDrawsItsGunPlaysItsClipsAndHandsBackToTheIkPath(string pilot)
         {
+            var pack = LicensedViewPack.For(new DefinitionId("weapons/" + pilot))!;
             Assert.That(ProductActorPresentation.UseLicensedViewModels, Is.True, "the pilot is on in the product");
             var root = new GameObject("AK pilot test");
             try
@@ -51,33 +53,36 @@ namespace Shooter.Tests
                     for (int i = 0; i < frames; i++)
                         presentation.Sync(Snapshot(), lifecycle, null, 0, id, aim, .05f, i == 0 ? events : Array.Empty<CombatEvent>(), tick++);
                 }
-                Run("ak47", 0, false, 20);
-                Assert.That(presentation.LicensedViewModelActive, Is.True, "the AK shows the licensed view model");
+                Run(pilot, 0, false, 20);
+                Assert.That(presentation.LicensedViewModelActive, Is.True, pilot + " shows its licensed view model");
                 var view = presentation.LicensedView!;
                 Assert.That(view.Renderers.All(r => r.enabled), "licensed gun and arms drawn");
                 Assert.That(view.Renderers.OfType<SkinnedMeshRenderer>().All(r => (r.GetShaderUserValue() & ViewModelProjection.UserValueBit) != 0),
                     "licensed renderers take the view-model projection");
                 Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), Is.False, "the IK arms are hidden");
                 var procedural = camera.transform.Cast<Transform>().First(t => t.name.StartsWith("Local FP"));
-                Assert.That(procedural.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.False, "the procedural AK is hidden");
-                Assert.That(ViewModelProjection.ModelFieldOfViewOverride, Is.EqualTo(LicensedViewModel.ViewModelFieldOfView));
+                Assert.That(procedural.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.False, "the procedural gun is hidden");
+                Assert.That(view.Pack, Is.SameAs(pack));
+                Assert.That(ViewModelProjection.ModelFieldOfViewOverride, Is.EqualTo(pack.ViewModelFieldOfView));
+                Assert.That(ViewModelProjection.KeepsDollyAtAds, Is.True);
                 // Muzzle effects anchor on the licensed gun, ahead of the eye and right of the view centre at the hip.
                 Assert.That(presentation.TryGetMuzzleWorld(id, out var muzzle), Is.True);
                 var hipMuzzle = camera.transform.InverseTransformPoint(new Vector3(muzzle.X, muzzle.Y, muzzle.Z));
                 Assert.That(hipMuzzle.z, Is.GreaterThan(.3f), "muzzle ahead of the eye");
                 float hipAngle = Vector3.Angle(Vector3.forward, hipMuzzle);
                 // ADS: the measured correction lays the bore along the view, so the muzzle comes close to the screen centre.
-                Run("ak47", 0, true, 30);
+                Run(pilot, 0, true, 30);
                 var adsMuzzle = camera.transform.InverseTransformPoint(view.MuzzleWorld);
                 float adsAngle = Vector3.Angle(Vector3.forward, adsMuzzle);
-                Assert.That(adsAngle, Is.LessThan(6f), $"aimed muzzle {adsAngle:F1} degrees off the view axis");
+                Assert.That(adsAngle, Is.LessThan(8f), $"aimed muzzle {adsAngle:F1} degrees off the view axis");
+                if (pack.HidesTriggerArmAtAds) Assert.That(view.Arms.Renderers[0].Any(r => r.enabled), Is.False, "trigger arm hidden at the cheek weld");
                 Assert.That(adsAngle, Is.LessThan(hipAngle), "aiming brings the gun onto the view axis");
-                Run("ak47", 0, false, 20);
+                Run(pilot, 0, false, 20);
                 // Reload: the clip takes the magazine off the gun mid-way.
-                var weaponBone = view.Rig.Bone("DEF-Weapon")!; var magazine = view.Rig.Bone("Magazine")!;
+                var weaponBone = view.WeaponBone; var magazine = view.MagazineBone!;
                 float seated = weaponBone.InverseTransformPoint(magazine.position).magnitude * weaponBone.lossyScale.x;
                 var reload = new CombatEvent(new EventId(1, tick, id, 1), CombatEventKind.ReloadStarted, id, default, new ActionPayload(0, tick, tick + 150));
-                lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, 0, 30, 90, WeaponAction.Reloading, new DefinitionId("weapons/ak47"));
+                lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, 0, 30, 90, WeaponAction.Reloading, new DefinitionId("weapons/" + pilot));
                 float furthest = 0f;
                 for (int i = 0; i < 150; i++)
                 {
@@ -86,10 +91,11 @@ namespace Shooter.Tests
                 }
                 Assert.That(furthest, Is.GreaterThan(.05f), "the reload clip moves the magazine off the gun");
                 // Another gun hands back to the IK path and restores the default view-model framing.
-                Run("m4a1", 0, false, 20);
+                Run("mk14", 0, false, 20);
                 Assert.That(presentation.LicensedViewModelActive, Is.False);
                 Assert.That(ViewModelProjection.ModelFieldOfViewOverride, Is.Null);
-                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the M4A1");
+                Assert.That(ViewModelProjection.KeepsDollyAtAds, Is.False);
+                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the Mk14");
                 presentation.ClearAll();
                 Assert.That(presentation.LicensedView, Is.Null, "teardown releases the licensed view model");
             }

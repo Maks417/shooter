@@ -235,11 +235,13 @@ namespace Shooter.Presentation.Rig
         /// weapons they support. Tests of the IK path turn this off.
         /// </summary>
         public static bool UseLicensedViewModels { get; set; } = true;
+        private readonly Dictionary<DefinitionId, LicensedViewModel> licensedViews = new Dictionary<DefinitionId, LicensedViewModel>();
         private LicensedViewModel? licensedView;
         private bool localShotPulse;
         /// <summary>True while a licensed view model draws the local first-person weapon (ADR-145).</summary>
         public bool LicensedViewModelActive => licensedView != null && licensedView.Rig.Root.activeInHierarchy;
-        public LicensedViewModel? LicensedView => licensedView;
+        /// <summary>The licensed view model now drawn, or null.</summary>
+        public LicensedViewModel? LicensedView => LicensedViewModelActive ? licensedView : null;
         private const float GrenadeGripRadius = .03f;
         /// <summary>The licensed first-person arms, when the authored bodies drive the view model (review and tests).</summary>
         public AuthoredSoldierBody? FirstPersonArms => fpArms;
@@ -606,7 +608,8 @@ namespace Shooter.Presentation.Rig
             avatars.Clear();
             ClearParkedAvatars();
             DisposeFirstPersonArms();
-            licensedView?.Dispose(); licensedView = null;
+            foreach (var view in licensedViews.Values) view.Dispose();
+            licensedViews.Clear(); licensedView = null;
             ClearDroppedWeapons();
             if (localWeapon != null) localWeapon.gameObject.SetActive(false);
             aggregateMinArmClearance = float.MaxValue;
@@ -988,21 +991,29 @@ namespace Shooter.Presentation.Rig
                     && localWeapon.gameObject.activeSelf;
                 if (licensedPilot)
                 {
-                    licensedView ??= new LicensedViewModel(fpsCamera!.transform,
-                        Resources.Load<GameObject>(FirstPersonSkinFollower.SkinResource) ?? throw new InvalidOperationException("ADR-145: arms art missing."),
-                        value => owned.Add(value));
+                    var pack = LicensedViewPack.For(profile.DefinitionId)!;
+                    if (!licensedViews.TryGetValue(pack.Weapon, out var created))
+                    {
+                        created = new LicensedViewModel(pack, fpsCamera!.transform,
+                            Resources.Load<GameObject>(FirstPersonSkinFollower.SkinResource) ?? throw new InvalidOperationException("ADR-145: arms art missing."),
+                            value => owned.Add(value));
+                        licensedViews[pack.Weapon] = created;
+                    }
+                    if (licensedView != null && licensedView != created) licensedView.SetActive(false);
+                    licensedView = created;
                     licensedView.SetActive(true);
                     float sprintBlend = localLocomotion.SprintBlend, hipShare = 1f - Mathf.Clamp01(adsPresent);
-                    // The pack has its own run: the procedural sprint carry is taken back out of the locomotion layer.
-                    var carryPosition = FirstPersonLocomotionPose.SprintCarryPosition(shown);
-                    var carryRotation = FirstPersonLocomotionPose.SprintCarryRotation(shown);
-                    var layerOffset = V(kick) + V(moveOffset) - V(carryPosition) * sprintBlend;
+                    // A pack with its own run takes the procedural sprint carry back out of the locomotion layer.
+                    float carryShare = pack.HasRun ? 1f : 0f;
+                    var carryPosition = V(FirstPersonLocomotionPose.SprintCarryPosition(shown)) * carryShare;
+                    var carryRotation = V(FirstPersonLocomotionPose.SprintCarryRotation(shown)) * carryShare;
+                    var layerOffset = V(kick) + V(moveOffset) - carryPosition * sprintBlend;
                     var layerRotation = Quaternion.Euler(
-                        moveRotation.X - carryRotation.X * sprintBlend * hipShare + pose.RecoilPitch * Mathf.Rad2Deg * rotKick,
-                        moveRotation.Y - carryRotation.Y * sprintBlend * hipShare + pose.RecoilYaw * Mathf.Rad2Deg * rotKick,
-                        moveRotation.Z - carryRotation.Z * sprintBlend * hipShare);
+                        moveRotation.X - carryRotation.x * sprintBlend * hipShare + pose.RecoilPitch * Mathf.Rad2Deg * rotKick,
+                        moveRotation.Y - carryRotation.y * sprintBlend * hipShare + pose.RecoilYaw * Mathf.Rad2Deg * rotKick,
+                        moveRotation.Z - carryRotation.z * sprintBlend * hipShare);
                     licensedView.Step(new LicensedViewInput(dtSeconds, adsPresent, locomotionInput.HorizontalSpeed, sprintBlend,
-                        localHandling.IsSwitching ? -1f : reload, localHandling.EquipBlend, localHandling.IsSwitching, localShotPulse),
+                        localHandling.IsSwitching ? -1f : reload, localHandling.EquipBlend, localHandling.IsSwitching, localShotPulse, magazineEmpty),
                         fpsCamera!.transform, layerOffset, layerRotation);
                     var licensedRenderers = licensedView.Renderers;
                     for (int r = 0; r < licensedRenderers.Count; r++) ApplyAmbient(licensedRenderers[r], visibility, true);
@@ -1010,7 +1021,7 @@ namespace Shooter.Presentation.Rig
                     foreach (var renderer in localLitRenderers) renderer.enabled = false;
                 }
                 else licensedView?.SetActive(false);
-                Shooter.Presentation.Rendering.ViewModelProjection.SetModelFieldOfView(licensedPilot ? LicensedViewModel.ViewModelFieldOfView : (float?)null);
+                Shooter.Presentation.Rendering.ViewModelProjection.SetModelFieldOfView(licensedPilot ? licensedView!.Pack.ViewModelFieldOfView : (float?)null, licensedPilot);
             }
             else if (localViewHuman.IsValid)
             {
