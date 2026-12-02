@@ -463,6 +463,8 @@ public static class ShooterBuild
                         ?? throw new InvalidOperationException("Missing analytic sky shader"),
                     AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shooter/Shaders/ProceduralDecal.shader")
                         ?? throw new InvalidOperationException("Missing procedural decal shader"),
+                    AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shooter/Shaders/Water.shader")
+                        ?? throw new InvalidOperationException("Missing harbour water shader"), // ADR-141
                     AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shooter/Shaders/UiSdf.shader")
                         ?? throw new InvalidOperationException("Missing UiSdf shader"),
                     AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shooter/Shaders/SightGlass.shader")

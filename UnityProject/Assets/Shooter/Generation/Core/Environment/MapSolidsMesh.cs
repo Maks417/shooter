@@ -20,7 +20,9 @@ namespace Shooter.Generation.Environment
         /// <summary>Oil-depot white tank enamel (OilDepotDressing).</summary>
         TankWhite = 6,
         /// <summary>Oil-depot safety-yellow rails, ladders and gantry steel.</summary>
-        SafetyYellow = 7
+        SafetyYellow = 7,
+        /// <summary>ADR-141: open water beyond a quay (Harbour); drawn with the Shooter/Water shader.</summary>
+        Water = 8
     }
 
     /// <summary>Builds the combined map-solids mesh with metric UVs and role submeshes.</summary>

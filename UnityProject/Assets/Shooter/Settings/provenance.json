@@ -6,7 +6,7 @@
     "sources": [
         {
             "path": "UnityProject/Assets/Shooter/Bootstrap/Editor/ShooterBuild.cs",
-            "sha256": "384cf952af2ad5616e34615c6110bb389412b20e6f00b84748b1b23b56e94555"
+            "sha256": "974dab664a8e97fb14489e9af8f95b6440a5c4c8a6eabaf94f57ddc528201061"
         },
         {
             "path": "UnityProject/Assets/Shooter/Bootstrap/Editor/ShooterPostProcessingBuild.cs",

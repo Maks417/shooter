@@ -108,7 +108,9 @@ namespace Shooter.Tests
                     new Color(.3f, .3f, .3f), owned.Add);
                 var accents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add);
                 var sources = new[] { metal, metal, concrete, metal, metal };
-                for (int i = 0; i < accents.Length; i++)
+                Assert.That(accents.Length, Is.EqualTo(ProductSurfaceMaterial.AccentTargets.Length + 1));
+                Assert.That(accents[accents.Length - 1].shader.name, Is.EqualTo("Shooter/Water"), "ADR-141: slot 8 is the harbour water");
+                for (int i = 0; i < ProductSurfaceMaterial.AccentTargets.Length; i++)
                 {
                     Color mean = ProductSurfaceMaterial.MeanAlbedo(sources[i]);
                     Color tint = accents[i].GetColor("_BaseColor").linear;

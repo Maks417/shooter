@@ -153,6 +153,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-138](#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground) | Accepted | map solids split into probe quadrants on Balanced/High, and shadowless ground | presentation only; Low unchanged |
 | [ADR-139](#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit) | Accepted | licensed surfaces on Low: packed Lit mask, tier anisotropy and a 512 px Low mip limit | amends ADR-135 import and material; generated settings |
 | [ADR-140](#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces) | Accepted | anti-tiling for upward-facing map surfaces | presentation only (MapSurface) |
+| [ADR-141](#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab) | Accepted | Harbour water: its own material slot, a code-only water shader and a visible slab | content change (Harbour visual package); no lock refreeze |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2511,3 +2512,34 @@ Date 2026-12-02. **Context.** Owner request, the ground-tiling half of the ADR-1
 Rollback: leave `_ShooterAntiTiling` at 0 (remove the `ProductMapView` line), or remove the shader block.
 
 Regression tests: `VisualUpliftTests.EditedShadersCompileWithoutErrors(Shooter/MapSurface)` and `ProductViewBindingTests` (product maps switch anti-tiling on). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-140-anti-tiling--2026-12-02).
+
+## ADR-141 — Accepted: Harbour water: its own material slot, a code-only water shader and a visible slab
+
+Date 2026-12-02. **Context.** Owner request, the water half of the ADR-136 review's fourth item. ADR-134 recorded that Harbour's water "remains the DepotBlue box" and needs its own material slot. While building it, the editor capture found a worse defect: the water slab (`SiteDressing`, top at 0.00 m) lay under the presentation yard pad (`ProductMapView` "Product ground", 200 m square, top at +0.03 m). Only a 3 m strip beyond the pad's edge ever showed, so the water was effectively invisible: from above the quay the sea read as the yard's grey ground.
+
+**Decision.**
+- **Content (`Generation`; no lock covers these files, so no refreeze).**
+  - `MapSolidsMaterialRole.Water = 8`. `SiteDressing` draws the `Water` boundary slab with it instead of `DepotBlue`.
+  - The slab's centre rises from −0.05 m to +0.03 m, so its top (+0.08 m) clears the yard pad. It has no collision and nothing else stands in it except the moored freighter.
+  - Only Harbour (`depot-yard`) has a water boundary. Its visual package bytes change, so content must be republished: `Compile-GameContent -Native -Force`, as every delivery runs.
+- **Shader `Shooter/Water` (code only, no texture):**
+  - four directional sine waves with deep-water dispersion give an animated normal;
+  - the sky and reflection probe are mirrored with Schlick Fresnel; reflections stay above the horizon;
+  - a sun glint and the sun's shadow;
+  - a body colour lit by sun and SH ambient;
+  - distance fog and the map height haze;
+  - opaque, no shadow caster, SRP-Batcher-compatible per-material buffer. `_BaseColor` is the facing colour.
+  - The build preloads it.
+- **Materials.** `ProductSurfaceMaterial.ArchitecturalAccents` returns the water material (`Water`) as its sixth entry, continuing the solids slots from `DepotBlue`. So `ProductMapView` and the menu map cards map slot 8 without new plumbing. A missing shader throws.
+- **Review view.** `Capture-Maps.ps1` adds a `west` view: 16 m above Harbour's quay, looking out over the water; on the other maps, over the western apron.
+
+**Not changed.** Gameplay, collision, navigation (the prebuilt NavMesh bundle still matches, NVB1 unchanged), the other maps, and C0/Game-v1.
+
+**Consequences.**
+- Harbour shows dark green-blue moving water beyond the quay, mirroring the overcast sky toward the horizon, with the freighter's shadow on it (High).
+- The water draws as one more submesh of the solids. Its pixels are cheaper than a map surface's: no texture fetch.
+- Pending: owner visual review at Low and High.
+
+Rollback: draw the slab with `DepotBlue` again (keep it above the pad) and drop the accent entry; republish content.
+
+Regression tests: `HarbourWaterTests` (pure: only Harbour has one water slab, 70 m deep, top above the pad), `MapPackageSurfaceTests` and `ArenaVisualDetailTests` (slot range), `EnvironmentArtTests` (slot 8 is the water shader), `ProductSurfaceMaterialTests` (Harbour solids carry the water material). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-141-harbour-water--2026-12-02).

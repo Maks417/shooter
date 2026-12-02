@@ -166,7 +166,8 @@ namespace Shooter.Tests
                     ?? throw new AssertionException("No solids material named " + prefix);
                 if (mapId == "depot-yard")
                 {
-                    Assert.That(solidsMats.Length, Is.EqualTo(6));
+                    Assert.That(solidsMats.Length, Is.EqualTo(7), "Harbour adds the water slot (ADR-141).");
+                    Assert.That(Named("Harbour water").shader.name, Is.EqualTo("Shooter/Water"));
                     Material steel = Named("Numeric cover"), blue = Named("Weathered depot blue"), oxide = Named("Weathered oxide paint");
                     Assert.That(blue.GetTexture("_BaseMap"), Is.SameAs(steel.GetTexture("_BaseMap")),
                         "Painted cargo variants share verified steel planes without extra texture residency.");

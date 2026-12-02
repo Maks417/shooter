@@ -222,7 +222,10 @@ public sealed class MapPackageSurfaceTests : IDisposable
             Assert.DoesNotContain((ushort)MapSolidsMaterialRole.TankWhite, slots);
             Assert.DoesNotContain((ushort)MapSolidsMaterialRole.SafetyYellow, slots);
         }
-        Assert.All(slots, slot => Assert.InRange(slot, (ushort)0, (ushort)MapSolidsMaterialRole.SafetyYellow));
+        // ADR-141: Harbour carries the water slot; no other map does.
+        if (mapId == "depot-yard") Assert.Contains((ushort)MapSolidsMaterialRole.Water, slots);
+        else Assert.DoesNotContain((ushort)MapSolidsMaterialRole.Water, slots);
+        Assert.All(slots, slot => Assert.InRange(slot, (ushort)0, (ushort)MapSolidsMaterialRole.Water));
         Assert.InRange(mesh.Positions.Count, 1, MapSolidsMesh.MaxVisualVertices);
         Assert.All(mesh.Uv, uv => Assert.True(float.IsFinite(uv.X) && float.IsFinite(uv.Y)));
     }

@@ -14,7 +14,8 @@ namespace Shooter.Presentation.Rendering
         /// Numeric painted-steel / concrete variants share verified PBR planes and texture residency. ADR-116: each tint is the
         /// target paint colour divided by the source plane's mean linear albedo, so "tank white" reads white and "safety
         /// yellow" reads yellow whatever dark role the map's cover slot bakes (the old tints multiplied dark steel into teal
-        /// and olive).
+        /// and olive). ADR-141: the array continues the solids material slots from DepotBlue (3), so index 5 is the harbour
+        /// water (slot 8), which is its own shader rather than a tint.
         /// </summary>
         public static Material[] ArchitecturalAccents(Material concrete, Material metal, Action<UnityEngine.Object> own)
         {
@@ -32,8 +33,21 @@ namespace Shooter.Presentation.Rendering
                 Variant(metal, "Weathered oxide paint", AccentTargets[1]),
                 Variant(concrete, "Concrete footing and joints", AccentTargets[2]),
                 Variant(metal, "Weathered tank enamel", AccentTargets[3]),
-                Variant(metal, "Safety yellow paint", AccentTargets[4])
+                Variant(metal, "Safety yellow paint", AccentTargets[4]),
+                Water(own)
             };
+        }
+
+        /// <summary>
+        /// ADR-141: the harbour water material (slot 8, <c>MapSolidsMaterialRole.Water</c>), on the code-only Shooter/Water
+        /// shader. A missing shader is a failure, never a painted-metal fallback.
+        /// </summary>
+        public static Material Water(Action<UnityEngine.Object> own)
+        {
+            var shader = Shader.Find("Shooter/Water") ?? throw new InvalidOperationException("Required Shooter/Water shader missing.");
+            var material = new Material(shader) { name = "Harbour water" };
+            own(material);
+            return material;
         }
 
         /// <summary>ADR-116 rendered linear albedo targets: depot blue, oxide red, footing grey, tank white, safety yellow.</summary>

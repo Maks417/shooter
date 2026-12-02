@@ -2,6 +2,28 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-141 Harbour water — 2026-12-02
+
+Owner request: the water half of the ADR-136 backlog item. Recorded in [ADR-141](../../decisions.md#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab); source is on top of `8698587` (ADR-140).
+
+**Found while capturing:** the first `west` views, with the new shader, looked unchanged. A generator query placed the slab at X −103…−33 m, Y −0.10…0.00 m. The 200 m presentation yard pad (top +0.03 m) covered all of it except a 3 m strip at its edge. The slab was raised to top +0.08 m.
+
+**Content:**
+- `Compile-GameContent -Native -Force -AndBuildClient` PASS (final: `m8-runtime-composition/8698587…`; client `build-client-20261202T145837737Z-cff0c4f7`).
+- The non-navigation byte-identity guard PASS for 12 packages; `nativeUnityNavBake` PASS.
+- A first run stopped at the package validation tests, which bounded material slots at 7 and at Foundation. Both tests now include the water slot.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- `Test-All.ps1` PASS (Contracts, Generation, Simulation, Game), including `HarbourWaterTests`.
+- Unity EditMode 136/136 (`tests-editmode-20261202T150620224Z-44230e92`); PlayMode 39/39 (`tests-playmode-20261202T151047474Z-761a93f7`). An earlier EditMode run failed on a material lookup of `_BaseColor`, so the shader's facing colour is now `_BaseColor`.
+- `Test-SourceProvenance.ps1` PASS.
+- `Capture-Maps.ps1` PASS, 36 captures with the new `west` view. Review set: `Artifacts/visual-design/adr-141-harbour-water/before/` (the water changes stashed; the sea is the grey yard pad) and `Artifacts/visual-design/adr-141-harbour-water/after/` (`high-depot-yard-west.png`, `low-depot-yard-west.png`).
+- Map-load smoke PASS (`smoke-client-20261202T150254731Z-0b67bd25`), all three maps with the prebuilt NavMesh. Two earlier smoke attempts on the first rebuild failed outside the change: the player window lost focus (`Benchmark window lost focus`, then a paused match at tick 0). No error was logged, and the next run passed.
+
+**Pending / NotClaimed:**
+- an owner visual review of the water at Low and High;
+- a delivery and installer of this source.
+
 ## ADR-140 anti-tiling — 2026-12-02
 
 Owner request: next ADR-136 backlog item (ground tiling). Recorded in [ADR-140](../../decisions.md#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces); source is on top of `6776e4e` (ADR-139). The Harbour water half of the item needs a content change and is not part of this.

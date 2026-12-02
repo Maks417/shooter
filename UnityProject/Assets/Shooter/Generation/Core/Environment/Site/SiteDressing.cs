@@ -162,8 +162,9 @@ namespace Shooter.Generation.Environment
                 {
                     // Harbour water beyond the quay wall and a moored freighter.
                     float far = 70f;
-                    var wc = alongX ? new Float3(0f, -0.05f, sign * (edge + far * 0.5f)) : new Float3(sign * (edge + far * 0.5f), -0.05f, 0f);
-                    Box(mesh, wc, alongX ? new Float3(span * 2f + 40f, 0.1f, far) : new Float3(far, 0.1f, span * 2f + 40f), MapSolidsMaterialRole.DepotBlue);
+                    // ADR-141: the slab's top (+0.08 m) sits above the presentation yard pad (top +0.03 m), which hid it.
+                    var wc = alongX ? new Float3(0f, 0.03f, sign * (edge + far * 0.5f)) : new Float3(sign * (edge + far * 0.5f), 0.03f, 0f);
+                    Box(mesh, wc, alongX ? new Float3(span * 2f + 40f, 0.1f, far) : new Float3(far, 0.1f, span * 2f + 40f), MapSolidsMaterialRole.Water);
                     float off = sign * (edge + 9f);
                     var hull = alongX ? new Float3(6f, 2.5f, off) : new Float3(off, 2.5f, 6f);
                     Box(mesh, hull, alongX ? new Float3(56f, 6f, 11f) : new Float3(11f, 6f, 56f), MapSolidsMaterialRole.OxidePaint);

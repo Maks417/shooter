@@ -48,6 +48,8 @@ public static class ShooterMapCapture
         views.Add(("overview", new Vector3(38f, 24f, -46f), Vector3.zero));
         // ADR-140: a low grazing view across the open ground outside the town, where texture repetition shows most.
         views.Add(("ground", new Vector3(-20f, 3f, -118f), new Vector3(40f, 0f, -96f)));
+        // ADR-141: from above Harbour's quay (west side) out across the water; elsewhere out over the western apron.
+        views.Add(("west", new Vector3(-28f, 16f, -30f), new Vector3(-80f, 0f, 5f)));
         return views;
     }
 
