@@ -28,7 +28,8 @@ namespace Shooter.Presentation.View
         public static readonly Float3 DefaultSupportShoulder = new Float3(-.22f, -.4f, .02f);
         public static readonly Float3 DefaultTriggerElbowPole = new Float3(.6f, -.55f, -.05f);
         public static readonly Float3 DefaultSupportElbowPole = new Float3(-.55f, -.6f, .2f);
-        public const float DefaultSupportRollDegrees = 31f, DefaultSupportLeanDegrees = 25f, DefaultSupportThumbOpenDegrees = 135f;
+        public const float DefaultSupportRollDegrees = 31f, DefaultSupportLeanDegrees = 25f, DefaultSupportThumbOpenDegrees = 135f,
+            DefaultElbowDegrees = 152f;
 
         public FirstPersonSupportWrap SupportWrap { get; }
         public float SupportRollDegrees { get; }
@@ -45,6 +46,13 @@ namespace Shooter.Presentation.View
         /// lays it along the handguard in the palm-up grip; an overhand grip needs less so it does not stand up.
         /// </summary>
         public float SupportThumbOpenDegrees { get; }
+        /// <summary>
+        /// ADR-146: the most open each elbow may be (inner angle, 180 = straight). When the grip is out of the arm's reach
+        /// from its shoulder, the shoulder is drawn toward the hand only until the elbow bends this much. 152 is the
+        /// ADR-129 behaviour (97 % of full reach), which left every support arm nearly straight.
+        /// </summary>
+        public float SupportElbowDegrees { get; }
+        public float TriggerElbowDegrees { get; }
         public Float3 SupportShoulder { get; }
         public Float3 SupportElbowPole { get; }
         public Float3 TriggerShoulder { get; }
@@ -57,6 +65,8 @@ namespace Shooter.Presentation.View
             float supportSlideMeters = 0f,
             float supportRadiusMeters = 0f,
             float supportThumbOpenDegrees = DefaultSupportThumbOpenDegrees,
+            float supportElbowDegrees = DefaultElbowDegrees,
+            float triggerElbowDegrees = DefaultElbowDegrees,
             Float3? supportShoulder = null,
             Float3? supportElbowPole = null,
             Float3? triggerShoulder = null,
@@ -68,12 +78,16 @@ namespace Shooter.Presentation.View
             if (!float.IsFinite(supportSlideMeters) || Math.Abs(supportSlideMeters) > .3f) throw new ArgumentOutOfRangeException(nameof(supportSlideMeters));
             if (!float.IsFinite(supportRadiusMeters) || supportRadiusMeters < 0f || supportRadiusMeters > .08f) throw new ArgumentOutOfRangeException(nameof(supportRadiusMeters));
             if (!float.IsFinite(supportThumbOpenDegrees) || supportThumbOpenDegrees < -45f || supportThumbOpenDegrees > 180f) throw new ArgumentOutOfRangeException(nameof(supportThumbOpenDegrees));
+            if (!float.IsFinite(supportElbowDegrees) || supportElbowDegrees < 60f || supportElbowDegrees > 175f) throw new ArgumentOutOfRangeException(nameof(supportElbowDegrees));
+            if (!float.IsFinite(triggerElbowDegrees) || triggerElbowDegrees < 60f || triggerElbowDegrees > 175f) throw new ArgumentOutOfRangeException(nameof(triggerElbowDegrees));
             SupportWrap = supportWrap;
             SupportRollDegrees = supportRollDegrees;
             SupportLeanDegrees = supportLeanDegrees;
             SupportSlideMeters = supportSlideMeters;
             SupportRadiusMeters = supportRadiusMeters;
             SupportThumbOpenDegrees = supportThumbOpenDegrees;
+            SupportElbowDegrees = supportElbowDegrees;
+            TriggerElbowDegrees = triggerElbowDegrees;
             SupportShoulder = supportShoulder ?? DefaultSupportShoulder;
             SupportElbowPole = supportElbowPole ?? DefaultSupportElbowPole;
             TriggerShoulder = triggerShoulder ?? DefaultTriggerShoulder;
@@ -104,6 +118,7 @@ namespace Shooter.Presentation.View
             SupportWrap == other.SupportWrap && SupportRollDegrees.Equals(other.SupportRollDegrees)
             && SupportLeanDegrees.Equals(other.SupportLeanDegrees) && SupportSlideMeters.Equals(other.SupportSlideMeters)
             && SupportRadiusMeters.Equals(other.SupportRadiusMeters) && SupportThumbOpenDegrees.Equals(other.SupportThumbOpenDegrees)
+            && SupportElbowDegrees.Equals(other.SupportElbowDegrees) && TriggerElbowDegrees.Equals(other.TriggerElbowDegrees)
             && SupportShoulder.Equals(other.SupportShoulder) && SupportElbowPole.Equals(other.SupportElbowPole)
             && TriggerShoulder.Equals(other.TriggerShoulder) && TriggerElbowPole.Equals(other.TriggerElbowPole);
 

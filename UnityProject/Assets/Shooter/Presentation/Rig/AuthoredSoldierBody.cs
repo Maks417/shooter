@@ -1144,13 +1144,15 @@ namespace Shooter.Presentation.Rig
         /// </summary>
         public void PoseFirstPersonArm(int side, Quaternion view, Vector3 shoulder, Vector3 wrist, Vector3 pole, Quaternion handFrame,
             float[]? curls, float indexScale = 1f, float handScale = AuthoredHandGrip.FirstPersonHandScale,
-            float supportThumbOpenDegrees = 135f)
+            float supportThumbOpenDegrees = 135f, float maxElbowDegrees = FirstPersonViewPose.DefaultElbowDegrees)
         {
             if (!IsFirstPersonArms) throw new InvalidOperationException("Not first-person arms.");
             bool left = side == 1;
             int clavicle = left ? 7 : 11, upper = clavicle + 1, lower = upper + 1, hand = lower + 1;
             var toWrist = wrist - shoulder;
-            float reach = (Vector3.Distance(bones[upper]!.position, bones[lower]!.position) + Vector3.Distance(bones[lower]!.position, bones[hand]!.position)) * .97f;
+            // ADR-146: out of reach, the shoulder comes toward the hand only until the elbow bends to maxElbowDegrees.
+            float a = Vector3.Distance(bones[upper]!.position, bones[lower]!.position), b = Vector3.Distance(bones[lower]!.position, bones[hand]!.position);
+            float reach = Mathf.Sqrt(Mathf.Max(0f, a * a + b * b - 2f * a * b * Mathf.Cos(Mathf.Clamp(maxElbowDegrees, 60f, 175f) * Mathf.Deg2Rad)));
             if (toWrist.magnitude > reach) shoulder = wrist - toWrist.normalized * reach;
             bones[upper]!.position = shoulder;
             bones[upper]!.rotation = view * Shape.BindOffset[upper]!.Value;
@@ -1180,6 +1182,11 @@ namespace Shooter.Presentation.Rig
         public readonly float[] ArmWristError = new float[2];
         /// <summary>World position of a first-person arm's hand bone.</summary>
         public Vector3 ArmWrist(int side) => bones[side == 0 ? 14 : 10]!.position;
+        /// <summary>World positions of a first-person arm's shoulder (upper-arm root) and elbow (review metrics).</summary>
+        public Vector3 ArmShoulder(int side) => bones[side == 0 ? 12 : 8]!.position;
+        public Vector3 ArmElbow(int side) => bones[side == 0 ? 13 : 9]!.position;
+        /// <summary>Inner elbow angle of a first-person arm in degrees (180 = straight; review metric).</summary>
+        public float ArmElbowDegrees(int side) => Vector3.Angle(ArmShoulder(side) - ArmElbow(side), ArmWrist(side) - ArmElbow(side));
 
         /// <summary>Travel direction the clips played on the last pose, relative to <see cref="DrawnYawDegrees"/> (review metric).</summary>
         public float ClipHeadingDegrees { get; private set; }

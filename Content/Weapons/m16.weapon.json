@@ -45,15 +45,16 @@
       "supportLeanDegrees": 15,
       "supportSlideMeters": -0.04,
       "supportThumbOpenDegrees": 0,
+      "supportElbowDegrees": 122,
       "supportShoulder": [
-        -0.32,
-        -0.44,
-        -0.01
+        -0.14,
+        -0.6,
+        0.3
       ],
       "supportElbowPole": [
-        -0.7,
-        -0.55,
-        0.15
+        -0.5,
+        -0.8,
+        0.5
       ],
       "triggerShoulder": [
         0.36,

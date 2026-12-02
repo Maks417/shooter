@@ -82,7 +82,7 @@ VISUAL_OPTIONAL = {"geometryRecipe", "geometryParts", "muzzleFx", "adsSeconds",
                    "sights",
                    # ADR-143: authored first-person support grip and arm placement.
                    "viewPose"}
-VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "supportSlideMeters", "supportRadiusMeters", "supportThumbOpenDegrees",
+VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "supportSlideMeters", "supportRadiusMeters", "supportThumbOpenDegrees", "supportElbowDegrees", "triggerElbowDegrees",
                   "supportShoulder", "supportElbowPole", "triggerShoulder", "triggerElbowPole"]
 VIEW_POSE_WRAPS = {"Under", "Over"}
 # ADR-082 geometry.weapon 1.1.0 numeric rifle parts (millimetres or counts).
@@ -203,6 +203,9 @@ def view_pose(value, where):
         pose["supportLeanDegrees"] = number(value["supportLeanDegrees"], where + ".supportLeanDegrees", minimum=-80, maximum=80)
     if "supportSlideMeters" in value:
         pose["supportSlideMeters"] = number(value["supportSlideMeters"], where + ".supportSlideMeters", minimum=-0.3, maximum=0.3)
+    for name in ("supportElbowDegrees", "triggerElbowDegrees"):
+        if name in value:
+            pose[name] = number(value[name], where + "." + name, minimum=60, maximum=175)
     if "supportThumbOpenDegrees" in value:
         pose["supportThumbOpenDegrees"] = number(value["supportThumbOpenDegrees"], where + ".supportThumbOpenDegrees", minimum=-45, maximum=180)
     if "supportRadiusMeters" in value:

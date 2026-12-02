@@ -1115,7 +1115,8 @@ namespace Shooter.Presentation.Rig
                 triggerWrist = handBones[0][2].position;
             }
             arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, camera.TransformPoint(V(viewPose.TriggerElbowPole)), triggerFrame,
-                AuthoredHandGrip.WrapCurls(rightHand, triggerRadius / handScale), gun ? .12f + .3f * trigger : 1f);
+                AuthoredHandGrip.WrapCurls(rightHand, triggerRadius / handScale), gun ? .12f + .3f * trigger : 1f,
+                maxElbowDegrees: viewPose.TriggerElbowDegrees);
 
             float open = gun ? Math.Max(reloadPose.SupportOpen01, specialOpen) : specialOpen;
             Quaternion supportFrame;
@@ -1158,7 +1159,7 @@ namespace Shooter.Presentation.Rig
             float closed = 1f - .8f * Mathf.Clamp01(open);
             for (int i = 0; i < fpSupportCurls.Length; i++) fpSupportCurls[i] = wrap[i] * closed;
             arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(V(viewPose.SupportElbowPole)), supportFrame, fpSupportCurls,
-                supportThumbOpenDegrees: viewPose.SupportThumbOpenDegrees);
+                supportThumbOpenDegrees: viewPose.SupportThumbOpenDegrees, maxElbowDegrees: viewPose.SupportElbowDegrees);
             arms.SetArmVisible(1, supportVisible);
         }
 

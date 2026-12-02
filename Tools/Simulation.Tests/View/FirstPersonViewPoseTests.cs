@@ -61,6 +61,8 @@ namespace Shooter.Simulation.Tests.View
             Assert.Throws<ArgumentOutOfRangeException>(() => new FirstPersonViewPose(supportRollDegrees: 181f));
             Assert.Throws<ArgumentOutOfRangeException>(() => new FirstPersonViewPose(supportLeanDegrees: float.NaN));
             Assert.Throws<ArgumentOutOfRangeException>(() => new FirstPersonViewPose(supportSlideMeters: .31f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new FirstPersonViewPose(supportElbowDegrees: 50f));
+            Assert.Equal(FirstPersonViewPose.DefaultElbowDegrees, pose.TriggerElbowDegrees);
         }
 
         /// <summary>
@@ -86,7 +88,10 @@ namespace Shooter.Simulation.Tests.View
             var (_, back) = pose.SupportFrame();
             Assert.True(back.X < -.3f && back.Y > .5f, id + " support back faces up and left, toward the eye");
             Assert.True(Math.Abs(profile.HipRotationDegrees.Z) >= 10f, id + " is canted at the hip");
-            Assert.True(pose.SupportShoulder.X < -.25f && pose.SupportShoulder.Y < -.4f, id + " support arm enters from the lower left");
+            // ADR-146: the support shoulder sits low and forward, below the view, so the arm rises from the bottom edge
+            // with a bent elbow instead of reaching nearly straight from behind the eye.
+            Assert.True(pose.SupportShoulder.X < 0f && pose.SupportShoulder.Y < -.5f && pose.SupportShoulder.Z > .1f, id + " support arm rises from below the view");
+            Assert.True(pose.SupportElbowDegrees <= 130f, id + " support elbow stays bent");
             Assert.True(pose.TriggerShoulder.X > .3f && pose.TriggerShoulder.Y < -.45f, id + " trigger arm stays in the lower right");
         }
 

@@ -83,8 +83,10 @@ internal sealed class ShooterViewPoseStage : IDisposable
         var arms = presentation.FirstPersonArms!;
         var held = Camera.transform.Cast<Transform>().First(t => t.name.StartsWith("Local FP") && t.gameObject.activeSelf);
         Vector3 trig = Camera.transform.InverseTransformPoint(arms.ArmWrist(0)), sup = Camera.transform.InverseTransformPoint(arms.ArmWrist(1));
+        var elbow = Camera.transform.InverseTransformPoint(arms.ArmElbow(1));
         return new FirstPersonArmsProbe(arms.ArmWristError[0], arms.ArmWristError[1], trig, sup,
-            arms.SupportFingertipGap(held.forward), arms.SupportPalmGap(held.forward), arms.SupportGripRadius);
+            arms.SupportFingertipGap(held.forward), arms.SupportPalmGap(held.forward), arms.SupportGripRadius,
+            arms.ArmElbowDegrees(1), arms.ArmElbowDegrees(0), elbow);
     }
 
     public void Dispose()
@@ -97,13 +99,17 @@ internal sealed class ShooterViewPoseStage : IDisposable
 
 internal readonly struct FirstPersonArmsProbe
 {
-    public readonly float TriggerError, SupportError, TipGap, PalmGap, Radius;
+    public readonly float TriggerError, SupportError, TipGap, PalmGap, Radius, SupportElbow, TriggerElbow;
+    public readonly Vector3 SupportElbowAt;
     public readonly Vector3 Trigger, Support;
-    public FirstPersonArmsProbe(float triggerError, float supportError, Vector3 trigger, Vector3 support, float tipGap, float palmGap, float radius)
-    { TriggerError = triggerError; SupportError = supportError; Trigger = trigger; Support = support; TipGap = tipGap; PalmGap = palmGap; Radius = radius; }
+    public FirstPersonArmsProbe(float triggerError, float supportError, Vector3 trigger, Vector3 support, float tipGap, float palmGap, float radius,
+        float supportElbow, float triggerElbow, Vector3 supportElbowAt)
+    { TriggerError = triggerError; SupportError = supportError; Trigger = trigger; Support = support; TipGap = tipGap; PalmGap = palmGap; Radius = radius;
+      SupportElbow = supportElbow; TriggerElbow = triggerElbow; SupportElbowAt = supportElbowAt; }
     public override string ToString() => string.Format(CultureInfo.InvariantCulture,
-        "wristError=({0:F0},{1:F0}) mm trigger=({2:F3},{3:F3},{4:F3}) support=({5:F3},{6:F3},{7:F3}) supportTips={8:F0}mm supportPalm={9:F0}mm radius={10:F0}mm",
-        TriggerError * 1000, SupportError * 1000, Trigger.x, Trigger.y, Trigger.z, Support.x, Support.y, Support.z, TipGap * 1000, PalmGap * 1000, Radius * 1000);
+        "wristError=({0:F0},{1:F0}) mm trigger=({2:F3},{3:F3},{4:F3}) support=({5:F3},{6:F3},{7:F3}) supportTips={8:F0}mm supportPalm={9:F0}mm radius={10:F0}mm elbows=support {11:F0} trigger {12:F0} deg supportElbowAt=({13:F2},{14:F2},{15:F2})",
+        TriggerError * 1000, SupportError * 1000, Trigger.x, Trigger.y, Trigger.z, Support.x, Support.y, Support.z, TipGap * 1000, PalmGap * 1000, Radius * 1000,
+        SupportElbow, TriggerElbow, SupportElbowAt.x, SupportElbowAt.y, SupportElbowAt.z);
 }
 
 /// <summary>One weapon's editable first-person composition.</summary>
@@ -112,7 +118,8 @@ internal sealed class ViewPoseDraft
     public string Weapon = "ak47";
     public Vector3 HipBias, HipRotation;
     public FirstPersonSupportWrap Wrap;
-    public float Roll, Lean, Slide, Radius, Thumb = FirstPersonViewPose.DefaultSupportThumbOpenDegrees;
+    public float Roll, Lean, Slide, Radius, Thumb = FirstPersonViewPose.DefaultSupportThumbOpenDegrees,
+        SupportElbow = FirstPersonViewPose.DefaultElbowDegrees, TriggerElbow = FirstPersonViewPose.DefaultElbowDegrees;
     public Vector3 SupportShoulder, SupportPole, TriggerShoulder, TriggerPole;
 
     public static ViewPoseDraft From(string weapon)
@@ -122,13 +129,13 @@ internal sealed class ViewPoseDraft
         return new ViewPoseDraft
         {
             Weapon = weapon, HipBias = V(profile.NearFieldHipBias), HipRotation = V(profile.HipRotationDegrees),
-            Wrap = pose.SupportWrap, Roll = pose.SupportRollDegrees, Lean = pose.SupportLeanDegrees, Slide = pose.SupportSlideMeters, Radius = pose.SupportRadiusMeters, Thumb = pose.SupportThumbOpenDegrees,
+            Wrap = pose.SupportWrap, Roll = pose.SupportRollDegrees, Lean = pose.SupportLeanDegrees, Slide = pose.SupportSlideMeters, Radius = pose.SupportRadiusMeters, Thumb = pose.SupportThumbOpenDegrees, SupportElbow = pose.SupportElbowDegrees, TriggerElbow = pose.TriggerElbowDegrees,
             SupportShoulder = V(pose.SupportShoulder), SupportPole = V(pose.SupportElbowPole),
             TriggerShoulder = V(pose.TriggerShoulder), TriggerPole = V(pose.TriggerElbowPole),
         };
     }
 
-    public FirstPersonViewPose Pose => new FirstPersonViewPose(Wrap, Roll, Lean, Slide, Radius, Thumb, F(SupportShoulder), F(SupportPole), F(TriggerShoulder), F(TriggerPole));
+    public FirstPersonViewPose Pose => new FirstPersonViewPose(Wrap, Roll, Lean, Slide, Radius, Thumb, SupportElbow, TriggerElbow, F(SupportShoulder), F(SupportPole), F(TriggerShoulder), F(TriggerPole));
     public ProductActorPresentation.ViewTuning Tuning => new ProductActorPresentation.ViewTuning(F(HipBias), F(HipRotation), Pose);
 
     /// <summary>Applies "key=value" overrides of the sweep format (vectors as x,y,z).</summary>
@@ -144,6 +151,8 @@ internal sealed class ViewPoseDraft
             case "slide": Slide = Num(value); break;
             case "radius": Radius = Num(value); break;
             case "thumb": Thumb = Num(value); break;
+            case "sElbow": SupportElbow = Num(value); break;
+            case "tElbow": TriggerElbow = Num(value); break;
             case "sShoulder": SupportShoulder = Vec(value); break;
             case "sPole": SupportPole = Vec(value); break;
             case "tShoulder": TriggerShoulder = Vec(value); break;
@@ -163,6 +172,8 @@ internal sealed class ViewPoseDraft
         if (!Mathf.Approximately(Slide, d.SupportSlideMeters)) parts.Add("\"supportSlideMeters\":" + Num(Slide));
         if (Radius > 0f) parts.Add("\"supportRadiusMeters\":" + Num(Radius));
         if (!Mathf.Approximately(Thumb, d.SupportThumbOpenDegrees)) parts.Add("\"supportThumbOpenDegrees\":" + Num(Thumb));
+        if (!Mathf.Approximately(SupportElbow, d.SupportElbowDegrees)) parts.Add("\"supportElbowDegrees\":" + Num(SupportElbow));
+        if (!Mathf.Approximately(TriggerElbow, d.TriggerElbowDegrees)) parts.Add("\"triggerElbowDegrees\":" + Num(TriggerElbow));
         void Vector(string name, Vector3 v, Float3 def) { if ((v - V(def)).sqrMagnitude > 1e-8f) parts.Add("\"" + name + "\":[" + Num(v.x) + "," + Num(v.y) + "," + Num(v.z) + "]"); }
         Vector("supportShoulder", SupportShoulder, d.SupportShoulder);
         Vector("supportElbowPole", SupportPole, d.SupportElbowPole);
@@ -311,6 +322,8 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         draft.Slide = EditorGUILayout.Slider("Slide along bore (m)", draft.Slide, -.3f, .3f);
         draft.Radius = EditorGUILayout.Slider("Handguard radius (0 = measured)", draft.Radius, 0f, .08f);
         draft.Thumb = EditorGUILayout.Slider("Thumb opening", draft.Thumb, -45f, 180f);
+        draft.SupportElbow = EditorGUILayout.Slider("Support elbow max (deg)", draft.SupportElbow, 60f, 175f);
+        draft.TriggerElbow = EditorGUILayout.Slider("Trigger elbow max (deg)", draft.TriggerElbow, 60f, 175f);
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("Arms (camera local, m)", EditorStyles.boldLabel);
         draft.SupportShoulder = EditorGUILayout.Vector3Field("Support shoulder", draft.SupportShoulder);

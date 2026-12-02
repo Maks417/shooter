@@ -158,6 +158,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-143](#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers) | Accepted | authored first-person view poses, a pose editor and the first motion layers | amends ADR-142 first-person composition; presentation and weapon content only |
 | [ADR-144](#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer) | Accepted | licensed first-person arms (glove and sleeve) through a code-owned GLB importer | extends ADR-124 (`.glb`); first-person arms only |
 | [ADR-145](#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model) | Accepted | licensed first-person AK pilot: an animated weapon pack drives the view model | first-person AK only; extends ADR-124 (`Art/Weapons`) and ADR-142 (view-model framing FOV) |
+| [ADR-146](#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders) | Accepted | bent first-person support elbows: an authored elbow limit and low, forward support shoulders | amends ADR-129/143 first-person arm IK; presentation and weapon content |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2805,3 +2806,31 @@ The owner chose the DuqueCD7 pack for the AK pilot.
 Rollback: `ProductActorPresentation.UseLicensedViewModels = false` (the AK returns to the procedural gun and IK arms).
 
 Regression tests: `LicensedViewModelTests`, `FirstPersonHandVisibilityTests`, `FirstPersonHandlingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-145-licensed-ak-pilot--2026-12-02).
+
+## ADR-146 — Accepted: bent first-person support elbows: an authored elbow limit and low, forward support shoulders
+
+Date 2026-12-02. **Context.** The owner: the support elbow "looks incorrect — too long and angle is strange and not natural". A new review metric (inner elbow angle, `AuthoredSoldierBody.ArmElbowDegrees`) found the cause. The support elbow measured **152° on every gun, for every shoulder position tried**. When the grip is beyond the arm's reach from its authored shoulder, `PoseFirstPersonArm` drew the shoulder toward the hand to 97 % of full reach (ADR-129). Every support grip is beyond reach, so every support arm was locked nearly straight, and moving the shoulder only moved where the straight arm came from. Bending the elbow alone, by drawing the shoulder further in, pulled the upper arm's end into view as a stump.
+
+**Decision (presentation and weapon content).**
+- **Elbow limit (`viewPose.supportElbowDegrees`, `triggerElbowDegrees`).** The most open each elbow may be. Out of reach, the shoulder is drawn toward the hand only until the elbow bends that much (law of cosines on the two segment lengths). The default stays 152, the old behaviour, for unauthored rows and pistols.
+- **Long guns** (AK-47 IK fallback, AK-102, M4A1, M16, Mk16, Mk14, M870, M24, MTAC-338):
+  - support elbow at most 122°;
+  - support shoulder low and forward at camera-local (−0.14, −0.60, 0.30), below the view;
+  - elbow pole (−0.5, −0.8, 0.5).
+
+  The support arm now rises from the bottom edge, bends at an elbow visible low-left, and the forearm angles up to the handguard. No sleeve end is in view. Trigger arms were already bent (117–131°) and are unchanged.
+- **Tooling.** The pose sweep logs both elbow angles and the support elbow's camera-local position. The View Pose Editor has elbow sliders, and the sweep takes `sElbow=`/`tElbow=`.
+
+**Measured** (pose sweeps, `Artifacts/visual-design/adr-146-elbows/`):
+- support elbows: ADR-145 152° on every long gun; ADR-146 118–122°;
+- support elbow position: about 13 cm left, 24 cm below and 50 cm ahead of the eye.
+
+**Tests.**
+- `FirstPersonHandVisibilityTests` fails if a long gun's support elbow opens past 130°.
+- `FirstPersonViewPoseTests` requires every loadout long gun's support shoulder to sit below the view with the elbow at 130° or less, and checks the elbow range.
+
+**Not changed.** Pistols, where both arms reach forward by design. The licensed AK pilot, whose elbows are authored in its clips (ADR-145).
+
+Rollback: remove `supportElbowDegrees` and restore the ADR-143 support shoulder (−0.32, −0.44, −0.01) and pole (−0.7, −0.55, 0.15) on the long guns.
+
+Regression tests: `FirstPersonHandVisibilityTests`, `FirstPersonViewPoseTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-146-bent-support-elbows--2026-12-02).

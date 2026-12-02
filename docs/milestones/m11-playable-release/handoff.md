@@ -2,6 +2,30 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-146 bent support elbows — 2026-12-02
+
+The owner noted that the support elbow looked too long and unnatural. Recorded in [ADR-146](../../decisions.md#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders); the source is on top of `020f11f` (ADR-145).
+
+**Diagnosis.** A new elbow-angle metric showed every long gun's support elbow at 152°, whatever the shoulder: the out-of-reach shoulder pull always stopped at 97 % of full reach.
+
+**Fix.** An authored elbow limit (122° on long guns), with the support shoulder moved low and forward below the view. The sweeps are under `Artifacts/visual-design/adr-146-elbows/`:
+- `e1`: the 152° finding;
+- `e2`: limits alone pull the upper-arm stump into view;
+- `e3`, `e4`: shoulders below the view;
+- `after/`: `CaptureHandling`;
+- `before-after.png`.
+
+**Measured** (`FirstPersonHandVisibilityTests`): support elbow 122° on the AK-47 (IK fallback), M4A1, Mk14 and M870. Visible support hand 1.5–2.2 %, trigger hand 6.1–6.6 % (unchanged within noise).
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- EditMode 142/142 (`tests-editmode-20261202T184231121Z-52b3b96d`);
+- PlayMode 39/39 (`tests-playmode-20261202T184720766Z-d705fda4`);
+- pure view tests 157/157; weapon catalog `--check` PASS;
+- IL2CPP client build PASS (`build-client-20261202T185018258Z-82354e26`);
+- map-load smoke PASS (`smoke-client-20261202T185200910Z-bc306b94`).
+
+**Pending:** owner review in play; real-client recording; not in an installer.
+
 ## ADR-145 licensed AK pilot — 2026-12-02
 
 The owner asked for the AK pilot and supplied three CC-BY animated first-person packs, choosing DuqueCD7's "FPS Character Animation Pack Ak-47" (11 clips, Rigify rig). Recorded in [ADR-145](../../decisions.md#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model); the source is on top of `c8f316d` (ADR-144).

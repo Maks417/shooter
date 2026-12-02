@@ -40,6 +40,8 @@ namespace Shooter.Tests
         public const float MinLongGunSupport = .012f, MinPistolSupport = .008f, MinTrigger = .015f;
         /// <summary>ADR-143: cosine between a long gun's support-hand back and the direction to the eye.</summary>
         public const float MinSupportBackFacing = .1f;
+        /// <summary>ADR-146: the most open a long gun's support elbow may be (inner angle; ADR-129 to 145 held 152).</summary>
+        public const float MaxSupportElbowDegrees = 130f;
 
         private sealed class Lifecycle : IActorLifecycle, Shooter.Game.Session.IActorStateReader
         {
@@ -129,6 +131,10 @@ namespace Shooter.Tests
                             (camera.transform.position - arms.ArmWrist(1)).normalized);
                         results.Add($"{weapon} supportBackFacing={facing:F2}");
                         if (facing < MinSupportBackFacing) failures.Add(weapon + " support hand turns its back away from the view " + facing.ToString("F2"));
+                        // ADR-146: the support arm bends at the elbow instead of reaching nearly straight from behind the eye.
+                        float elbow = arms.ArmElbowDegrees(1);
+                        results.Add($"{weapon} supportElbow={elbow:F0}");
+                        if (elbow > MaxSupportElbowDegrees) failures.Add(weapon + " support elbow nearly straight " + elbow.ToString("F0"));
                     }
                     var originals = arms.Renderers.ToDictionary(r => r, r => r.sharedMaterials);
                     try
