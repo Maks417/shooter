@@ -16,7 +16,14 @@ namespace Shooter.Presentation.Rendering
         public const int SchemaVersion = 1;
 
         [Serializable] private sealed class SurfaceJson { public string role = "", set = ""; public float tileMeters, smoothness; public bool metalnessMap; public float[] meanLinear = Array.Empty<float>(); }
-        [Serializable] private sealed class SkyJson { public string preset = "", file = ""; public float sunU, sunElevation, exposure; public bool sunVisible; }
+        [Serializable] private sealed class SkyJson
+        {
+            public string preset = "", file = ""; public float sunU, sunElevation, exposure, sunFraction; public bool sunVisible;
+            public float[] skyCells = Array.Empty<float>(), horizonLinear = Array.Empty<float>();
+        }
+
+        /// <summary>ADR-137 measured upper-hemisphere grid (<c>Tools/measure_env_skies.py</c>): elevation bands x azimuth cells.</summary>
+        public const int SkyBands = 6, SkyAzimuths = 16;
         [Serializable] private sealed class CatalogJson { public int schemaVersion; public SurfaceJson[] surfaces = Array.Empty<SurfaceJson>(); public SkyJson[] skies = Array.Empty<SkyJson>(); }
 
         /// <summary>One licensed PBR set (ambientCG 1K): colour (sRGB), OpenGL normal, ambient occlusion, roughness, optional metalness.</summary>
@@ -44,6 +51,33 @@ namespace Shooter.Presentation.Rendering
             public float Exposure;
             /// <summary>The image holds a visible sun disc; the map's light then follows it.</summary>
             public bool SunVisible;
+            /// <summary>
+            /// ADR-137: mean raw linear radiance (before <see cref="Exposure"/>) of the upper hemisphere, band-major from the
+            /// horizon up, <see cref="SkyBands"/> x <see cref="SkyAzimuths"/> RGB cells, with the sun disc clamped out.
+            /// </summary>
+            public float[] SkyCells = Array.Empty<float>();
+            /// <summary>ADR-137: mean raw linear radiance of the 0-6 degree horizon band, the colour distant fog fades into.</summary>
+            public Color HorizonLinear;
+            /// <summary>ADR-137: share of the sky's horizontal irradiance arriving from within 8 degrees of its brightest point.</summary>
+            public float SunFraction;
+
+            /// <summary>Raw linear radiance toward <paramref name="direction"/> (upper hemisphere; below it, the horizon band).</summary>
+            public Color Radiance(Vector3 direction)
+            {
+                if (direction.sqrMagnitude < 1e-12f) return HorizonLinear;
+                direction.Normalize();
+                float elevation = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
+                if (elevation <= 0f) return HorizonLinear;
+                float u = Mathf.Atan2(direction.x, direction.z) / (2f * Mathf.PI) + .5f;
+                float band = Mathf.Clamp(elevation / (90f / SkyBands) - .5f, 0f, SkyBands - 1);
+                float azimuth = u * SkyAzimuths - .5f;
+                int b0 = Mathf.FloorToInt(band), b1 = Mathf.Min(b0 + 1, SkyBands - 1);
+                int a0 = Mathf.FloorToInt(azimuth);
+                float tb = band - b0, ta = azimuth - a0;
+                int Wrap(int a) => ((a % SkyAzimuths) + SkyAzimuths) % SkyAzimuths;
+                Color Cell(int b, int a) { int i = (b * SkyAzimuths + Wrap(a)) * 3; return new Color(SkyCells[i], SkyCells[i + 1], SkyCells[i + 2], 1f); }
+                return Color.Lerp(Color.Lerp(Cell(b0, a0), Cell(b0, a0 + 1), ta), Color.Lerp(Cell(b1, a0), Cell(b1, a0 + 1), ta), tb);
+            }
         }
 
         /// <summary>Map material roles the catalog can replace (ProductMapView names).</summary>
@@ -91,9 +125,16 @@ namespace Shooter.Presentation.Rendering
             {
                 if (!(s.exposure > 0f) || s.sunU < 0f || s.sunU > 1f || s.sunElevation < -10f || s.sunElevation > 90f)
                     throw new InvalidOperationException("Invalid environment sky entry " + s.preset);
+                if (s.skyCells.Length != SkyBands * SkyAzimuths * 3 || s.horizonLinear.Length != 3 || !(s.sunFraction >= 0f && s.sunFraction <= 1f)
+                    || Array.Exists(s.skyCells, v => !(v >= 0f) || float.IsInfinity(v)) || Array.Exists(s.horizonLinear, v => !(v >= 0f) || float.IsInfinity(v)))
+                    throw new InvalidOperationException("Environment sky " + s.preset + " lacks its ADR-137 measurement (run Tools/measure_env_skies.py --write).");
                 var cube = Resources.Load<Cubemap>("EnvArt/Sky/" + s.file)
                     ?? throw new InvalidOperationException("Environment sky cubemap missing: EnvArt/Sky/" + s.file);
-                skies.Add(s.preset, new Sky { Preset = s.preset, File = s.file, Cubemap = cube, SunU = s.sunU, SunElevation = s.sunElevation, Exposure = s.exposure, SunVisible = s.sunVisible });
+                skies.Add(s.preset, new Sky
+                {
+                    Preset = s.preset, File = s.file, Cubemap = cube, SunU = s.sunU, SunElevation = s.sunElevation, Exposure = s.exposure, SunVisible = s.sunVisible,
+                    SkyCells = s.skyCells, HorizonLinear = new Color(s.horizonLinear[0], s.horizonLinear[1], s.horizonLinear[2], 1f), SunFraction = s.sunFraction
+                });
             }
             return new EnvironmentArtCatalog { Surfaces = surfaces, Skies = skies };
         }

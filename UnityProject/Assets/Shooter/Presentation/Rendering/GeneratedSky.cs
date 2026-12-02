@@ -138,6 +138,8 @@ namespace Shooter.Presentation
         public Color Horizon { get; private set; }
         public Color Ground { get; private set; }
         public bool FogEnabled { get; private set; }
+        /// <summary>sRGB colour the distance and height fog fade into: the preset horizon, or (ADR-137) the HDRI's visible horizon.</summary>
+        public Color FogColor { get; private set; }
 
         public static GeneratedSky Apply(Transform parent, bool enableFog = true) =>
             Apply(parent,
@@ -237,6 +239,7 @@ namespace Shooter.Presentation
             {
                 RenderSettings.fogMode = FogMode.Linear;
                 RenderSettings.fogColor = Horizon;
+                FogColor = Horizon;
                 baseFogStart = fogStartMeters;
                 baseFogEnd = fogEndMeters;
                 ApplyFogScale(Shooter.Presentation.Rendering.ProductPostProcessing.CurrentTier.FogDistanceScale);
@@ -277,9 +280,12 @@ namespace Shooter.Presentation
                 RenderSettings.customReflectionTexture=licensed.Cubemap;
                 RenderSettings.reflectionIntensity=Mathf.Clamp01(licensed.Exposure*2f);
             }
+            // ADR-137: with an HDRI, distant geometry fades into the horizon the skybox actually draws.
+            FogColor=LicensedSky!=null?LicensedFogColor(LicensedSky):Horizon;
+            if(FogEnabled)RenderSettings.fogColor=FogColor;
             baseHeightFog=new Vector4(.009f,definition.SkyPreset=="petroleum"?.08f:.15f,1,0);
             ApplyFogScale(Shooter.Presentation.Rendering.ProductPostProcessing.CurrentTier.FogDistanceScale);
-            Shader.SetGlobalColor("_ShooterFogTint",Horizon);
+            Shader.SetGlobalColor("_ShooterFogTint",FogColor);
         }
 
         /// <summary>
@@ -303,14 +309,62 @@ namespace Shooter.Presentation
                 skybox.SetColor("_SunColor", sunColor);
             }
             // Trilight colours are sRGB and Unity linearises them before lighting; the probe holds linear values.
-            RenderSettings.ambientProbe = SkyAmbient(Zenith.linear, Horizon.linear, Ground.linear, towardSun, sun.color.linear, RenderSettings.ambientIntensity);
+            RenderSettings.ambientProbe = LicensedSky != null
+                ? LicensedSkyAmbient(LicensedSky, Zenith.linear, Horizon.linear, Ground.linear, RenderSettings.ambientIntensity)
+                : SkyAmbient(Zenith.linear, Horizon.linear, Ground.linear, towardSun, sun.color.linear, RenderSettings.ambientIntensity);
             RenderSettings.ambientMode = AmbientMode.Skybox;
+        }
+
+        /// <summary>ADR-137: the sRGB fog colour of a licensed sky: its measured 0-6 degree horizon at the sky's exposure.</summary>
+        public static Color LicensedFogColor(Shooter.Presentation.Rendering.EnvironmentArtCatalog.Sky sky)
+        {
+            Color linear = sky.HorizonLinear * sky.Exposure;
+            return new Color(Mathf.Clamp01(linear.r), Mathf.Clamp01(linear.g), Mathf.Clamp01(linear.b), 1f).gamma;
+        }
+
+        /// <summary>
+        /// ADR-137: the ambient probe under a licensed HDRI. The upper hemisphere is the sky's measured radiance (sun disc
+        /// clamped out, because the map's light already carries it) at the sky's exposure; below the horizon the photo's
+        /// horizon blends into the preset ground bounce, as in <see cref="SkyAmbient"/>. Colour and direction come from the
+        /// photo; the mean level stays the reviewed Trilight level of the preset, so exposure is unchanged.
+        /// </summary>
+        public static SphericalHarmonicsL2 LicensedSkyAmbient(Shooter.Presentation.Rendering.EnvironmentArtCatalog.Sky sky,
+            Color zenith, Color horizon, Color ground, float intensity)
+        {
+            if (sky == null) throw new ArgumentNullException(nameof(sky));
+            Color photoHorizon = sky.HorizonLinear * sky.Exposure;
+            return ProjectAmbient(direction => direction.y >= 0f
+                    ? sky.Radiance(direction) * sky.Exposure
+                    : Color.Lerp(photoHorizon, ground, Mathf.Clamp01(-direction.y * 4f)),
+                TrilightLevel(zenith, horizon, ground), intensity);
         }
 
         /// <summary>The ADR-134 ambient probe (see <see cref="SetSun"/>); pure function of the preset colours and the sun.</summary>
         public static SphericalHarmonicsL2 SkyAmbient(Color zenith, Color horizon, Color ground, Vector3 towardSun, Color sunTint, float intensity)
         {
             towardSun = towardSun.sqrMagnitude > 1e-8f ? towardSun.normalized : Vector3.up;
+            return ProjectAmbient(Environment, TrilightLevel(zenith, horizon, ground), intensity);
+
+            Color Environment(Vector3 direction)
+            {
+                Color sky = direction.y >= 0f
+                    ? Color.Lerp(horizon, zenith, Mathf.Pow(direction.y, .6f))
+                    : Color.Lerp(horizon, ground, Mathf.Clamp01(-direction.y * 4f));
+                float circumsolar = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(direction, towardSun)), 4f) * (direction.y >= -.05f ? 1f : 0f);
+                return sky + horizon * sunTint * (.6f * circumsolar);
+            }
+        }
+
+        /// <summary>Mean luminance of the Trilight ambient the probes replace (linear colours).</summary>
+        private static float TrilightLevel(Color zenith, Color horizon, Color ground) =>
+            Luminance(zenith) * .25f + Luminance(horizon) * .5f + Luminance(ground) * .25f;
+
+        /// <summary>
+        /// Projects an environment onto an L2 probe from 1,024 Fibonacci directions and scales its mean irradiance
+        /// luminance to <paramref name="level"/> x <paramref name="intensity"/>.
+        /// </summary>
+        private static SphericalHarmonicsL2 ProjectAmbient(Func<Vector3, Color> environment, float level, float intensity)
+        {
             const int samples = 1024;
             var sh = new SphericalHarmonicsL2();
             float golden = Mathf.PI * (3f - Mathf.Sqrt(5f));
@@ -318,10 +372,8 @@ namespace Shooter.Presentation
             {
                 float y = 1f - 2f * (i + .5f) / samples, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), phi = golden * i;
                 var direction = new Vector3(Mathf.Cos(phi) * r, y, Mathf.Sin(phi) * r);
-                sh.AddDirectionalLight(direction, Environment(direction), 1f / samples);
+                sh.AddDirectionalLight(direction, environment(direction), 1f / samples);
             }
-            // Scale so the mean irradiance luminance equals the Trilight mean it replaces.
-            float target = Luminance(zenith) * .25f + Luminance(horizon) * .5f + Luminance(ground) * .25f;
             float mean = 0f;
             var probeDirections = new Vector3[64];
             var probeColors = new Color[64];
@@ -333,17 +385,8 @@ namespace Shooter.Presentation
             sh.Evaluate(probeDirections, probeColors);
             for (int i = 0; i < probeColors.Length; i++) mean += Luminance(probeColors[i]);
             mean /= probeColors.Length;
-            if (mean > 1e-6f) sh *= target * Mathf.Max(0f, intensity) / mean;
+            if (mean > 1e-6f) sh *= level * Mathf.Max(0f, intensity) / mean;
             return sh;
-
-            Color Environment(Vector3 direction)
-            {
-                Color sky = direction.y >= 0f
-                    ? Color.Lerp(horizon, zenith, Mathf.Pow(direction.y, .6f))
-                    : Color.Lerp(horizon, ground, Mathf.Clamp01(-direction.y * 4f));
-                float circumsolar = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(direction, towardSun)), 4f) * (direction.y >= -.05f ? 1f : 0f);
-                return sky + horizon * sunTint * (.6f * circumsolar);
-            }
         }
 
         private static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;

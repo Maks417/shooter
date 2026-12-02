@@ -149,6 +149,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-134](#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes) | Accepted | procedural visual uplift: lit fogged decals and particles, HDR sun disc, sky ambient and quadrant reflection probes | presentation only; Balanced/High probe blending |
 | [ADR-135](#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies) | Accepted | licensed CC0 environment surfaces and HDRI skies | third ADR-124 art-track application; amends vision R02 |
 | [ADR-136](#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke) | Accepted | round review fixes: accent colour space, realtime probes, kept fog variants and a map-load smoke | fixes ADR-134/135 integration; generated settings |
+| [ADR-137](#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo) | Accepted | HDRI sky ambient and fog from the photo | presentation only; measured sky data in the ADR-135 catalog |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2379,3 +2380,42 @@ Date 2026-12-02. **Context.** Owner request: check what the ADR-131–135 round 
 Rollback: write the raw `AccentTint`; set `realtimeReflectionProbes` false and Automatic fog stripping in the generator and regenerate; call `Smoke.ps1` without `-MapCacheRoot`.
 
 Regression tests: `EnvironmentArtTests.AccentPaintsRenderTheirLinearTargetsOverLicensedSets`, `FoundationEditorTests` (realtime probes per tier, `PlayerKeepsTheLinearFogVariantsTheScriptedSkyUses`), `Tools/test_smoke.ps1` (11 map-stage cases). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-136-round-review-fixes--2026-12-02).
+
+## ADR-137 — Accepted: HDRI sky ambient and fog from the photo
+
+Date 2026-12-02. **Context.** Owner request, first item of the ADR-136 review backlog. Under ADR-135's licensed HDRI skies, two lighting inputs still came from the old analytic preset colours:
+- the ADR-134 ambient probe (`GeneratedSky.SkyAmbient`: preset zenith/horizon gradient, ground bounce and a circumsolar glow);
+- the distance-fog colour and the height-fog tint (`_ShooterFogTint`), both the preset horizon.
+
+So Harbour's overcast grey sky lit and hazed the map amber, and Old Town's distant walls faded into a pale haze brighter than the visible horizon. The imported HDRI cubemaps are BC6H and not CPU-readable in the player.
+
+**Decision (presentation only; no gameplay, content, package or lock change).**
+- **Measured sky data.** `Tools/measure_env_skies.py` decodes each hash-pinned `.hdr` (after checking its `art-sources.json` pin) in the ADR-135 lat-long layout and writes three fields into each sky of `env-art.json`:
+  - `skyCells`: the upper hemisphere as 6 elevation bands × 16 azimuth cells of mean raw linear RGB, solid-angle weighted. Texels brighter than 16 × the hemisphere median are clamped first, so a visible sun disc, which the map's light already carries, is not counted twice.
+  - `horizonLinear`: the clamped 0–6° band, the colour distant geometry should fade into.
+  - `sunFraction`: the share of the unclamped horizontal irradiance from within 8° of the brightest texel (Old Town 0.732, Harbour 0.0165, Oil Depot 0.0073). Recorded for review; not used yet.
+
+  Without `--write` it verifies the catalog against the pinned files; CI runs it. A sky without the fields fails the catalog load (no fallback).
+- **Ambient.** With a licensed sky, `SetSun` installs `GeneratedSky.LicensedSkyAmbient`:
+  - above the horizon, the measured radiance (bilinear over the cells) at the sky's exposure;
+  - below it, the photo horizon blending into the preset ground bounce, as before;
+  - no analytic circumsolar term.
+
+  It uses the same 1,024-direction projection as ADR-134 (`ProjectAmbient`), and its mean is scaled to the same reviewed Trilight level, so exposure is unchanged and only colour and direction follow the photo. The numeric sky keeps `SkyAmbient`.
+- **Fog.** With a licensed sky, `RenderSettings.fogColor` and `_ShooterFogTint` are `GeneratedSky.LicensedFogColor`: the measured horizon at the sky's exposure, clamped to 0..1 (sRGB). Fog distances and the height-fog shape are unchanged.
+
+**Measured (from the pinned files).** Horizon at exposure, linear RGB: Old Town 0.213 / 0.229 / 0.278 (blue haze; the preset was a brighter 0.30 / 0.37 / 0.45), Harbour 0.132 / 0.123 / 0.114 (grey; the preset was amber 0.48 / 0.34 / 0.21), Oil Depot 0.553 / 0.341 / 0.202 (sunset orange).
+
+**Not changed.**
+- **The map light.** Harbour keeps its 1.25 crisp-shadow sun under the overcast photo: ADR-116 raised it at the owner's request for defined shadows, so dimming it is an owner decision. Oil Depot's light stays at the preset 12°, above the 2° glow.
+- **`AmbientMode.Skybox`.** In Skybox mode Unity reports the stored probe back under one uniform factor of about 0.75. A render test of a white sphere lit only by ambient drew the same result in Skybox and Custom modes (sRGB 0.800 vs 0.808), so the drawn level is the one written and ADR-134 needs no change.
+- Reflection probes, the skybox and its exposure, post-processing.
+
+**Consequences.**
+- Harbour's shade and haze turn from amber to neutral grey. Old Town's distant geometry fades into a darker, bluer haze that matches its sky. Oil Depot's haze turns warmer.
+- Distant contrast rises where the preset fog was brighter than the photo horizon (Old Town and Harbour).
+- Owner visual review at Low and High is required.
+
+Rollback: in `SetSun` and `ApplyMap`, use `SkyAmbient` and `Horizon` again. The catalog fields can stay.
+
+Regression tests: `EnvironmentArtTests.SkiesCarryTheirMeasuredHemisphereHorizonAndSunShare`, `LicensedAmbientTakesThePhotoColourAtTheReviewedLevel`, `MapFogFadesIntoThePhotoHorizon` (installs Harbour through `GeneratedSky`), and `python Tools/measure_env_skies.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-137-hdri-sky-ambient-and-fog--2026-12-02).

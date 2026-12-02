@@ -2,6 +2,37 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-137 HDRI sky ambient and fog — 2026-12-02
+
+Owner request: start on the first ADR-136 backlog item. Recorded in [ADR-137](../../decisions.md#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo); source is on top of `98e364e` (ADR-136).
+
+**Measurement:** `python Tools/measure_env_skies.py --write` (about 10 s, pure Python RGBE decoder). It checks each `.hdr` against its `art-sources.json` pin. The brightest texel lands on the catalog's pinned sun positions (U 0.595 at 47.9°, 0.467 at 34.72°, 0.6047 at 2.02°), which confirms the decoder and the layout. Values:
+
+| Sky | sunFraction | Horizon at exposure (linear) | Preset horizon (linear) |
+|---|---|---|---|
+| Old Town (kloofendal) | 0.732 | 0.213 / 0.229 / 0.278 | 0.296 / 0.368 / 0.448 |
+| Harbour (overcast_soil) | 0.0165 | 0.132 / 0.123 / 0.114 | 0.477 / 0.342 / 0.214 |
+| Oil Depot (belfast_sunset) | 0.0073 | 0.553 / 0.341 / 0.202 | 0.367 / 0.253 / 0.147 |
+
+**Engine finding (diagnostic, editor):** in `AmbientMode.Skybox`, `RenderSettings.ambientProbe` reads back about 0.75 × the probe written, uniformly per channel. Custom mode reads it back exactly. A white Lit sphere lit only by ambient rendered sRGB 0.800 in Skybox mode and 0.808 in Custom, so the drawn level is the one written. `MapFogFadesIntoThePhotoHorizon` therefore compares the installed probe up to one uniform factor. The debug render code was removed.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- `python Tools/measure_env_skies.py` PASS (catalog equals the measurement); added to the CI pure lane.
+- Unity EditMode 133/133 (`m0-foundation/98e364e…/tests-editmode-20261202T122615707Z-92bebe51`), including the three new `EnvironmentArtTests`. An earlier run failed `MapFogFadesIntoThePhotoHorizon` on the read-back factor above.
+- Unity PlayMode 39/39 (`tests-playmode-20261202T123347975Z-8c6847b5`).
+- `Test-SourceProvenance.ps1` PASS.
+- `Capture-Maps.ps1` PASS, 24 captures (`capture-maps-20261202T123204286Z-039415de/captures`). The same views from `98e364e` are kept beside them in `before-98e364e/`. Reviewed:
+  - Harbour shaded walls lose the amber cast;
+  - Harbour and Old Town distant buildings fade into the visible horizon, not a brighter haze;
+  - the Oil Depot ground haze is warmer.
+- IL2CPP client build PASS (`build-client-20261202T123614347Z-06e85d0e`); no tracked file changed.
+- Map-load smoke PASS (`smoke-client-20261202T123744830Z-d13f1d66`): all three maps `source=prebuilt` (204.6–208.9 ms) with the licensed sky, surfaces, realtime probes and linear fog.
+
+**Pending / NotClaimed:**
+- an owner visual review at Low and High of ambient colour and fog on all three maps;
+- an owner decision on Harbour's 1.25 sun under the overcast sky (ADR-116 asked for defined shadows);
+- a delivery and installer of this source.
+
 ## ADR-136 round review fixes — 2026-12-02
 
 Owner request: check what the ADR-131–135 round missed and what to improve, by importance. Recorded in [ADR-136](../../decisions.md#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke); source is on top of `6082bc1` (ADR-135). The full prioritised backlog is in the ADR-136 row of the [status page](../../next-playable-build.md).

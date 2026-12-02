@@ -65,6 +65,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_generate_map_registry.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python Tools/measure_env_skies.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_contract_lock.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_verify_feature_registry.py

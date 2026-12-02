@@ -1,5 +1,6 @@
 #nullable enable
 using NUnit.Framework;
+using Shooter.Presentation;
 using Shooter.Presentation.Rendering;
 using UnityEditor;
 using UnityEngine;
@@ -104,6 +105,105 @@ namespace Shooter.Tests
                 }
             }
             finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
+        private static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
+
+        [Test]
+        public void SkiesCarryTheirMeasuredHemisphereHorizonAndSunShare()
+        {
+            // ADR-137 (Tools/measure_env_skies.py): the clear Old Town sky is sun-dominated, the Harbour overcast is not.
+            var catalog = EnvironmentArtCatalog.Load();
+            foreach (var sky in catalog.Skies.Values)
+            {
+                Assert.That(sky.SkyCells.Length, Is.EqualTo(EnvironmentArtCatalog.SkyBands * EnvironmentArtCatalog.SkyAzimuths * 3), sky.Preset);
+                Assert.That(Luminance(sky.HorizonLinear), Is.GreaterThan(0f), sky.Preset);
+            }
+            Assert.That(catalog.Skies["compound"].SunFraction, Is.GreaterThan(.5f));
+            Assert.That(catalog.Skies["dusty-yard"].SunFraction, Is.LessThan(.1f));
+            // A cell centre reads back that cell exactly (band 2 = 30-45 degrees, azimuth cell 5).
+            var compound = catalog.Skies["compound"];
+            var centre = EnvironmentArtCatalog.TowardSun((5 + .5f) / EnvironmentArtCatalog.SkyAzimuths, 37.5f);
+            int index = (2 * EnvironmentArtCatalog.SkyAzimuths + 5) * 3;
+            Color read = compound.Radiance(centre);
+            Assert.That(read.r, Is.EqualTo(compound.SkyCells[index]).Within(1e-4f));
+            Assert.That(read.b, Is.EqualTo(compound.SkyCells[index + 2]).Within(1e-4f));
+            Assert.That(compound.Radiance(Vector3.down), Is.EqualTo(compound.HorizonLinear));
+        }
+
+        [Test]
+        public void LicensedAmbientTakesThePhotoColourAtTheReviewedLevel()
+        {
+            // Harbour: the ADR-134 probe followed the amber dusty-yard preset under a grey overcast photo.
+            var sky = EnvironmentArtCatalog.Load().Skies["dusty-yard"];
+            GeneratedSkyMath.ResolveProductPalette("depot-yard", out var z, out var h, out var g, out _, out _, out _);
+            Color zenith = new Color(z.R, z.G, z.B).linear, horizon = new Color(h.R, h.G, h.B).linear, ground = new Color(g.R, g.G, g.B).linear;
+            var licensed = GeneratedSky.LicensedSkyAmbient(sky, zenith, horizon, ground, .88f);
+            var preset = GeneratedSky.SkyAmbient(zenith, horizon, ground, Vector3.up, Color.white, .88f);
+            var up = new[] { Vector3.up, Vector3.down };
+            var a = new Color[2]; var b = new Color[2];
+            licensed.Evaluate(up, a); preset.Evaluate(up, b);
+            Assert.That(a[0].b / a[0].r, Is.GreaterThan(b[0].b / b[0].r + .15f), "Overcast sky light is greyer than the amber preset.");
+            Assert.That(Luminance(a[0]), Is.GreaterThan(Luminance(a[1])), "Sky above stays brighter than the ground bounce.");
+            // Same mean level as the Trilight ambient it replaces (exposure unchanged).
+            var sphere = new Vector3[256]; var lit = new Color[256];
+            float golden = Mathf.PI * (3f - Mathf.Sqrt(5f)), mean = 0f;
+            for (int i = 0; i < sphere.Length; i++)
+            {
+                float y = 1f - 2f * (i + .5f) / sphere.Length, r = Mathf.Sqrt(1f - y * y);
+                sphere[i] = new Vector3(Mathf.Cos(golden * i) * r, y, Mathf.Sin(golden * i) * r);
+            }
+            licensed.Evaluate(sphere, lit);
+            foreach (var c in lit) mean += Luminance(c) / lit.Length;
+            float target = (Luminance(zenith) * .25f + Luminance(horizon) * .5f + Luminance(ground) * .25f) * .88f;
+            Assert.That(mean, Is.EqualTo(target).Within(target * .05f));
+        }
+
+        [Test]
+        public void MapFogFadesIntoThePhotoHorizon()
+        {
+            var catalog = EnvironmentArtCatalog.Load();
+            Color harbour = GeneratedSky.LicensedFogColor(catalog.Skies["dusty-yard"]).linear;
+            Color oil = GeneratedSky.LicensedFogColor(catalog.Skies["petroleum"]).linear;
+            Color oldTown = GeneratedSky.LicensedFogColor(catalog.Skies["compound"]).linear;
+            Assert.That(harbour.r / harbour.b, Is.LessThan(1.25f), "Overcast fog is near grey, not the amber preset haze.");
+            Assert.That(oil.r / oil.b, Is.GreaterThan(oldTown.r / oldTown.b), "The sunset horizon is warmer than the clear sky's.");
+            Assert.That(oldTown.b, Is.GreaterThan(oldTown.r), "Clear-sky haze is blue.");
+
+            // Installed through the real sky: fog, height-fog tint and the ambient probe follow the photo.
+            Color savedFog = RenderSettings.fogColor; var savedMode = RenderSettings.ambientMode; var savedProbe = RenderSettings.ambientProbe;
+            var light = new GameObject("test sun").AddComponent<Light>();
+            light.type = LightType.Directional; light.transform.rotation = Quaternion.Euler(48, -32, 0);
+            GeneratedSky? sky = null;
+            try
+            {
+                GeneratedSkyMath.ResolveProductPalette("depot-yard", out var z, out var h, out var g, out float start, out float end, out float density);
+                sky = GeneratedSky.Apply(null!, z, h, g, true, start, end, density, GeneratedSky.ProductAmbientIntensity);
+                sky.ApplyMap("depot-yard");
+                Assert.That(sky.LicensedSky, Is.SameAs(catalog.Skies["dusty-yard"]));
+                Assert.That(RenderSettings.fogColor, Is.EqualTo(GeneratedSky.LicensedFogColor(sky.LicensedSky!)));
+                Assert.That(Shader.GetGlobalColor("_ShooterFogTint"), Is.EqualTo(sky.FogColor));
+                sky.SetSun(light);
+                // In Skybox mode Unity reports the stored probe back under one uniform factor (about 0.75; a render test
+                // showed the drawn ambient unchanged), so compare the installed probe to ours up to that single scale.
+                var expected = GeneratedSky.LicensedSkyAmbient(sky.LicensedSky!, sky.Zenith.linear, sky.Horizon.linear, sky.Ground.linear, RenderSettings.ambientIntensity);
+                var dirs = new[] { Vector3.up, Vector3.right, Vector3.down };
+                var got = new Color[3]; var want = new Color[3];
+                RenderSettings.ambientProbe.Evaluate(dirs, got); expected.Evaluate(dirs, want);
+                float k = got[0].g / want[0].g;
+                Assert.That(k, Is.InRange(.5f, 1.05f));
+                for (int i = 0; i < dirs.Length; i++)
+                {
+                    Assert.That(got[i].r, Is.EqualTo(want[i].r * k).Within(2e-3f), dirs[i] + " red");
+                    Assert.That(got[i].g, Is.EqualTo(want[i].g * k).Within(2e-3f), dirs[i] + " green");
+                    Assert.That(got[i].b, Is.EqualTo(want[i].b * k).Within(2e-3f), dirs[i] + " blue");
+                }
+            }
+            finally
+            {
+                sky?.Dispose(); Object.DestroyImmediate(light.gameObject);
+                RenderSettings.fogColor = savedFog; RenderSettings.ambientMode = savedMode; RenderSettings.ambientProbe = savedProbe;
+            }
         }
 
         [Test]
