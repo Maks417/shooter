@@ -33,6 +33,8 @@ Architectural accents divide their target colour by the plane's mean albedo, so 
 
 **Texture layout.** Every material is an albedo (sRGB) + tangent normal (linear) + mask triplet. The mask packs R metallic, G occlusion and B roughness, with A=255. The URP adapter converts roughness to smoothness explicitly. Frozen generator versions stay buildable.
 
+**Block compression ([ADR-133](../decisions.md#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar)).** The eight map surface roles are published GPU block-compressed by the integer-only `BlockCompression` encoder: BC1 sRGB albedo, BC5 normal (X and Y; the shader rebuilds Z), and BC3 mask already in Lit layout (A = smoothness). The player uploads them as they are. First-person, soldier, decal, effect and AO planes stay rgba8.
+
 **Near-field finishes.** `FirstPersonSurfaceBaker` bakes the near-field finish triplets for weapons, gloves and props at a 100 mm tile ([ADR-053](../decisions.md#adr-053--accepted-procedural-near-field-finish-triplets-and-hip-composition-t084)).
 
 ## Shaders and lighting

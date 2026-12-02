@@ -122,14 +122,13 @@ namespace Shooter.Presentation.Session
             return ImpactSurfaceFx.Resolve(metal,onSolid,p,impact.Normal,impactAsphaltGround);
         }
 
-        /// <summary>ADR-126: the registered map plan's vehicles, any of which may burn (cosmetic only).</summary>
-        private static IReadOnlyList<AmbientFireSite> AmbientFireSites(string? mapId)
+        /// <summary>ADR-126: the map's vehicles, any of which may burn (cosmetic only); published in the package (ADR-133).</summary>
+        private static IReadOnlyList<AmbientFireSite> AmbientFireSites(PackagedVisualPayloads visuals,string? mapId)
         {
             var sites=new List<AmbientFireSite>();
             if(string.IsNullOrEmpty(mapId)||!MapRegistry.TryGet(mapId!,out _))return sites;
-            foreach(var f in ProductMapPlanner.Generate(mapId!).Features)
-                if(f.Kind==ArenaFeatureKind.Truck||f.Kind==ArenaFeatureKind.Tanker||f.Kind==ArenaFeatureKind.Trailer||f.Kind==ArenaFeatureKind.Tank)
-                    sites.Add(new AmbientFireSite(f.Center,f.Size,f.Facing));
+            foreach(var v in ProductMapView.PublishedFeatures(visuals,mapId).Vehicles)
+                sites.Add(new AmbientFireSite(v.Center,v.Size,v.Facing));
             return sites;
         }
 

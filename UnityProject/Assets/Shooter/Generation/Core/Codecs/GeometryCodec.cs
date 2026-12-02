@@ -94,18 +94,23 @@ namespace Shooter.Generation
         public static MaterialData DecodeMaterial(ReadOnlySpan<byte> body)
         {
             var r = new BodyReader(body); ushort width = r.U16(), height = r.U16(); string format = r.Text(); int n = r.Count(16, true);
-            BodyWriting.Valid(width > 0 && height > 0 && (format == "rgba8-linear" || format == "rgba8-srgb"), "Invalid material dimensions/format.");
+            // ADR-133: block formats (BC1 sRGB albedo, BC3 linear Lit mask, BC5 linear normal XY) store 4x4 blocks per
+            // level; the top level must be a whole number of blocks and every smaller level is padded to one block.
+            bool block = BlockCompression.IsBlockFormat(format);
+            BodyWriting.Valid(width > 0 && height > 0 && (format == "rgba8-linear" || format == "rgba8-srgb" || block), "Invalid material dimensions/format.");
+            BodyWriting.Valid(!block || (width % 4 == 0 && height % 4 == 0), "Block material size must be a multiple of 4.");
             int expected = 1, x = width, y = height;
             while (x > 1 || y > 1) { expected++; x = Math.Max(1, x / 2); y = Math.Max(1, y / 2); }
             BodyWriting.Valid(n == expected, "Material requires complete mip chain.");
+            long MipLength(int w, int h) => block ? BlockCompression.MipByteCount(format, w, h) : (long)w * h * 4;
             long total = 0; x = width; y = height;
-            for (int i = 0; i < n; i++) { total += 4L + (long)x * y * 4; x = Math.Max(1, x / 2); y = Math.Max(1, y / 2); }
+            for (int i = 0; i < n; i++) { total += 4L + MipLength(x, y); x = Math.Max(1, x / 2); y = Math.Max(1, y / 2); }
             BodyWriting.Valid(total == r.Remaining, "Material byte counts mismatch.");
             var mips = new byte[n][]; x = width; y = height;
             for (int i = 0; i < n; i++)
             {
                 int length = r.Count(ArtifactCodec.MaxBodyBytes, true);
-                BodyWriting.Valid(length == (long)x * y * 4, "Material mip byte count mismatch.");
+                BodyWriting.Valid(length == MipLength(x, y), "Material mip byte count mismatch.");
                 mips[i] = r.Bytes(length).ToArray(); x = Math.Max(1, x / 2); y = Math.Max(1, y / 2);
             }
             r.End(); return new MaterialData(width, height, format, mips);

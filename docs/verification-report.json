@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "root": "C:\\Job\\shooter\\docs",
   "markdownFiles": 43,
-  "wordCount": 94327,
-  "relativeLinksChecked": 703,
-  "integrityFiles": 119,
+  "wordCount": 96030,
+  "relativeLinksChecked": 713,
+  "integrityFiles": 121,
   "errors": [],
   "result": "PASS",
   "scope": "Documentation existence, index coverage, local links/anchors, fences and hashes including fixtures/scripts. No game implementation or runtime tests."

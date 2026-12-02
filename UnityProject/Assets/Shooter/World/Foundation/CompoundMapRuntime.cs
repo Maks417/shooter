@@ -162,9 +162,13 @@ namespace Shooter.World
                 // Does not re-bake against collision and does not route through CompoundConnectivity software grid.
                 var settings = NavSettings.SliceDefault;
                 long installStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                navInstall = UnityNavMeshBakeInstaller.Install(bake, settings);
+                // ADR-133: the content stage ships this map's install NavMeshData prebuilt from the same NVB1 bytes.
+                PrebuiltNavInstall.TryGet(packageStore?.CacheRoot, definition.MapId.Value, ContentIdentity.Hash(navigationData.Blob),
+                    out var prebuilt, out string prebuiltReason);
+                navInstall = UnityNavMeshBakeInstaller.Install(bake, settings, prebuilt);
                 NavInstallMilliseconds = Elapsed(installStart);
                 Debug.Log("SHOOTER_LOAD_PHASE phase=navmesh-install map=" + definition.MapId.Value + " polygons=" + bake.Polygons.Count
+                    + " source=" + (navInstall.Prebuilt ? "prebuilt" : "runtime reason=" + prebuiltReason)
                     + " ms=" + NavInstallMilliseconds.ToString("0.0", CultureInfo.InvariantCulture));
                 var install = navInstall;
                 navigation = new RevisionedPathAdapter(

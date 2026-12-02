@@ -1,0 +1,24 @@
+{
+  "schema": "shooter.visual-features.v1",
+  "mapId": "training-compound",
+  "dressedBoxIds": [
+    "1001",
+    "1002"
+  ],
+  "vehicles": [
+    {
+      "kind": "Truck",
+      "center": [
+        4.5,
+        1.2,
+        -8
+      ],
+      "size": [
+        2.4,
+        2.4,
+        6.8
+      ],
+      "facing": 1
+    }
+  ]
+}

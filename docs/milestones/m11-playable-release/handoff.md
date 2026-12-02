@@ -2,6 +2,50 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-133 pre-built content — 2026-12-02
+
+Owner request, second part: pre-build what the player builds at runtime. Recorded in [ADR-133](../../decisions.md#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar); source is on top of `f504732` (ADR-132).
+
+**Measured (locked editor, dev machine; diagnostic, not reference hardware):**
+- **Runtime NVB1 NavMesh install, from the ADR-132 `SHOOTER_LOAD_PHASE` line in the PlayMode run:** 5,681 ms (Old Town), 5,729–5,919 ms (Harbour), 6,429 ms (Oil Depot), all on the main thread.
+- **Install-build probe** (temporary editor method, deleted):
+  - 0.02 m voxel with 256 or 1024 tiles: about 4.0–4.2 s;
+  - 0.03 m: about 1.8 s;
+  - 0.04 m: about 1.0 s.
+  - Every variant changed reachability or path length on 8–11 of 40 sampled routes.
+  - The walkable polygons span the full ±127.68 m map, so the bounds cannot shrink.
+  - A runtime-only shortcut would therefore change bot behaviour; shipping the exact data does not.
+
+**Native content stage** (`Compile-GameContent -Native -Force`, three runs; the first two failed compiling the new editor code, as recorded below):
+- PASS: non-navigation byte-identity guard for 12 native packages, and `nativeUnityNavBake` PASS.
+- `nav-install.bundle` is 5,860,202 bytes, SHA-256 `a2019510…2953c5`. Per map:
+
+| Map | Triangles | Build |
+|---|---|---|
+| training-compound | 80,606 | 5,779 ms |
+| depot-yard | 80,220 | 5,676 ms |
+| oil-depot | 80,416 | 5,773 ms |
+
+- The repeat-build triangulation identity held for every map.
+- First run: the Asset Bundle engine module was disabled, so `com.unity.modules.assetbundle` was added.
+- Second run: `BuildAssetBundleOptions.DeterministicAssetBundle` is obsolete (always on), so the flag was removed.
+
+**Checks on this source:**
+- `BlockCompressionTests` (round-trip error bounds, flat blocks, Lit mask, codec sizes, three pinned goldens), `MapPresentationFeaturesTests` (all three maps), `CollisionSoldierGroundTests` (grid equals the full scan) and the updated `MapPackageSurfaceTests`.
+- `verify_content_schemas.py` PASS with the new `visual-features` cases; all nine published `visual-features.json` files validate.
+- `test_package_release.ps1` PASS, 8 cases.
+- Lock refreezes `content-format-lock.json` and `feature-content-lock.json` under ADR-133; both verifiers PASS.
+- Pure lanes, EditMode and PlayMode (including `ProductNavMeshInstallTests.PrebuiltInstallDataMatchesARuntimeBuild`, prebuilt and runtime triangulations hash-equal): results in the commit message.
+- **NavMesh install in the PlayMode run, prebuilt cache:** `source=prebuilt` 247 ms (Old Town), 345 ms (Harbour), 307 ms (Oil Depot), against 5.7–6.1 s for the runtime build of the same bakes. The first PlayMode run caught the player reading the manifest with the strict canonical parser (`manifest-invalid:FormatException`, runtime fallback). It now uses the map JSON reader.
+
+**Pending / NotClaimed:**
+- a client build, package and installer of this source;
+- the player NavMesh load line on the reference laptop (`source=prebuilt`) and the map load time before and after;
+- an owner visual review of the BC-compressed map surfaces at Low and High;
+- shader warm-up (`GraphicsStateCollection`);
+- packaging the sky, grade and icon atlas;
+- the raw-vertex-buffer mesh upload.
+
 ## ADR-132 frame cost round two — 2026-12-02
 
 Owner request: find more performance, increase visual art at the same time, and pre-build what the player builds at runtime. This entry covers the first part, the runtime frame cost, recorded in [ADR-132](../../decisions.md#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution). Source is on top of `0ec53d5`. Pre-built content (ADR-133), the procedural visual uplift (ADR-134) and CC0 environment art (ADR-135) follow as separate changes.

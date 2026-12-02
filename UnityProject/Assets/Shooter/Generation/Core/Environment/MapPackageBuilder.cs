@@ -202,6 +202,8 @@ namespace Shooter.Generation.Environment
             var decals=new List<ArenaDecal>(definition.AdditionalDecals);
             if(definition.HasLayoutDocument)decals.AddRange(definition.LayoutDocument.Decals);
             AddJson(dependencies,"shader",ProceduralDecals.PlacementsPath,ProceduralDecals.EncodePlacements(decals));
+            // ADR-133: dressing-replaced boxes and vehicles, so the player never re-runs the planner from the seed.
+            AddJson(dependencies,"shader",MapPresentationFeatures.Path,MapPresentationFeatures.Encode(mapId,plan));
             // Weapon meshes live in the shared weapon package (ADR-078), not in map packages.
             // ADR-081 baked ambient-occlusion volume from the plan's collision boxes (deterministic, cached per map).
             byte[] occlusion = MapAmbientOcclusionVolume.Bake(mapId + ":" + plan.CollisionHash, plan.CollisionBoxes);
@@ -213,11 +215,14 @@ namespace Shooter.Generation.Environment
                 string path = MapVisualClosure.MapMaterialPaths[i];
                 MaterialBake bake = NoiseSurface(mapId, profile, i);
                 var surfaceFingerprint = GeneratorFingerprint.Compute(NoiseMaterialRecipe.Generator, NoiseMaterialRecipe.RealisticVersion);
-                AddSgaf(dependencies, "material", path, ContentKind.Material, GeometryCodec.EncodeMaterial(bake.Albedo), surfaceFingerprint, toolchainHash);
+                // ADR-133: map surfaces ship GPU block-compressed (BC1 albedo, BC5 normal, BC3 Lit-layout mask), so the
+                // player uploads them as they are: a quarter to an eighth of the RGBA32 bytes and bandwidth.
+                AddSgaf(dependencies, "material", path, ContentKind.Material,
+                    GeometryCodec.EncodeMaterial(BlockCompression.Compress(bake.Albedo, BlockCompression.Bc1Srgb)), surfaceFingerprint, toolchainHash);
                 AddSgaf(dependencies, "material", MapVisualClosure.MaterialCompanionPath(path, "normal"), ContentKind.Material,
-                    GeometryCodec.EncodeMaterial(bake.Normal), surfaceFingerprint, toolchainHash);
+                    GeometryCodec.EncodeMaterial(BlockCompression.Compress(bake.Normal, BlockCompression.Bc5Linear)), surfaceFingerprint, toolchainHash);
                 AddSgaf(dependencies, "material", MapVisualClosure.MaterialCompanionPath(path, "mask"), ContentKind.Material,
-                    GeometryCodec.EncodeMaterial(bake.Mask), surfaceFingerprint, toolchainHash);
+                    GeometryCodec.EncodeMaterial(BlockCompression.Compress(BlockCompression.LitMask(bake.Mask), BlockCompression.Bc3Linear)), surfaceFingerprint, toolchainHash);
             }
             for (int family = 0; family < MapVisualClosure.FirstPersonSurfacePaths.Length; family++)
             {
@@ -404,15 +409,16 @@ namespace Shooter.Generation.Environment
                 var albedo = MapVisualClosure.DecodeMapMaterial(payloads, path);
                 // ADR-106/116: material.noise 1.2.0 surfaces are 256 px on Low and 512 px on Balanced/High.
                 if (albedo.Width != (profile=="low"?256:512) || albedo.Height != albedo.Width ||
-                    albedo.ChannelFormat != "rgba8-srgb" || albedo.MipBytes.Count != (profile=="low"?9:10))
+                    albedo.ChannelFormat != BlockCompression.Bc1Srgb || albedo.MipBytes.Count != (profile=="low"?9:10))
                     throw new InvalidOperationException("Map surface albedo is not a complete production plane: " + path);
                 foreach (string plane in new[] { "normal", "mask" })
                 {
                     string companionPath = MapVisualClosure.MaterialCompanionPath(path, plane);
                     RequireMaterial(companionPath);
                     var companion = MapVisualClosure.DecodeMapMaterial(payloads, companionPath);
+                    string format = plane == "normal" ? BlockCompression.Bc5Linear : BlockCompression.Bc3Linear;
                     if (companion.Width != albedo.Width || companion.Height != albedo.Height ||
-                        companion.MipBytes.Count != albedo.MipBytes.Count || companion.ChannelFormat != "rgba8-linear")
+                        companion.MipBytes.Count != albedo.MipBytes.Count || companion.ChannelFormat != format)
                         throw new InvalidOperationException("Map surface companion mismatch: " + companionPath);
                 }
             }

@@ -131,6 +131,7 @@ namespace Shooter.Generation.Environment
             foreach(Shooter.Generation.Fx.FlipbookKind kind in Enum.GetValues(typeof(Shooter.Generation.Fx.FlipbookKind)))list.Add(Shooter.Generation.Fx.FxFlipbook.Path(kind));
             list.Add(ProceduralDecals.AtlasPath);
             list.Add(ProceduralDecals.PlacementsPath);
+            list.Add(MapPresentationFeatures.Path);
             return list;
         }
 

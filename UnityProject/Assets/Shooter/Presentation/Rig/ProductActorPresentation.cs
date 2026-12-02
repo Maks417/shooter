@@ -185,6 +185,8 @@ namespace Shooter.Presentation.Rig
         private SoldierSkinCatalog? skinCatalog;
         private Shader? surfaceShader;
         private readonly Dictionary<string, AuthoredSoldierBody.Prototype> skinPrototypes = new Dictionary<string, AuthoredSoldierBody.Prototype>(StringComparer.Ordinal);
+        /// <summary>Objects the prototypes own; kept for the presentation's lifetime (ADR-133), destroyed in OnDestroy.</summary>
+        private readonly List<UnityEngine.Object> prototypeOwned = new List<UnityEngine.Object>();
         private readonly Dictionary<(Material, Texture?), Material> restyledMaterials = new Dictionary<(Material, Texture?), Material>();
         private Material[]? team1Gear, team2Gear, team1Paint, team2Paint;
         // Solid team kit for authored flat-colour packs, whose UVs cannot carry the camo texture: uniform, webbing.
@@ -403,7 +405,10 @@ namespace Shooter.Presentation.Rig
             foreach(var value in owned)DestroyObject(value);owned.Clear();
             bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();
             weaponMaterials=Array.Empty<Material>();team1Palette=null;team2Palette=null;firstPersonHandMaterials=null;
-            skinPrototypes.Clear();restyledMaterials.Clear();team1Gear=null;team2Gear=null;team1Paint=null;team2Paint=null;team1Solid=null;team2Solid=null;surfaceShader=null;
+            // ADR-133: authored-variant prototypes depend only on the licensed models, not on the packaged visuals, so
+            // they survive a rebind (menu -> match -> menu); only the first-person arm cuts, owned per bind, are dropped.
+            foreach(var prototype in skinPrototypes.Values)prototype.ArmMeshes.Clear();
+            restyledMaterials.Clear();team1Gear=null;team2Gear=null;team1Paint=null;team2Paint=null;team1Solid=null;team2Solid=null;surfaceShader=null;
             if (visuals == null) throw new ArgumentNullException(nameof(visuals));
             var shader = Shader.Find("Shooter/MapSurface");
             if (shader == null || !shader.isSupported)
@@ -2000,7 +2005,8 @@ namespace Shooter.Presentation.Rig
         private AuthoredSoldierBody.Prototype SkinPrototypeFor(SoldierSkinCatalog catalog, SoldierSkinCatalog.Variant variant)
         {
             if (!skinPrototypes.TryGetValue(variant.Id, out var shape))
-                skinPrototypes[variant.Id] = shape = AuthoredSoldierBody.Prepare(catalog, variant, mesh => Upload(mesh, false), value => owned.Add(value));
+                skinPrototypes[variant.Id] = shape = AuthoredSoldierBody.Prepare(catalog, variant,
+                    mesh => { var uploaded = Upload(mesh, false); prototypeOwned.Add(uploaded); return uploaded; }, value => prototypeOwned.Add(value));
             return shape;
         }
 
@@ -2253,6 +2259,10 @@ namespace Shooter.Presentation.Rig
             for (int i = 0; i < owned.Count; i++)
                 if (owned[i] != null) DestroyObject(owned[i]);
             owned.Clear();
+            skinPrototypes.Clear();
+            for (int i = 0; i < prototypeOwned.Count; i++)
+                if (prototypeOwned[i] != null) DestroyObject(prototypeOwned[i]);
+            prototypeOwned.Clear();
         }
     }
 }

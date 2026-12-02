@@ -320,6 +320,17 @@ try {
     Copy-Item -LiteralPath $catalogSrc -Destination (Join-Path $contentDest 'catalog.json') -Force
     $navProvenanceSrc = Join-Path $MapCacheRoot 'nav-provenance.json'
     if (Test-Path -LiteralPath $navProvenanceSrc -PathType Leaf) { Copy-Item -LiteralPath $navProvenanceSrc -Destination (Join-Path $contentDest 'nav-provenance.json') -Force }
+    # ADR-133 prebuilt NavMesh install bundle (hash-pinned derived cache; the player rebuilds at load when it is absent).
+    $navInstallSrc = Join-Path $MapCacheRoot 'nav-install'
+    $report['navInstallPrebuilt'] = $false
+    if (Test-Path -LiteralPath (Join-Path $navInstallSrc 'nav-install.json') -PathType Leaf) {
+        $navInstallManifest = Get-Content -LiteralPath (Join-Path $navInstallSrc 'nav-install.json') -Raw | ConvertFrom-Json
+        if ((Get-Sha256File (Join-Path $navInstallSrc 'nav-install.bundle')) -cne $navInstallManifest.bundleSha256) { throw 'nav-install bundle hash differs from its manifest.' }
+        $null = Copy-ReleaseDirectoryFiles $navInstallSrc (Join-Path $contentDest 'nav-install')
+        $report['navInstallPrebuilt'] = $true
+        $report['navInstallBundleSha256'] = [string]$navInstallManifest.bundleSha256
+    }
+    elseif ($RequireNativeNav) { throw 'RequireNativeNav: the native cache has no nav-install bundle (ADR-133). Run Tools/Compile-GameContent.ps1 -Native.' }
     foreach ($pkg in @($content.Packages)) {
         $relPackage = Join-Path $pkg.packageRootSha256.Substring(0, 2) $pkg.packageRootSha256
         $srcDir = Join-Path $MapCacheRoot $relPackage

@@ -158,6 +158,24 @@ try {
         }
         # Stage 3: pure .NET publication of the final native packages with the staged NVB1 bakes injected.
         Invoke-MapContentPublish $CacheRoot $proofPath (Join-Path $reportDirectory 'process.log') $navStageDir
+        # ADR-133: prebuilt NavMesh install data, built by the editor stage from the same NVB1 bytes, ships beside the packages.
+        $navInstallSrc = Join-Path $navStageDir 'nav-install'
+        $navInstallManifestPath = Join-Path $navInstallSrc 'nav-install.json'
+        $navInstallBundlePath = Join-Path $navInstallSrc 'nav-install.bundle'
+        if (!(Test-Path -LiteralPath $navInstallManifestPath -PathType Leaf) -or !(Test-Path -LiteralPath $navInstallBundlePath -PathType Leaf)) { throw 'Native stage produced no nav-install bundle.' }
+        $navInstallManifest = Get-Content -LiteralPath $navInstallManifestPath -Raw | ConvertFrom-Json
+        $navInstallBundleHash = (Get-FileHash -LiteralPath $navInstallBundlePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($navInstallManifest.schema -cne 'shooter.nav-install.v1' -or $navInstallManifest.bundleSha256 -cne $navInstallBundleHash -or $stageProof.navInstallBundleSha256 -cne $navInstallBundleHash) { throw 'nav-install bundle hash does not match its manifest and stage proof.' }
+        foreach ($m in $stageProof.maps) {
+            $row = @($navInstallManifest.maps | Where-Object { $_.mapId -ceq $m.mapId })
+            if ($row.Count -ne 1 -or $row[0].navBlobSha256 -cne $m.bakeSha256) { throw "nav-install entry for $($m.mapId) is not built from the staged bake." }
+        }
+        $navInstallDest = Join-Path $CacheRoot 'nav-install'
+        if (Test-Path -LiteralPath $navInstallDest) { Remove-Item -LiteralPath $navInstallDest -Recurse -Force }
+        $null = New-Item -ItemType Directory -Path $navInstallDest -Force
+        Copy-Item -LiteralPath $navInstallManifestPath -Destination (Join-Path $navInstallDest 'nav-install.json') -Force
+        Copy-Item -LiteralPath $navInstallBundlePath -Destination (Join-Path $navInstallDest 'nav-install.bundle') -Force
+        $report.navInstallBundleSha256 = $navInstallBundleHash
     }
     else {
         Invoke-MapContentPublish $CacheRoot $proofPath $logPath ''

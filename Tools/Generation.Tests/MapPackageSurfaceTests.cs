@@ -76,7 +76,7 @@ public sealed class MapPackageSurfaceTests : IDisposable
         foreach (string path in MapVisualClosure.MapMaterialPaths)
         {
             var albedo = MapVisualClosure.DecodeMapMaterial(payloads, path);
-            Assert.Equal("rgba8-srgb", albedo.ChannelFormat);
+            Assert.Equal(BlockCompression.Bc1Srgb, albedo.ChannelFormat);
             foreach (string plane in new[] { "albedo", "normal", "mask" })
             {
                 string planePath = plane == "albedo" ? path : MapVisualClosure.MaterialCompanionPath(path, plane);
@@ -85,17 +85,19 @@ public sealed class MapPackageSurfaceTests : IDisposable
                 Assert.Equal(256, data.Width);
                 Assert.Equal(256, data.Height);
                 Assert.Equal(9, data.MipBytes.Count);
-                Assert.Equal(plane == "albedo" ? "rgba8-srgb" : "rgba8-linear", data.ChannelFormat);
+                // ADR-133: published GPU block-compressed (BC1 albedo, BC5 normal, BC3 Lit-layout mask).
+                string format = plane == "albedo" ? BlockCompression.Bc1Srgb : plane == "normal" ? BlockCompression.Bc5Linear : BlockCompression.Bc3Linear;
+                Assert.Equal(format, data.ChannelFormat);
                 int size = 256;
                 for (int mip = 0; mip < data.MipBytes.Count; mip++)
                 {
-                    Assert.Equal(size * size * 4, data.MipBytes[mip].Count);
+                    Assert.Equal(BlockCompression.MipByteCount(format, size, size), data.MipBytes[mip].Count);
                     size = Math.Max(1, size / 2);
                 }
-                var pixels = Enumerable.Range(0, 256 * 256).Select(i =>
-                    (data.MipBytes[0][i * 4], data.MipBytes[0][i * 4 + 1], data.MipBytes[0][i * 4 + 2]));
+                byte[] level = BlockCompression.DecodeMip(format, data.MipBytes[0], 256, 256);
+                var pixels = Enumerable.Range(0, 256 * 256).Select(i => (level[i * 4], level[i * 4 + 1], level[i * 4 + 2]));
                 Assert.True(pixels.Distinct().Take(2).Count() > 1, planePath + " must not be a flat color placeholder.");
-                Assert.All(Enumerable.Range(0, 256 * 256), i => Assert.Equal(255, data.MipBytes[0][i * 4 + 3]));
+                Assert.All(Enumerable.Range(0, 256 * 256), i => Assert.Equal(255, level[i * 4 + 3] | (plane == "mask" ? 255 : 0)));
             }
         }
     }

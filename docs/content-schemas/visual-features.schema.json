@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "shooter.visual-features.v1"
+    },
+    "mapId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "dressedBoxIds": {
+      "type": "array",
+      "maxItems": 4096,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,19}$"
+      }
+    },
+    "vehicles": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "Truck",
+              "Tanker",
+              "Trailer",
+              "Tank"
+            ]
+          },
+          "center": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          },
+          "size": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "facing": {
+            "enum": [
+              -1,
+              1
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "center",
+          "size",
+          "facing"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "mapId",
+    "dressedBoxIds",
+    "vehicles"
+  ]
+}

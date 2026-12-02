@@ -296,7 +296,7 @@ namespace Shooter.Presentation.Session
             if(analyticFxPresenter!=null)
             {
                 foreach(var step in analyticFxPresenter.BindVerifiedVisualSteps(visuals))yield return step;
-                analyticFxPresenter.BindAmbientFires(mapId??"",AmbientFireSites(mapId));
+                analyticFxPresenter.BindAmbientFires(mapId??"",AmbientFireSites(visuals,mapId));
             }
             boundMapId = mapId ?? "";
             hudBoxes = boxes;

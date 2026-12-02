@@ -45,6 +45,15 @@ def main():
     cases.append(("visual-decal-placements",decal_source,decal_schema,True))
     invalid_decal=copy.deepcopy(decal_source);invalid_decal["decals"][0]["tile"]=8
     cases.append(("invalid-decal-tile",invalid_decal,decal_schema,False))
+    # ADR-133 presentation features sidecar (dressed boxes and vehicles).
+    feature_schema=read(ROOT / "docs/content-schemas/visual-features.schema.json")
+    Draft202012Validator.check_schema(feature_schema)
+    feature_source=read(ROOT / "docs/content-schemas/visual-features.valid.json")
+    cases.append(("visual-features",feature_source,feature_schema,True))
+    invalid_feature=copy.deepcopy(feature_source);invalid_feature["vehicles"][0]["kind"]="Helicopter"
+    cases.append(("invalid-feature-vehicle",invalid_feature,feature_schema,False))
+    invalid_ids=copy.deepcopy(feature_source);invalid_ids["dressedBoxIds"]=[1001]
+    cases.append(("numeric-feature-box-id",invalid_ids,feature_schema,False))
     negative = copy.deepcopy(source); negative["parameters"]["widthMm"] = -1
     cases.append(("negative-width", negative, recipe_schema, False))
     for name, mutation in (

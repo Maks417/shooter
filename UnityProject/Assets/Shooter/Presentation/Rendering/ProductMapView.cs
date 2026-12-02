@@ -134,7 +134,7 @@ namespace Shooter.Presentation.Rendering
             var placedMetalCovers = new HashSet<ulong>();
             // ADR-103: features drawn by ArenaFeatureDressing (sandbags, vehicles, cargo) get no metal slab overlay;
             // the slab shared planes with the dressing's top course and flickered.
-            foreach (ulong dressed in DressedFeatureIds(boxes, mapId)) placedMetalCovers.Add(dressed);
+            foreach (ulong dressed in PublishedFeatures(visuals, mapId).DressedBoxIds) placedMetalCovers.Add(dressed);
             if (metadataBytes != null && metadataBytes.Length > 0)
                 PlaceMetadataCovers(metadataBytes, coverIds, placedMetalCovers);
             PlaceCoverOverlaysFromBoxes(boxes, coverIds, placedMetalCovers);
@@ -310,19 +310,12 @@ namespace Shooter.Presentation.Rendering
             }
         }
 
-        private static IEnumerable<ulong> DressedFeatureIds(IReadOnlyList<CollisionBox> boxes, string? id)
-        {
-            var result = new List<ulong>();
-            if (string.IsNullOrEmpty(id) || !MapRegistry.TryGet(id!, out _)) return result;
-            CompoundPlan plan;
-            try { plan = ProductMapPlanner.Generate(id!); }
-            catch (Exception) { return result; }
-            bool oil = string.Equals(id, OilDepotDressing.MapId, StringComparison.Ordinal) && plan.Arena != null;
-            for (int i = 0; i < boxes.Count; i++)
-                if (ArenaFeatureDressing.ReplacedByDressing(boxes[i], plan.Features) || (oil && OilDepotDressing.ReplacedByDressing(boxes[i])))
-                    result.Add(boxes[i].StableId);
-            return result;
-        }
+        /// <summary>
+        /// ADR-133: the dressing-replaced boxes and vehicles published in the verified package. The release player no
+        /// longer re-runs the map planner from the seed (ADR-035); a package without them fails like any missing part.
+        /// </summary>
+        public static MapPresentationFeatures.Decoded PublishedFeatures(PackagedVisualPayloads visuals, string? mapId) =>
+            MapPresentationFeatures.Decode(visuals.Bytes(MapPresentationFeatures.Path), string.IsNullOrEmpty(mapId) ? visuals.MapId : mapId!);
 
         /// <summary>ADR-103 overlay centre lift: the overlay top clears the baked cover top by CoverTopClearanceMeters.</summary>
         public static float CoverOverlayLift(float sizeY) =>
@@ -408,24 +401,31 @@ namespace Shooter.Presentation.Rendering
             ProductSurfaceResponse response,
             float tileRepeats)
         {
-            var albedo = MapVisualClosure.DecodeMapMaterial(visuals, path);
-            MaterialData? normal = DecodeCompanionPlane(visuals, path, "normal");
-            MaterialData? mask = DecodeCompanionPlane(visuals, path, "mask");
+            // ADR-133: each packaged plane is decoded and uploaded once per bind; trim and apron reuse concrete and
+            // asphalt textures with their own response instead of decoding and uploading them again.
+            var albedo = DecodedPlane(visuals, path);
+            MaterialData? normal = visuals.Has(CompanionPlanePath(path, "normal")) ? DecodedPlane(visuals, CompanionPlanePath(path, "normal")) : null;
+            MaterialData? mask = visuals.Has(CompanionPlanePath(path, "mask")) ? DecodedPlane(visuals, CompanionPlanePath(path, "mask")) : null;
             return ProductSurfaceMaterial.Create(mapShader!, albedo, normal, mask, label, tileRepeats,
-                value => owned.Add(value), response);
+                value => owned.Add(value), response, boundUploads);
+        }
+
+        private readonly Dictionary<string, MaterialData> boundPlanes = new Dictionary<string, MaterialData>(StringComparer.Ordinal);
+        private readonly Dictionary<MaterialData, Texture2D> boundUploads = new Dictionary<MaterialData, Texture2D>();
+
+        private MaterialData DecodedPlane(PackagedVisualPayloads visuals, string path)
+        {
+            if (!boundPlanes.TryGetValue(path, out var plane))
+            {
+                plane = MapVisualClosure.DecodeMapMaterial(visuals, path);
+                boundPlanes[path] = plane;
+            }
+            return plane;
         }
 
         /// <summary>ADR-083 registry hint (<c>presentation.groundSurface</c>); unknown maps use soil.</summary>
         public static bool UsesAsphaltYard(string installedMapId) =>
             Shooter.Generation.Environment.MapRegistry.TryGet(installedMapId, out var definition) && definition.GroundSurface == "asphalt";
-
-        private static MaterialData? DecodeCompanionPlane(PackagedVisualPayloads visuals, string albedoPath, string plane)
-        {
-            string companion = CompanionPlanePath(albedoPath, plane);
-            // Older one-texel packages may omit companions. A present but invalid plane
-            // is a package failure, never permission to silently substitute a flat material.
-            return visuals.Has(companion) ? MapVisualClosure.DecodeMapMaterial(visuals, companion) : null;
-        }
 
         private static string CompanionPlanePath(string albedoPath, string plane)
         {
@@ -462,6 +462,8 @@ namespace Shooter.Presentation.Rendering
 
         private void ReleaseBoundVisuals()
         {
+            boundPlanes.Clear();
+            boundUploads.Clear(); // the textures are in owned and released with it
             if (ProductPostProcessing.AoVolumeBound) ProductPostProcessing.AoVolumeBound = false;
             visualsBound = false;
             mapSolids = null;

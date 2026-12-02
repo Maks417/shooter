@@ -22,6 +22,48 @@ namespace Shooter.Tests
     {
         public static IEnumerable<string> ProductMaps() => MapRegistry.MapIds;
 
+        /// <summary>ADR-133: the shipped prebuilt install data triangulates exactly like a runtime build of the same bake.</summary>
+        [Test]
+        public void PrebuiltInstallDataMatchesARuntimeBuild()
+        {
+            const string mapId = "training-compound";
+            var bake = LoadBake(mapId, out var cache);
+            var blobHash = ContentIdentity.Hash(UnityNavMeshBakeCodec.Encode(bake));
+            if (!PrebuiltNavInstall.TryGet(cache, mapId, blobHash, out var prebuilt, out string reason))
+                Assert.Inconclusive("no prebuilt nav-install for this cache: " + reason);
+            NavMesh.RemoveAllNavMeshData();
+            string fromBundle, fromRuntime;
+            using (var install = UnityNavMeshBakeInstaller.Install(bake, NavSettings.SliceDefault, prebuilt))
+            {
+                Assert.That(install.Prebuilt, Is.True);
+                fromBundle = TriangulationHash();
+            }
+            using (var install = UnityNavMeshBakeInstaller.Install(bake, NavSettings.SliceDefault))
+            {
+                Assert.That(install.Prebuilt, Is.False);
+                fromRuntime = TriangulationHash();
+            }
+            Assert.That(fromBundle, Is.EqualTo(fromRuntime));
+            Assert.That(PrebuiltNavInstall.TryGet(cache, mapId, ContentIdentity.Hash(new byte[] { 1 }), out _, out string stale), Is.False);
+            Assert.That(stale, Is.EqualTo("stale-bake"));
+        }
+
+        private static string TriangulationHash()
+        {
+            var tri = NavMesh.CalculateTriangulation();
+            var bytes = new byte[tri.vertices.Length * 12 + tri.indices.Length * 4];
+            int at = 0;
+            foreach (var v in tri.vertices)
+            {
+                System.Buffer.BlockCopy(System.BitConverter.GetBytes(v.x), 0, bytes, at, 4);
+                System.Buffer.BlockCopy(System.BitConverter.GetBytes(v.y), 0, bytes, at + 4, 4);
+                System.Buffer.BlockCopy(System.BitConverter.GetBytes(v.z), 0, bytes, at + 8, 4);
+                at += 12;
+            }
+            System.Buffer.BlockCopy(tri.indices, 0, bytes, at, tri.indices.Length * 4);
+            return ContentIdentity.Hash(bytes).ToString();
+        }
+
         [TestCaseSource(nameof(ProductMaps))]
         public void PublishedBakeInstallsWholeAndAnswersQueriesOnItsPolygons(string mapId)
         {
@@ -78,7 +120,9 @@ namespace Shooter.Tests
             return new Float3(x / poly.Length, y / poly.Length, z / poly.Length);
         }
 
-        private static UnityNavMeshBakeCodec.Bake LoadBake(string mapId)
+        private static UnityNavMeshBakeCodec.Bake LoadBake(string mapId) => LoadBake(mapId, out _);
+
+        private static UnityNavMeshBakeCodec.Bake LoadBake(string mapId, out string cacheRoot)
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
             string lockPath = Path.Combine(root, "toolchain-lock.json");
@@ -87,6 +131,7 @@ namespace Shooter.Tests
             if (!File.Exists(lockPath) || !Directory.Exists(cache)) Assert.Inconclusive("no map package cache");
             var toolchain = ContentIdentity.Hash(File.ReadAllBytes(lockPath));
             Assert.That(StaticMapCatalog.TryLoadPublished(cache, toolchain, out var catalog, out string diag), Is.True, diag);
+            cacheRoot = cache;
             var store = new VerifiedMapPackageStore(cache, toolchain, catalog.GameplayRootHashes,
                 catalog.LowVisualRootHashes, catalog.BalancedVisualRootHashes, catalog.HighVisualRootHashes);
             var key = new MapId(mapId);

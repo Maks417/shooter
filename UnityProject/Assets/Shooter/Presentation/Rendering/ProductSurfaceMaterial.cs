@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Shooter.Contracts;
+using Shooter.Generation;
 using UnityEngine;
 
 namespace Shooter.Presentation.Rendering
@@ -58,7 +59,14 @@ namespace Shooter.Presentation.Rendering
         /// <summary>Linear mean of an sRGB albedo plane, read from its smallest mip (already the box-filtered average).</summary>
         public static Color MeanLinearAlbedo(MaterialData albedo)
         {
-            var mip = albedo.MipBytes[albedo.MipBytes.Count - 1];
+            IReadOnlyList<byte> mip = albedo.MipBytes[albedo.MipBytes.Count - 1];
+            if (BlockCompression.IsBlockFormat(albedo.ChannelFormat))
+            {
+                // ADR-133: the smallest level of a block plane is one block; decode it to rgba8 for the mean.
+                int w = albedo.Width, h = albedo.Height;
+                for (int i = 1; i < albedo.MipBytes.Count; i++) { w = Math.Max(1, w / 2); h = Math.Max(1, h / 2); }
+                mip = BlockCompression.DecodeMip(albedo.ChannelFormat, mip, w, h);
+            }
             double r = 0, g = 0, b = 0; int texels = mip.Count / 4;
             static double Linear(byte s) { double c = s / 255.0; return c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4); }
             for (int i = 0; i + 3 < mip.Count; i += 4) { r += Linear(mip[i]); g += Linear(mip[i + 1]); b += Linear(mip[i + 2]); }
@@ -139,19 +147,20 @@ namespace Shooter.Presentation.Rendering
         }
 
         public static Material Create(Shader shader, MaterialData albedo, MaterialData? normal, MaterialData? mask,
-            string label, float tileRepeats, Action<UnityEngine.Object> own, ProductSurfaceResponse response)
+            string label, float tileRepeats, Action<UnityEngine.Object> own, ProductSurfaceResponse response,
+            IDictionary<MaterialData, Texture2D>? uploads = null)
         {
             if (shader == null) throw new ArgumentNullException(nameof(shader));
             if (own == null) throw new ArgumentNullException(nameof(own));
             if (!float.IsFinite(tileRepeats) || tileRepeats <= 0f) throw new ArgumentOutOfRangeException(nameof(tileRepeats));
             ValidateResponse(response);
-            ValidatePlane(albedo, "rgba8-srgb");
+            ValidatePlane(albedo, "rgba8-srgb", BlockCompression.Bc1Srgb);
             if (normal != null) ValidateCompanion(albedo, normal);
             if (mask != null) ValidateCompanion(albedo, mask);
             var material = new Material(shader) { name = label };
             own(material);
             material.SetColor("_BaseColor", response.BaseColor);
-            material.SetTexture("_BaseMap", Upload(albedo, label + " albedo", false, own));
+            material.SetTexture("_BaseMap", Shared(uploads, albedo, () => Upload(albedo, label + " albedo", false, own)));
             meanAlbedo.AddOrUpdate(material, new System.Runtime.CompilerServices.StrongBox<Color>(MeanLinearAlbedo(albedo)));
             float repeats = albedo.Width <= 1 && albedo.Height <= 1 ? 1f : tileRepeats;
             material.SetTextureScale("_BaseMap", new Vector2(repeats, repeats));
@@ -159,13 +168,13 @@ namespace Shooter.Presentation.Rendering
             {
                 // The frozen normal plane is XYZ with A=255. URP's desktop RGorAG decoder
                 // reads X=R*A and Y=G, so preserve XYZ and opaque alpha (also valid for RGB decoding).
-                material.SetTexture("_BumpMap", Upload(normal, label + " normal", false, own, true));
+                material.SetTexture("_BumpMap", Shared(uploads, normal, () => Upload(normal, label + " normal", false, own, true)));
                 material.SetFloat("_BumpScale", response.BumpScale);
                 material.EnableKeyword("_NORMALMAP");
             }
             if (mask != null)
             {
-                Texture2D texture = Upload(mask, label + " metallic smoothness occlusion", true, own);
+                Texture2D texture = Shared(uploads, mask, () => Upload(mask, label + " metallic smoothness occlusion", true, own));
                 // Lit samples metallic from R, smoothness from A, and occlusion from G.
                 // Both properties share one linear upload; every mip retains spatial detail.
                 material.SetTexture("_MetallicGlossMap", texture);
@@ -217,9 +226,29 @@ namespace Shooter.Presentation.Rendering
                 throw new ArgumentOutOfRangeException(nameof(response), "BaseColor channels must be finite and in range.");
         }
 
+        /// <summary>ADR-133: one GPU texture per decoded plane, so materials that reuse a plane (trim, apron) share it.</summary>
+        private static Texture2D Shared(IDictionary<MaterialData, Texture2D>? uploads, MaterialData plane, Func<Texture2D> upload)
+        {
+            if (uploads == null) return upload();
+            if (uploads.TryGetValue(plane, out var texture) && texture != null) return texture;
+            texture = upload();
+            uploads[plane] = texture;
+            return texture;
+        }
+
+        private static TextureFormat GpuFormat(string channelFormat) => channelFormat switch
+        {
+            BlockCompression.Bc1Srgb => TextureFormat.DXT1,
+            BlockCompression.Bc3Linear => TextureFormat.DXT5,
+            BlockCompression.Bc5Linear => TextureFormat.BC5,
+            _ => TextureFormat.RGBA32
+        };
+
         private static Texture2D Upload(MaterialData data, string label, bool mask, Action<UnityEngine.Object> own, bool normal = false)
         {
-            var texture = new Texture2D(data.Width, data.Height, TextureFormat.RGBA32, data.MipBytes.Count, data.ChannelFormat != "rgba8-srgb")
+            bool block = BlockCompression.IsBlockFormat(data.ChannelFormat);
+            bool linear = block ? BlockCompression.IsLinear(data.ChannelFormat) : data.ChannelFormat != "rgba8-srgb";
+            var texture = new Texture2D(data.Width, data.Height, GpuFormat(data.ChannelFormat), data.MipBytes.Count, linear)
             {
                 name = label,
                 wrapMode = TextureWrapMode.Repeat,
@@ -230,10 +259,12 @@ namespace Shooter.Presentation.Rendering
             for (int mip = 0; mip < data.MipBytes.Count; mip++)
             {
                 var source = data.MipBytes[mip];
-                byte[] bytes = mask ? ConvertMaskMip(source) : new byte[source.Count];
-                if (!mask)
+                // Block planes are uploaded as published; a BC3 mask is already in Lit layout (ADR-133).
+                bool convert = mask && !block;
+                byte[] bytes = convert ? ConvertMaskMip(source) : new byte[source.Count];
+                if (!convert)
                     for (int i = 0; i < bytes.Length; i++) bytes[i] = source[i];
-                if (normal)
+                if (normal && !block)
                     for (int i = 3; i < bytes.Length; i += 4)
                         if (bytes[i] != 255) throw new InvalidOperationException("Packaged XYZ normals require opaque alpha for URP decoding.");
                 texture.SetPixelData(bytes, mip);
@@ -244,19 +275,21 @@ namespace Shooter.Presentation.Rendering
 
         private static void ValidateCompanion(MaterialData albedo, MaterialData companion)
         {
-            ValidatePlane(companion, "rgba8-linear");
+            ValidatePlane(companion, "rgba8-linear", BlockCompression.Bc3Linear, BlockCompression.Bc5Linear);
             if (companion.Width != albedo.Width || companion.Height != albedo.Height || companion.MipBytes.Count != albedo.MipBytes.Count)
                 throw new InvalidOperationException("Packaged material companion dimensions/mips do not match albedo.");
         }
 
-        private static void ValidatePlane(MaterialData data, string format)
+        private static void ValidatePlane(MaterialData data, params string[] formats)
         {
-            if (data == null || data.ChannelFormat != format)
+            if (data == null || Array.IndexOf(formats, data.ChannelFormat) < 0)
                 throw new InvalidOperationException("Packaged material channel format is incompatible with URP upload.");
+            bool block = BlockCompression.IsBlockFormat(data.ChannelFormat);
             int width = data.Width, height = data.Height;
             for (int mip = 0; mip < data.MipBytes.Count; mip++)
             {
-                if (data.MipBytes[mip].Count != width * height * 4)
+                long expected = block ? BlockCompression.MipByteCount(data.ChannelFormat, width, height) : (long)width * height * 4;
+                if (data.MipBytes[mip].Count != expected)
                     throw new InvalidOperationException("Packaged material mip byte count is invalid.");
                 if (mip + 1 < data.MipBytes.Count && width == 1 && height == 1)
                     throw new InvalidOperationException("Packaged material contains excess mip levels.");

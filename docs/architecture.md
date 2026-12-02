@@ -24,7 +24,7 @@ Read [contracts](contract-details.md), [Game-v1](game-session-contracts.md) and 
 | Shooter.Presentation | URP rendering, procedural rig, input, audio/FX adapters, session views | Presentation.Model, Contracts, Game.Contracts, Game.SessionPorts, Game.Settings, Content.Maps, Content.Runtime, Generation.Core, VectorMath, Unity |
 | Shooter.Networking (parked) | Codec, prediction history, authority adapter; dormant, referenced by no Unity assembly, compiled only under `SHOOTER_NETWORKING` (never defined, so not in players) and tested only by `Tools/Networking.Tests` ([ADR-120](decisions.md#adr-120--accepted-parked-networking-behind-a-define-and-build-once-pure-lanes)) | Contracts, Bootstrap.Core, Simulation |
 | Shooter.Bootstrap.Core / .Runtime / .Release / .Client | The only composition root, tick driver, release helpers | Runtime assemblies |
-| Shooter.Build.Editor / .FeatureBuild.Editor | `ShooterBuild.*` entry points, native content build, feature compilers | Bootstrap, AssetCompiler.Editor |
+| Shooter.Build.Editor / .FeatureBuild.Editor | `ShooterBuild.*` entry points, native content build (NVB1 bakes and the ADR-133 prebuilt NavMesh install bundle), feature compilers | Bootstrap, World.Unity (install data), AssetCompiler.Editor |
 
 Every pure asmdef has a matching `Tools/<Assembly>/Shooter.<Assembly>.csproj`. `Tools/verify_asmdef_graph.py` fails when the two graphs drift.
 

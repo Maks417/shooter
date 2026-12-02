@@ -41,6 +41,8 @@ public static class ShooterNativeContentBuild
         public string toolchainHash = "", editorVersion = "", editorRevision = "", aiNavigationVersion = "", nativeToolIdentity = "";
         public string packageCacheRoot = "", stageDirectory = "";
         public StagedMapProof[] maps = Array.Empty<StagedMapProof>();
+        /// <summary>ADR-133 prebuilt NavMesh install bundle (nav-install/ under the stage), pinned by hash.</summary>
+        public string navInstallBundleSha256 = "";
     }
 
     // Locked shooter.nav-settings.v1 SliceDefault; must equal the constants in MapPackageBuilder.Build (the .NET
@@ -79,6 +81,7 @@ public static class ShooterNativeContentBuild
         Directory.CreateDirectory(stage);
 
         var proofs = new List<StagedMapProof>();
+        var installBakes = new List<KeyValuePair<string, byte[]>>();
         foreach (var source in sources)
         {
             string mapId = source.Key;
@@ -109,6 +112,7 @@ public static class ShooterNativeContentBuild
             var collisionHash = ContentIdentity.Hash(opened.CollisionSgaf);
             var entry = new NavBakeStage.Entry(mapId, key, collisionHash, first.Provenance, identity, repeat, firstBytes);
             NavBakeStage.Write(stage, entry);
+            installBakes.Add(new KeyValuePair<string, byte[]>(mapId, firstBytes));
             proofs.Add(new StagedMapProof
             {
                 mapId = mapId, sourcePackageRootSha256 = rootHash.ToString(), collisionSha256 = collisionHash.ToString(), inputKey = key,
@@ -118,8 +122,10 @@ public static class ShooterNativeContentBuild
             });
         }
 
+        var navInstall = ShooterNavInstallBuild.Write(stage, installBakes);
         ShooterBuild.WriteJson(reportPath, new NavStageProof
         {
+            navInstallBundleSha256 = navInstall.bundleSha256,
             toolchainHash = toolchainHash.ToString(),
             editorVersion = toolchain.editorVersion, editorRevision = toolchain.editorRevision, aiNavigationVersion = toolchain.aiNavigationVersion,
             nativeToolIdentity = identity, packageCacheRoot = cacheRoot, stageDirectory = stage, maps = proofs.ToArray()

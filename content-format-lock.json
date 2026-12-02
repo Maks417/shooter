@@ -39,7 +39,7 @@
     }
   ],
   "sources": {
-    "docs/content-format.md": "0bfd487fc3cac0a262a5ebfa0e6eea34eeba116185db58eb9facfef592419081",
+    "docs/content-format.md": "6f941324bae6e4e43aa5cdf24f331930dd442f3d44cb2bd0dea8f2023749a832",
     "docs/content-schemas/box-collision.schema.json": "17277a6adf06647ded09757975b580646a4eab572c754c148c0142e8f803d5d6",
     "docs/content-schemas/manifest.schema.json": "75a05692bc925f130dd4ff27874cff51cce5018b2421c71b21dbe8e293ec931c",
     "docs/content-schemas/map-metadata.schema.json": "2714c227ade707379bdf4cc68e5288ea3f3a9c746cc1314e6f354af4b85947b1",
@@ -56,6 +56,8 @@
     "docs/content-schemas/release-catalog.valid.json": "f1a46b15fffb416d632ab5c13da14f6f8a437cbde7e9621ac1bc22060faeb0b8",
     "docs/content-schemas/visual-decals.schema.json": "03c1ca9158e69cdff8eb0340bdbb9fc1d92bdf643b7b615a68a35fb06ba6a80d",
     "docs/content-schemas/visual-decals.valid.json": "c74882fd0d838c0a71f17a1d0c7564fec0794aa29cb6ba641131007966c83049",
+    "docs/content-schemas/visual-features.schema.json": "d0c15800c4f101a5b02d9391aa491c9922f9c61a9146443bd5378a27b32e84b4",
+    "docs/content-schemas/visual-features.valid.json": "7a6bdf8d3fb45d4dd1eecdee8e72332c122a1030d57fb5188d6d91087fd3ec46",
     "Tools/Generation.Tests/CodecFixtures/generate_vectors.py": "5ef90986cc65590226deec5e35dcfd0d6b0fafa26cb181d49ba6d67870b96489",
     "Tools/Generation.Tests/CodecTests.cs": "ab606b851ca802673d6c8891185beb78d3eebde8901d68ca9fec82ddb4c20d48",
     "UnityProject/Assets/Shooter/Generation/Core/Canonical/CanonicalJson.cs": "64bc7ea7f4bcf1ecde9dfaec40a71b4cd575e3c0ae59b957614fc4e1498aecc9",
@@ -64,9 +66,11 @@
     "UnityProject/Assets/Shooter/Generation/Core/Canonical/JsonValue.cs.meta": "eeb5733b0535a36c97e0da1ab5e81eda60b6714c9a2caeb4e28315fd671ff8eb",
     "UnityProject/Assets/Shooter/Generation/Core/Codecs/ArtifactCodec.cs": "968a4fa4b9e2e6a4a1f5d3dcaebc5384bcb9e3a0a3d107be20ad7587575c07a6",
     "UnityProject/Assets/Shooter/Generation/Core/Codecs/ArtifactCodec.cs.meta": "9734fa6b43662a150cffaa28496d2a706f9f6208712babb3d615e03f73c591d5",
+    "UnityProject/Assets/Shooter/Generation/Core/Codecs/BlockCompression.cs": "f257c997a115c63826cf8ab796f677fb8587acb587fcc7972dc7506ad3471b81",
+    "UnityProject/Assets/Shooter/Generation/Core/Codecs/BlockCompression.cs.meta": "a6174fa8faf7d2c88e04e986c9b5e9ae26e91adaaecdfae41e5d4eb2501d1df2",
     "UnityProject/Assets/Shooter/Generation/Core/Codecs/CodecPrimitives.cs": "a9f6783c1a1c518d0772ffbd11dc9da5fbbb2db4d0a5de3ca09c374618d40c06",
     "UnityProject/Assets/Shooter/Generation/Core/Codecs/CodecPrimitives.cs.meta": "0107796b4fd2699ad0a96c04490d1001bee82279c8fc88464cf6f6615e0d4f26",
-    "UnityProject/Assets/Shooter/Generation/Core/Codecs/GeometryCodec.cs": "c13ceb2fa80565c186f8370913fcc8971f29035c9840323308153a1e2f655072",
+    "UnityProject/Assets/Shooter/Generation/Core/Codecs/GeometryCodec.cs": "e547c52697361d7cab84ad7aa6ba39b8f4186376869dbcb5882503da163b4774",
     "UnityProject/Assets/Shooter/Generation/Core/Codecs/GeometryCodec.cs.meta": "cdb79683c4fc42e7f07f25232e05301303a97106de5b949005f64bdb067acd13",
     "UnityProject/Assets/Shooter/Generation/Core/Identity/ContentIdentity.cs": "20fe157e4f0dd5c49bc75be49c3e926d2c2b3ff918fb362cb75603ffcca1d9bc",
     "UnityProject/Assets/Shooter/Generation/Core/Identity/ContentIdentity.cs.meta": "71ab27cc24f9e48c8e3f6b40bc944b5905cd8ba750e36ab64f2842265c0789dc",
@@ -112,5 +116,9 @@
     "decision": "docs/decisions.md#adr-038--accepted-persisted-release-catalog-t067--b03",
     "status": "RegisteredWithPublication"
   },
-  "visualSchemaDecision": "ADR-090; ArenaLayoutDocument v2 visual decal op, SGAF and gameplay formats unchanged"
+  "visualSchemaDecision": "ADR-090; ArenaLayoutDocument v2 visual decal op, SGAF and gameplay formats unchanged",
+  "refreezeDecisions": [
+    "ADR-133"
+  ],
+  "reviewDate": "2026-12-02"
 }

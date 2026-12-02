@@ -145,6 +145,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-130](#adr-130--accepted-sidearms-kill-in-five-g17-and-three-golden-eagle-torso-hits) | Accepted | sidearms kill in five (G17) and three (Golden Eagle) torso hits | retunes the ADR-102 sidearms under ADR-110 armor |
 | [ADR-131](#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation) | Accepted | fight frame cost: native floor path goals and culled hidden presentation | amends ADR-114 runtime path sampling; presentation only otherwise |
 | [ADR-132](#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution) | Accepted | frame cost round two: frustum pose culling, batched soldiers, avatar pool, one-quad minimap and play-log attribution | amends ADR-131 culling and ADR-103 High shadows |
+| [ADR-133](#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar) | Accepted | pre-built content: prebuilt NavMesh install data, block-compressed map surfaces and a presentation-features sidecar | amends ADR-035 (derived NavMesh cache) and the content format (block planes) |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2173,3 +2174,66 @@ Regression tests:
 - `FoundationEditorTests` (High 100 m / 3 cascades)
 
 Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-132-frame-cost-round-two--2026-12-02).
+
+## ADR-133 — Accepted: pre-built content: prebuilt NavMesh install data, block-compressed map surfaces and a presentation-features sidecar
+
+Date 2026-12-02. **Context.** Owner request: pre-build what the player builds at runtime. ADR-132's new `SHOOTER_LOAD_PHASE` line measured the runtime NVB1 NavMesh install in the locked editor (PlayMode run on `f504732`): **5.7–6.4 s on the main thread per map load** (Old Town 5,681 ms, Harbour 5,729–5,919 ms, Oil Depot 6,429 ms). That is finding C02.
+
+A probe of cheaper runtime builds showed the install is very sensitive to its build inputs:
+- a coarser voxel or larger tiles made it 1.4–5.5× faster;
+- but every variant changed reachability or path length on 8–11 of 40 sampled routes;
+- the walkable polygons span the whole ±128 m map, so shrinking the build bounds does not help either.
+
+Other runtime work found in code review and the 0.3.27 logs:
+- Map surface planes ship as uncompressed RGBA32. The trim and apron materials decode and upload the concrete and asphalt planes a second time (eight 82–107 ms bind overruns).
+- The UI icon atlas is re-traced with the weapon silhouettes on the main thread (257 ms).
+- Presentation re-runs `ProductMapPlanner.Generate` from the seed twice per load to find dressing-replaced boxes and burning-wreck vehicles. ADR-035 forbids this in the release player.
+- Skin prototypes are rebuilt on every bind; their gear meshes were never released.
+- `CollisionSoldierGround` scans every box through a boxed enumerator for each foot sample.
+
+**Decision.**
+- **Prebuilt NavMesh install data (amends ADR-035).**
+  - The native content stage builds each map's install `NavMeshData` with the player's own code (`UnityNavMeshBakeInstaller.BuildInstallData`: same mesh, 0.02 m voxel, 64 tiles, bounds), from the staged NVB1 bytes.
+  - It checks that a second build triangulates byte-identically.
+  - It packs all maps into one asset bundle (`nav-install/nav-install.bundle`) with a manifest (`shooter.nav-install.v1`). The manifest pins the Unity version, the bundle SHA-256 and each map's NVB1 blob SHA-256.
+  - `Compile-GameContent -Native` verifies the manifest against the stage proof and copies the bundle beside the native packages. `Package-Release` ships it, and `-RequireNativeNav` requires it.
+  - At load, `PrebuiltNavInstall` uses a map's data only when the bundle hash, Unity version and the package's own NVB1 blob hash all match. Otherwise it builds at runtime as before, and the load line says `source=runtime reason=…`.
+  - NVB1 stays the authoritative navigation; the bundle is a hash-pinned derived cache outside the package root hash.
+  - The built-in `com.unity.modules.assetbundle` engine module joins `Packages/manifest.json`, as the animation module did under ADR-124; engine modules are exempt from the package lock.
+- **Block-compressed map surfaces (content-format change, `content-format-lock` refreeze).**
+  - `GeometryCodec` accepts `bc1-srgb`, `bc3-linear` and `bc5-linear` planes: whole 4×4 blocks per level, with the top level a multiple of 4.
+  - The integer-only `BlockCompression` encoder (bounding-box endpoints on the covariance diagonal, inset 1/16, nearest palette index; golden hashes in `BlockCompressionTests`) compresses the eight map surface roles at publication: BC1 albedo, BC5 normal, and the mask as BC3 in URP Lit layout (`LitMask`: smoothness = 255 − roughness in alpha).
+  - The player uploads them as published (DXT1, DXT5, BC5) with no mask conversion. Each plane is decoded and uploaded once per bind, so trim and apron share the concrete and asphalt textures.
+  - First-person surfaces, decals, the AO volume, effects and soldier materials stay rgba8.
+- **Presentation-features sidecar.** `visual-features.json` (`shooter.visual-features.v1`, [schema](content-schemas/visual-features.schema.json)) is published in every visual package. It holds the dressing-replaced box ids (the former runtime rule, applied to the plan's boxes) and the plan's vehicles. `ProductMapView` and the burning-wreck sites read it, and the player no longer calls the planner.
+- **Runtime-only:**
+  - Skin prototypes survive rebinds. Their meshes are owned for the presentation's lifetime and destroyed in `OnDestroy`; only the per-bind first-person arm cuts are dropped.
+  - The weapon icon atlas is traced on a worker thread while the previous atlas keeps drawing, then uploaded on the main thread at its next use.
+  - `CollisionSoldierGround` buckets the gameplay boxes into a 4 m XZ grid. It returns identical results, checked against the old scan on all three maps (`feature-content-lock` refreeze, code tokens only).
+
+**Not changed / Pending.**
+- **Shader warm-up.** `GraphicsStateCollection` tracing needs a development-player run. It remains Pending; the 0.75 s first-tick hitch is unattributed.
+- **Not yet packaged:** the sky cube and grade lookup (ADR-134 replaces the sky first), the icon atlas pixels (needs an R8 plane format), weapon grip metadata, and the raw-vertex-buffer mesh upload.
+- **Not compressed:** first-person surfaces and soldier materials.
+- **Unchanged:** NVB1 bytes, navigation behaviour, gameplay packages and C0/Game-v1.
+
+**Consequences.**
+- **Map load.** A native release loads each map's NavMesh without the multi-second build (measurement on the reference laptop Pending). Builds without the native stage still work, with the old cost.
+- **Map surfaces.** They use about a quarter (BC1) to half (BC3/BC5) of the RGBA32 bytes, uploads and texture bandwidth. Block compression is lossy: an owner visual review of map surfaces at Low and High is required.
+- **Content.** Every visual package root changes, so content must be republished. Old caches fail closed: a missing `visual-features.json` or an unknown plane format is a corrupt package.
+
+Rollback:
+- Delete `nav-install/` (the runtime build returns).
+- Publish the rgba8 planes again in `AddVisualClosure`.
+- Read the planner again in presentation.
+
+Each rollback needs a lock refreeze under a new ADR.
+
+Regression tests:
+- `BlockCompressionTests`
+- `MapPresentationFeaturesTests`
+- `CollisionSoldierGroundTests`
+- `MapPackageSurfaceTests` (block planes)
+- the schema cases in `verify_content_schemas.py`
+
+Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-133-pre-built-content--2026-12-02).

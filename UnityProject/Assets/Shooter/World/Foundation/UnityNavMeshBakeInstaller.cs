@@ -18,6 +18,11 @@ namespace Shooter.World
         private NavMeshData? data;
         private NavMeshDataInstance instance;
         private bool disposed;
+        // ADR-133: a prebuilt NavMeshData belongs to its asset bundle and is never destroyed here.
+        private bool ownsData = true;
+
+        /// <summary>True when the installed NavMesh came prebuilt from the content stage instead of a runtime build.</summary>
+        public bool Prebuilt => !ownsData;
         private NavMeshPath? nativePath;
         private Vector3[] nativeCornerBuffer = new Vector3[64];
 
@@ -33,11 +38,42 @@ namespace Shooter.World
             this.instance = instance;
         }
 
-        public static UnityNavMeshBakeInstaller Install(UnityNavMeshBakeCodec.Bake bake, NavSettings settings)
+        public static UnityNavMeshBakeInstaller Install(UnityNavMeshBakeCodec.Bake bake, NavSettings settings) =>
+            Install(bake, settings, null);
+
+        /// <summary>
+        /// ADR-133: installs <paramref name="prebuilt"/> (built in the content stage by <see cref="BuildInstallData"/> from
+        /// this same bake, so identical to a runtime build) when supplied, else builds it now. Building takes seconds on
+        /// the main thread at the full-map 0.02 m voxel; the prebuilt path only adds the data.
+        /// </summary>
+        public static UnityNavMeshBakeInstaller Install(UnityNavMeshBakeCodec.Bake bake, NavSettings settings, NavMeshData? prebuilt)
         {
             if (bake == null) throw new ArgumentNullException(nameof(bake));
             if (bake.Polygons.Count == 0) throw new ArgumentException("Bake has no polygons.", nameof(bake));
+            bool owns = prebuilt == null;
+            NavMeshData data = prebuilt ?? BuildInstallData(bake, settings);
+            NavMeshDataInstance instance = NavMesh.AddNavMeshData(data);
+            if (!instance.valid)
+            {
+                if (owns) DestroyNow(data);
+                throw new InvalidOperationException("NVB1 NavMesh install failed to add NavMeshData.");
+            }
+            return new UnityNavMeshBakeInstaller(bake, settings, data, instance) { ownsData = owns };
+        }
 
+        private static void DestroyNow(UnityEngine.Object value)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(value);
+            else UnityEngine.Object.DestroyImmediate(value);
+        }
+
+        /// <summary>
+        /// The exact runtime install build of an NVB1 bake: the same mesh, settings and bounds whether it runs in the
+        /// player or in the content stage that ships it prebuilt (ADR-133). The caller owns the returned data.
+        /// </summary>
+        public static NavMeshData BuildInstallData(UnityNavMeshBakeCodec.Bake bake, NavSettings settings)
+        {
+            if (bake == null) throw new ArgumentNullException(nameof(bake));
             var mesh = BuildMesh(bake);
             try
             {
@@ -77,17 +113,11 @@ namespace Shooter.World
                     Vector3.zero,
                     Quaternion.identity);
                 if (data == null) throw new InvalidOperationException("NVB1 NavMesh install failed to build NavMeshData.");
-                NavMeshDataInstance instance = NavMesh.AddNavMeshData(data);
-                if (!instance.valid)
-                {
-                    UnityEngine.Object.Destroy(data);
-                    throw new InvalidOperationException("NVB1 NavMesh install failed to add NavMeshData.");
-                }
-                return new UnityNavMeshBakeInstaller(bake, settings, data, instance);
+                return data;
             }
             finally
             {
-                UnityEngine.Object.Destroy(mesh);
+                DestroyNow(mesh);
             }
         }
 
@@ -182,7 +212,7 @@ namespace Shooter.World
             instance = default;
             if (data != null)
             {
-                UnityEngine.Object.Destroy(data);
+                if (ownsData) DestroyNow(data);
                 data = null;
             }
         }
