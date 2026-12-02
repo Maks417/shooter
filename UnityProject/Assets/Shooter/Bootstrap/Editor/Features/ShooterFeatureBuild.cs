@@ -252,7 +252,7 @@ public static class ShooterFeatureBuild
     });
 
     // Editor-only data fixture: no authority/fake adapter can ship from this assembly.
-    private sealed class HandCaptureLifecycle : Shooter.Game.Contracts.IActorLifecycle, Shooter.Game.Session.IActorStateReader
+    internal sealed class HandCaptureLifecycle : Shooter.Game.Contracts.IActorLifecycle, Shooter.Game.Session.IActorStateReader
     {
         public Shooter.Game.Contracts.ActorLifecycleState State;
         public int ActiveActorCount=>1;
@@ -358,18 +358,6 @@ public static class ShooterFeatureBuild
                 RenderHandPose(camera,Path.Combine(output,sidearm+"-ready-fov100.png"));
                 camera.fieldOfView=80; Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,80f,0f);
                 RenderHandPose(camera,Path.Combine(output,sidearm+"-ready-right.png"),new Vector3(.75f,-.15f,.45f));
-                if(loadoutSlot==0)
-                {
-                    // ADR-142 review: long-gun hip placement options B (further, lower) and C (further, toward the centre).
-                    foreach(var (option,offset) in new[]{("B",new Vector3(0f,-.02f,.05f)),("C",new Vector3(-.03f,-.01f,.04f))})
-                    {
-                        Shooter.Presentation.Rig.ProductActorPresentation.LongGunHipReviewOffset=offset;
-                        for(int settle=0;settle<6;settle++) presentation.Sync(snapshot,lifecycle,null,0,id,false,.1f,Array.Empty<CombatEvent>(),(uint)(415+settle));
-                        RenderHandPose(camera,Path.Combine(output,sidearm+"-placement-"+option+".png"));
-                    }
-                    Shooter.Presentation.Rig.ProductActorPresentation.LongGunHipReviewOffset=Vector3.zero;
-                    for(int settle=0;settle<6;settle++) presentation.Sync(snapshot,lifecycle,null,0,id,false,.1f,Array.Empty<CombatEvent>(),(uint)(425+settle));
-                }
                 foreach(var r in camera.GetComponentsInChildren<Renderer>().Where(r=>r.enabled&&r.gameObject.activeInHierarchy))
                 {
                     var b=r.bounds; var c=camera.transform.InverseTransformPoint(b.center);
@@ -406,7 +394,11 @@ public static class ShooterFeatureBuild
         finally { sky?.Dispose(); UnityEngine.Object.DestroyImmediate(root); }
     });
 
-    private static void RenderHandPose(Camera camera,string path,Vector3? sideOffset=null,Vector3? sideFocus=null)
+    /// <summary>ADR-143 view-pose editor: the hand-pose render into a texture instead of a file.</summary>
+    internal static void RenderHandPoseInto(Camera camera,RenderTexture target)=>
+        RenderHandPose(camera,null,null,null,target);
+
+    internal static void RenderHandPose(Camera camera,string path,Vector3? sideOffset=null,Vector3? sideFocus=null,RenderTexture into=null)
     {
         // Synchronous Editor render requests can retain skin matrices from the previous pose.
         // Bake the actual current bones, as the soldier diagnostic already does.
@@ -440,6 +432,11 @@ public static class ShooterFeatureBuild
                     finally { Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,camera.fieldOfView,0f); }
                 }
                 finally{UnityEngine.Object.DestroyImmediate(side.gameObject);}
+            }
+            else if(into!=null)
+            {
+                var request=new UniversalRenderPipeline.SingleCameraRequest{destination=into};
+                RenderPipeline.SubmitRenderRequest(camera,request);RenderPipeline.SubmitRenderRequest(camera,request);
             }
             else Render(camera,path);
         }

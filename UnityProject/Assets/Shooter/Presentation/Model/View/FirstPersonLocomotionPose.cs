@@ -14,10 +14,16 @@ namespace Shooter.Presentation.View
         public float VerticalSpeed { get; }
         public float LocomotionDistanceMeters { get; }
         public float HorizontalSpeed { get; }
+        /// <summary>ADR-143: camera-relative sideways speed (m/s, + = moving right) for the strafe lean.</summary>
+        public float LateralSpeed { get; }
+        /// <summary>ADR-143: free distance (m) along the view before map geometry; infinity when clear.</summary>
+        public float ClearanceMeters { get; }
 
         public FirstPersonLocomotionInput(bool sprinting, bool grounded, bool crouching, bool sliding, float verticalSpeed,
-            float locomotionDistanceMeters, float horizontalSpeed)
+            float locomotionDistanceMeters, float horizontalSpeed, float lateralSpeed = 0f, float clearanceMeters = float.PositiveInfinity)
         {
+            LateralSpeed = float.IsFinite(lateralSpeed) ? lateralSpeed : 0f;
+            ClearanceMeters = float.IsNaN(clearanceMeters) || clearanceMeters < 0f ? float.PositiveInfinity : clearanceMeters;
             Sprinting = sprinting;
             Grounded = grounded;
             Crouching = crouching;
@@ -32,7 +38,8 @@ namespace Shooter.Presentation.View
 
     /// <summary>
     /// Movement-driven viewmodel layers (ADR-099): sprint carry with a figure-eight bob, jump lift and landing dip,
-    /// crouch tuck, slide tilt and look inertia. Cosmetic and camera-local only; it never moves the camera or aim.
+    /// crouch tuck, slide tilt and look inertia; ADR-143 adds the strafe lean and lowering the gun at a wall.
+    /// Cosmetic and camera-local only; it never moves the camera or aim.
     /// </summary>
     public sealed class FirstPersonLocomotionPose
     {
@@ -49,6 +56,13 @@ namespace Shooter.Presentation.View
         public const float LookGain = 3.4f;
         /// <summary>Largest look lag (radians) so a 180° flick reads as weight, not as a detached gun.</summary>
         public const float MaxLookLagRadians = 0.07f;
+        /// <summary>ADR-143: sideways speed (m/s) for the full strafe lean, and the lean's roll (degrees).</summary>
+        public const float StrafeFullSpeed = 5f;
+        public const float StrafeRollDegrees = 3.5f;
+        /// <summary>ADR-143: the gun starts lowering when geometry is this close along the view and is fully lowered at
+        /// <see cref="WallFullMeters"/>.</summary>
+        public const float WallStartMeters = 0.75f;
+        public const float WallFullMeters = 0.35f;
 
         private float sprint;
         private float crouch;
@@ -63,8 +77,14 @@ namespace Shooter.Presentation.View
         private bool wasGrounded = true;
         private float lastAirSpeed;
         private float distance;
+        private float strafe;
+        private float wall;
 
         public float SprintBlend => sprint;
+        /// <summary>Smoothed sideways motion, -1 (left) .. 1 (right).</summary>
+        public float StrafeBlend => strafe;
+        /// <summary>How far the gun is lowered for a wall in front, 0 .. 1.</summary>
+        public float WallBlend => wall;
         public float CrouchBlend => crouch;
         public float SlideBlend => slide;
         public float AirBlend => air;
@@ -81,7 +101,14 @@ namespace Shooter.Presentation.View
             wasGrounded = true;
             lastAirSpeed = 0f;
             distance = 0f;
+            strafe = wall = 0f;
         }
+
+        /// <summary>ADR-143: lowering wanted for the free distance along the view (0 clear .. 1 at the wall).</summary>
+        public static float WallTarget(float clearanceMeters) =>
+            float.IsFinite(clearanceMeters)
+                ? Math.Clamp((WallStartMeters - clearanceMeters) / (WallStartMeters - WallFullMeters), 0f, 1f)
+                : 0f;
 
         /// <param name="suppressSprint">A shot, reload, special action or switch lowers the sprint carry at once.</param>
         /// <param name="lookYawDelta">Camera yaw change this frame (radians, + = right).</param>
@@ -98,6 +125,10 @@ namespace Shooter.Presentation.View
             slide = Approach(slide, input.Sliding ? 1f : 0f, dt, 0.08f);
             air = Approach(air, input.Grounded ? 0f : 1f, dt, input.Grounded ? 0.06f : 0.14f);
             distance = input.LocomotionDistanceMeters;
+            float strafeWanted = Math.Clamp(input.LateralSpeed / StrafeFullSpeed, -1f, 1f) * (input.Grounded ? 1f : 0.5f);
+            strafe = Approach(strafe, strafeWanted, dt, 0.15f);
+            float wallWanted = WallTarget(input.ClearanceMeters);
+            wall = Approach(wall, wallWanted, dt, wallWanted > wall ? 0.08f : 0.16f);
 
             // Jump: the body leaves first, so the gun lags low. Land: a dip scaled by the fall speed, then a settle.
             if (wasGrounded && !input.Grounded && input.VerticalSpeed > 0.5f)
@@ -137,10 +168,11 @@ namespace Shooter.Presentation.View
             float look = reducedMotion ? 0f : hip;
             return new Float3(
                 (carry.X * sprint + (float)Math.Sin(phase) * 0.012f * bob - 0.012f * crouch * hip - 0.015f * slide * hip
-                    - lookYaw * 0.05f * look) * amp,
+                    - lookYaw * 0.05f * look - 0.006f * strafe * look + 0.012f * wall * hip) * amp,
                 (carry.Y * sprint - (float)Math.Abs(Math.Cos(phase)) * 0.010f * bob - 0.012f * crouch * hip
-                    + vertical * (0.35f + 0.65f * hip) - 0.006f * air * hip + lookPitch * 0.04f * look) * amp,
-                (carry.Z * sprint + 0.010f * crouch * hip) * amp);
+                    + vertical * (0.35f + 0.65f * hip) - 0.006f * air * hip + lookPitch * 0.04f * look
+                    - 0.05f * wall * hip) * amp,
+                (carry.Z * sprint + 0.010f * crouch * hip - 0.07f * wall * hip) * amp);
         }
 
         /// <summary>Weapon Euler offset (degrees). Rotation fades fully at ADS so the optic stays aligned.</summary>
@@ -153,10 +185,10 @@ namespace Shooter.Presentation.View
             const float Rad = 57.29578f;
             return new Float3(
                 (carry.X * sprint + (float)Math.Cos(phase * 2d) * 1.6f * sprint - vertical * 120f + 2.5f * air
-                    + lookPitch * Rad * 0.55f) * hip,
-                (carry.Y * sprint + (float)Math.Sin(phase) * 2.0f * sprint + lookYaw * Rad * 0.55f) * hip,
+                    + lookPitch * Rad * 0.55f + 28f * wall) * hip,
+                (carry.Y * sprint + (float)Math.Sin(phase) * 2.0f * sprint + lookYaw * Rad * 0.55f - 8f * wall) * hip,
                 (carry.Z * sprint + (float)Math.Sin(phase) * 3.0f * sprint - 3f * crouch - 10f * slide
-                    - lookYaw * Rad * 0.35f) * hip);
+                    - lookYaw * Rad * 0.35f - StrafeRollDegrees * strafe) * hip);
         }
 
         /// <summary>Lowered, canted sprint carry: rifle across the chest, pistol tucked low, knife/grenade pumping.</summary>

@@ -280,6 +280,31 @@ namespace Shooter.Simulation.Tests.View
             Assert.Equal(default, view.SpecialActionPosition(false));
         }
 
+        [Theory]
+        [InlineData("weapons/m24")]
+        [InlineData("weapons/m870")]
+        public void BoltAndPumpCycleOnTheProductEventPath(string weapon)
+        {
+            // ADR-143: the product consumes events every frame (ConsumeEvents), never TickAim; the bolt/pump must
+            // still open, cycle and close there.
+            var id = new EntityId(1);
+            var view = new ProceduralViewModel();
+            view.ResetForLife(ProductAuthorityActionView.RifleSlot);
+            var shot = new CombatEvent(new EventId(1, 1, id, 1), CombatEventKind.ShotAccepted, id, default,
+                new ShotPayload(new DefinitionId(weapon), 1, default, new Float3(0, 0, 1), 1, 1));
+            view.ConsumeEvents(new[] { shot }, id, false, 0f);
+            Assert.True(view.BoltCycling);
+            float interval = WeaponVisualProfiles.Require(new DefinitionId(weapon)).FireIntervalSeconds;
+            float peak = 0f;
+            for (float t = 0f; t < interval * 1.2f; t += 1f / 60f)
+            {
+                view.ConsumeEvents(Array.Empty<CombatEvent>(), id, false, 1f / 60f);
+                peak = Math.Max(peak, view.CycleOpen01);
+            }
+            Assert.True(peak > 0.5f, "the bolt or pump visibly opens: peak " + peak);
+            Assert.False(view.BoltCycling, "and is home before the next round");
+        }
+
         [Fact]
         public void CycleTimeFollowsTheFireIntervalAndEasesHome()
         {

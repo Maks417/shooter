@@ -155,6 +155,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-140](#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces) | Accepted | anti-tiling for upward-facing map surfaces | presentation only (MapSurface) |
 | [ADR-141](#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab) | Accepted | Harbour water: its own material slot, a code-only water shader and a visible slab | content change (Harbour visual package); no lock refreeze |
 | [ADR-142](#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection) | Accepted | first-person arms: visible support grip, bent arms, slimmer sleeves and a view-model projection | amends ADR-129 first-person composition; presentation only |
+| [ADR-143](#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers) | Accepted | authored first-person view poses, a pose editor and the first motion layers | amends ADR-142 first-person composition; presentation and weapon content only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2587,3 +2588,82 @@ The test fails below 0.26 % (long-gun support), 0.35 % (sidearm support) or 0.5 
 Rollback: restore the ADR-129 shoulders, the `fp.hand.v2` elbow poles and the palm-up frame; set `_ShooterViewModel` to the identity (or drop the user-value bit); set the arm thickness and tone to 1.
 
 Regression tests: `FirstPersonHandVisibilityTests` (hand visibility per loadout weapon; projection framing, ADS identity and `Apparent`). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-142-first-person-arms--2026-12-02).
+
+## ADR-143 — Accepted: authored first-person view poses, a pose editor and the first motion layers
+
+Date 2026-12-02. **Context.** The owner compared the ADR-142 view model (placement options A, B and C) with a frame from a current AAA shooter and rejected all three: "we are far away from it". The gap, ranked by visual weight:
+1. **Asset fidelity (about half).** The reference uses dedicated first-person arms and guns with high-resolution PBR textures. Ours uses the third-person soldier's arms and procedural guns.
+2. **Composition and pose (about a quarter).** The reference pose is authored for the screen:
+   - the gun is canted;
+   - the support glove holds the handguard overhand from its top-left, with its back toward the camera;
+   - the forearm is a long diagonal from the lower left.
+
+   Ours was derived physically from one set of shoulders, one support frame and one placement shared by every long gun. There was no per-weapon data and no way to tune it without an edit-compile-capture loop.
+3. **Motion (about a tenth).** These layers were missing:
+   - strafe lean;
+   - lowering the gun at a wall;
+   - one shared ADS curve: the gun moved linearly while the FOV eased;
+   - the bolt and pump cycle. `ProceduralViewModel.ConsumeEvents`, the product's per-frame path, never advanced it, so the M24, MTAC-338 and M870 never visibly cycled.
+4. **Lighting and post.**
+
+Owner decisions:
+- a full rework: authored poses and motion first, then licensed first-person arms, then licensed first-person guns, starting with an AK pilot;
+- CC0 and CC-BY art is allowed.
+
+This ADR is the first phase, code and content only. Licensed arms and guns follow in their own ADRs.
+
+**Decision (presentation and content; no gameplay change).**
+- **Authored view pose (`FirstPersonViewPose`, content `visual.viewPose`).** Each weapon definition may author its first-person pose. The pose sets:
+  - the support grip: wrap direction (`Under` or `Over`), roll around the bore, finger lean toward the muzzle, a slide along the bore, and optionally the handguard radius the palm rests on (0 keeps the measured radius);
+  - the camera-local shoulders and elbow poles of both arms.
+
+  Absent keys keep the ADR-142 values. `Tools/generate_weapon_catalog.py` validates the block and emits it into `WeaponVisualProfiles.g.cs` only when authored, so other rows stay byte-identical. The weapon's own hip placement and cant stay in `nearFieldHipBias` and `hipRotationDegrees`. `ProductActorPresentation.PoseFirstPersonArms` takes the shoulders, poles and support frame from the pose. IK only reaches these targets, and finger curls still come from `AuthoredHandGrip`.
+- **Reference-style poses** (chosen from rendered sweeps, kept under `Artifacts/visual-design/adr-143-sweeps/`):
+  - **Every loadout long gun** (AK-47, AK-102, M4A1, M16, Mk16, Mk14, M870, M24, MTAC-338):
+    - **Gun:** canted 12° at the hip (`hipRotationDegrees` (0, −12, −12)) at the ADR-142 placement.
+    - **Support hand:** overhand from the handguard's top-left. The back of the hand is rolled 145° and faces up-left toward the eye, and the fingers wrap over the top and lean 15° toward the muzzle. The hand slides 4–7 cm toward the receiver where the handguard allows (AK-102 +2 cm, M870 0).
+    - **Support shoulder:** at (−0.32, −0.44, −0.01), so the forearm is a long diagonal from the lower-left corner.
+    - **Trigger shoulder:** lower and further out, at (0.36, −0.50, −0.05), so its sleeve leaves the lower-right edge.
+    - **AK-102:** its handguard measures 56 mm in radius at the grip point (against 32 mm on the AK-47), which floated the overhand palm, so it authors a 30 mm radius.
+  - **G17 and Golden Eagle:**
+    - **Shoulders and elbow poles:** low, so both forearms rise from the bottom edge.
+    - **Gun:** sits 2 cm lower and further right, at (0.07, −0.06, 0.12), with an 8° cant (−3, −6, −8). The change from ADR-142 is small.
+- **Pose tooling (Editor).**
+  - `ShooterViewPoseStage`: the `CaptureHandling` first-person setup as a reusable stage.
+  - `ShooterViewPoseSweep.Capture` (`-shooterPoseSweep <file>`): renders many candidate poses in one Editor session from a line format (`name weapon key=value … views=view,right,under,grip,ads,fov100`) and logs the wrist and grip metrics.
+  - **Shooter > View Pose Editor:** a window that applies changes live through `ProductActorPresentation.ViewTuningOverride` (null in the product). It saves through `Tools/set_weapon_view_pose.py`, which edits the definition text in place and regenerates the catalogs.
+  - The ADR-142 placement review hook (`LongGunHipReviewOffset`) is removed.
+- **Motion (`FirstPersonLocomotionPose`).**
+  - **Strafe lean:** camera-relative sideways speed rolls the gun up to 3.5° and shifts it 6 mm. The speed is smoothed and full at 5 m/s, and halved in the air.
+  - **Wall lowering:** a ray from the eye against map collision (layer 8, 0.8 m) lowers the gun when geometry is closer than 0.75 m, fully at 0.35 m: muzzle 28° down and 8° in, 5 cm down and 7 cm back.
+  - **ADS fade:** both layers fade out in ADS and respect reduced motion. Lowering never blocks ADS or fire; authority is unchanged.
+- **One ADS ease.** The gun's travel to the sight, its hip-rotation fade and the view-model projection's blend use the FOV's smoothstep (`AdsOpticVisual.OpticStrength`). The three no longer drift apart mid-transition, and the sight still ends exactly on the ray.
+- **Bolt and pump fix.** `ConsumeEvents` advances the bolt cycle every frame, guarded by `FirstPersonChoreographyTests.BoltAndPumpCycleOnTheProductEventPath`.
+- **Not done here.** There is no ADS breathing sway: rotating the gun at ADS would move the sight off the camera ray, against the ADS-truth rule. Movement-acceleration lag is not added either; the look and landing springs already exist.
+
+**Measured (editor, `FirstPersonHandVisibilityTests`, 640 × 360, through the real render path).**
+- **Long-gun support hand:** 0.43–0.60 % of the view (AK 0.60, M4A1 0.49, Mk14 0.43, M870 0.51); ADR-142 was 0.28–0.36 %.
+- **Support-hand back:** faces the eye with a cosine of 0.14–0.19 to the eye direction; ADR-142's palm-up grip faced away.
+- **Trigger hands:** 2.6–2.8 % on long guns, 0.73–0.75 % on sidearms.
+- **Sidearm support hands:** 0.51–0.53 %.
+
+The test now fails below 0.38 % (long-gun support) or below a facing of 0.1. The pistol and trigger floors are unchanged.
+
+**Tests.**
+- `FirstPersonViewPoseTests` covers:
+  - frame orthonormality, roll and wrap directions;
+  - defaults and range checks;
+  - the authored long-gun and pistol rows;
+  - strafe lean and wall lowering.
+- `test_set_weapon_view_pose.py` covers the definition edit tool.
+- `FirstPersonHandVisibilityTests` also fails when a long gun's support hand turns its back away from the eye.
+
+**Consequences.**
+- Composition is authored data per weapon, tuned live in the editor instead of by recompiling. Long guns hold the handguard overhand like the reference.
+- The change on screen is real but modest: the AAA gap is mostly the art.
+- The art gap (flat-shaded third-person arms, procedural gun surfaces) remains. It is the next phases: licensed first-person arms, then a licensed AK pilot (first person only).
+- Pending: a real-client recording (`Tools/Record-ViewModel.ps1`); owner review in play; not in an installer.
+
+Rollback: remove the `viewPose` blocks and restore `hipRotationDegrees` (0, −12, −5) on the long guns and the sidearm placement (0.05, −0.04, 0.11) / (−3, −6, −4); revert the strafe and wall terms and the ADS ease.
+
+Regression tests: `FirstPersonViewPoseTests`, `FirstPersonChoreographyTests.BoltAndPumpCycleOnTheProductEventPath`, `FirstPersonHandVisibilityTests` (support back facing), `Tools/test_set_weapon_view_pose.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-143-authored-first-person-poses--2026-12-02).

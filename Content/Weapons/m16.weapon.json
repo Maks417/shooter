@@ -37,8 +37,34 @@
     "hipRotationDegrees": [
       0,
       -12,
-      -5
+      -12
     ],
+    "viewPose": {
+      "supportWrap": "Over",
+      "supportRollDegrees": 145,
+      "supportLeanDegrees": 15,
+      "supportSlideMeters": -0.04,
+      "supportShoulder": [
+        -0.32,
+        -0.44,
+        -0.01
+      ],
+      "supportElbowPole": [
+        -0.7,
+        -0.55,
+        0.15
+      ],
+      "triggerShoulder": [
+        0.36,
+        -0.5,
+        -0.05
+      ],
+      "triggerElbowPole": [
+        0.7,
+        -0.7,
+        0
+      ]
+    },
     "sights": {
       "default": "scope2",
       "allowed": [

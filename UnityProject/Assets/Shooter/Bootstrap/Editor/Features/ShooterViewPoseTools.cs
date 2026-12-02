@@ -1,0 +1,364 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Shooter.Contracts;
+using Shooter.Generation;
+using Shooter.Presentation;
+using Shooter.Presentation.Rig;
+using Shooter.Presentation.View;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+using EntityId = Shooter.Contracts.EntityId;
+
+/// <summary>
+/// ADR-143 first-person view-pose tooling: one staged first-person view (the CaptureHandling setup), a batch sweep that
+/// renders many candidate compositions in one Editor session, and a live editor window that saves into the weapon
+/// definition (Tools/set_weapon_view_pose.py).
+/// </summary>
+internal sealed class ShooterViewPoseStage : IDisposable
+{
+    private readonly GameObject root;
+    private readonly GeneratedSky? sky;
+    private readonly ProductActorPresentation presentation;
+    private readonly ShooterFeatureBuild.HandCaptureLifecycle lifecycle = new ShooterFeatureBuild.HandCaptureLifecycle();
+    private ulong entity = 100;
+    private uint tick = 1000;
+    private EntityId shown;
+    private Shooter.Game.Contracts.MatchViewSnapshot? snapshot;
+    public Camera Camera { get; }
+    public float Fov { get; private set; } = 80f;
+
+    public ShooterViewPoseStage()
+    {
+        root = new GameObject("View pose stage") { hideFlags = HideFlags.DontSave };
+        Camera = new GameObject("View pose camera").AddComponent<Camera>(); Camera.transform.SetParent(root.transform, false);
+        Camera.nearClipPlane = .05f; Camera.farClipPlane = 10;
+        Camera.clearFlags = CameraClearFlags.SolidColor; Camera.backgroundColor = new Color(.16f, .20f, .25f);
+        SetFov(80f);
+        var key = new GameObject("View pose sun").AddComponent<Light>(); key.transform.SetParent(root.transform, false);
+        key.type = LightType.Directional; key.intensity = 1.5f; key.color = new Color(1, .94f, .84f); key.transform.rotation = Quaternion.Euler(44, -32, 0);
+        sky = GeneratedSky.Apply(root.transform, false);
+        var hash = new ContentId(ShooterBuild.HashFile(ShooterBuild.LockPath));
+        var payloads = Shooter.Generation.Environment.PackagedVisualPayloads.FromBuild(Shooter.Generation.Environment.MapPackageBuilder.Build("training-compound", "low", hash));
+        presentation = ProductActorPresentation.Create(root.transform, Camera); presentation.BindPackagedVisuals(payloads);
+    }
+
+    public void SetFov(float fov)
+    {
+        Fov = fov; Camera.fieldOfView = fov;
+        Shooter.Presentation.Rendering.ViewModelProjection.Apply(Camera, fov, 0f);
+    }
+
+    /// <summary>Shows a weapon (its id without "weapons/") held at the hip or aimed, settled.</summary>
+    public void Show(string weapon, bool ads)
+    {
+        var definition = new DefinitionId("weapons/" + weapon);
+        var profile = WeaponVisualProfiles.Require(definition);
+        byte slot = profile.Family == WeaponVisualFamily.Sidearm ? (byte)1 : (byte)0;
+        var id = new EntityId(++entity);
+        shown = id;
+        lifecycle.State = new Shooter.Game.Contracts.ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 7, 35, WeaponAction.Ready, definition);
+        snapshot = new Shooter.Game.Contracts.MatchViewSnapshot(1, 10, 10, 53990, Shooter.Game.Contracts.GameMatchPhase.Playing,
+            Shooter.Game.Contracts.MatchOutcome.None, Shooter.Game.Contracts.FinishReason.None, 0, 0,
+            new[] { new Shooter.Game.Contracts.ParticipantState(new Shooter.Game.Contracts.ParticipantId(1), "Diagnostic", 1, true, id, new Shooter.Game.Contracts.LifeId((uint)entity), true, 0, 0, 0) }, 0);
+        Settle(ads, 14);
+    }
+
+    /// <summary>Re-poses the shown weapon (after a tuning change) without respawning it.</summary>
+    public void Settle(bool ads, int frames = 3)
+    {
+        if (snapshot == null) return;
+        for (int i = 0; i < frames; i++)
+            presentation.Sync(snapshot, lifecycle, null, 0, shown, ads, .1f, Array.Empty<CombatEvent>(), tick++);
+    }
+
+    public FirstPersonArmsProbe Probe()
+    {
+        var arms = presentation.FirstPersonArms!;
+        var held = Camera.transform.Cast<Transform>().First(t => t.name.StartsWith("Local FP") && t.gameObject.activeSelf);
+        Vector3 trig = Camera.transform.InverseTransformPoint(arms.ArmWrist(0)), sup = Camera.transform.InverseTransformPoint(arms.ArmWrist(1));
+        return new FirstPersonArmsProbe(arms.ArmWristError[0], arms.ArmWristError[1], trig, sup,
+            arms.SupportFingertipGap(held.forward), arms.SupportPalmGap(held.forward), arms.SupportGripRadius);
+    }
+
+    public void Dispose()
+    {
+        ProductActorPresentation.ViewTuningOverride = null;
+        sky?.Dispose();
+        UnityEngine.Object.DestroyImmediate(root);
+    }
+}
+
+internal readonly struct FirstPersonArmsProbe
+{
+    public readonly float TriggerError, SupportError, TipGap, PalmGap, Radius;
+    public readonly Vector3 Trigger, Support;
+    public FirstPersonArmsProbe(float triggerError, float supportError, Vector3 trigger, Vector3 support, float tipGap, float palmGap, float radius)
+    { TriggerError = triggerError; SupportError = supportError; Trigger = trigger; Support = support; TipGap = tipGap; PalmGap = palmGap; Radius = radius; }
+    public override string ToString() => string.Format(CultureInfo.InvariantCulture,
+        "wristError=({0:F0},{1:F0}) mm trigger=({2:F3},{3:F3},{4:F3}) support=({5:F3},{6:F3},{7:F3}) supportTips={8:F0}mm supportPalm={9:F0}mm radius={10:F0}mm",
+        TriggerError * 1000, SupportError * 1000, Trigger.x, Trigger.y, Trigger.z, Support.x, Support.y, Support.z, TipGap * 1000, PalmGap * 1000, Radius * 1000);
+}
+
+/// <summary>One weapon's editable first-person composition.</summary>
+internal sealed class ViewPoseDraft
+{
+    public string Weapon = "ak47";
+    public Vector3 HipBias, HipRotation;
+    public FirstPersonSupportWrap Wrap;
+    public float Roll, Lean, Slide, Radius;
+    public Vector3 SupportShoulder, SupportPole, TriggerShoulder, TriggerPole;
+
+    public static ViewPoseDraft From(string weapon)
+    {
+        var profile = WeaponVisualProfiles.Require(new DefinitionId("weapons/" + weapon));
+        var pose = profile.ViewPose;
+        return new ViewPoseDraft
+        {
+            Weapon = weapon, HipBias = V(profile.NearFieldHipBias), HipRotation = V(profile.HipRotationDegrees),
+            Wrap = pose.SupportWrap, Roll = pose.SupportRollDegrees, Lean = pose.SupportLeanDegrees, Slide = pose.SupportSlideMeters, Radius = pose.SupportRadiusMeters,
+            SupportShoulder = V(pose.SupportShoulder), SupportPole = V(pose.SupportElbowPole),
+            TriggerShoulder = V(pose.TriggerShoulder), TriggerPole = V(pose.TriggerElbowPole),
+        };
+    }
+
+    public FirstPersonViewPose Pose => new FirstPersonViewPose(Wrap, Roll, Lean, Slide, Radius, F(SupportShoulder), F(SupportPole), F(TriggerShoulder), F(TriggerPole));
+    public ProductActorPresentation.ViewTuning Tuning => new ProductActorPresentation.ViewTuning(F(HipBias), F(HipRotation), Pose);
+
+    /// <summary>Applies "key=value" overrides of the sweep format (vectors as x,y,z).</summary>
+    public void Apply(string key, string value)
+    {
+        switch (key)
+        {
+            case "bias": HipBias = Vec(value); break;
+            case "rot": HipRotation = Vec(value); break;
+            case "wrap": Wrap = (FirstPersonSupportWrap)Enum.Parse(typeof(FirstPersonSupportWrap), value, false); break;
+            case "roll": Roll = Num(value); break;
+            case "lean": Lean = Num(value); break;
+            case "slide": Slide = Num(value); break;
+            case "radius": Radius = Num(value); break;
+            case "sShoulder": SupportShoulder = Vec(value); break;
+            case "sPole": SupportPole = Vec(value); break;
+            case "tShoulder": TriggerShoulder = Vec(value); break;
+            case "tPole": TriggerPole = Vec(value); break;
+            default: throw new FormatException("unknown pose key " + key);
+        }
+    }
+
+    /// <summary>The viewPose JSON for Tools/set_weapon_view_pose.py (only the keys that differ from the defaults).</summary>
+    public string PoseJson()
+    {
+        var d = FirstPersonViewPose.Default;
+        var parts = new List<string>();
+        if (Wrap != d.SupportWrap) parts.Add("\"supportWrap\":\"" + Wrap + "\"");
+        if (!Mathf.Approximately(Roll, d.SupportRollDegrees)) parts.Add("\"supportRollDegrees\":" + Num(Roll));
+        if (!Mathf.Approximately(Lean, d.SupportLeanDegrees)) parts.Add("\"supportLeanDegrees\":" + Num(Lean));
+        if (!Mathf.Approximately(Slide, d.SupportSlideMeters)) parts.Add("\"supportSlideMeters\":" + Num(Slide));
+        if (Radius > 0f) parts.Add("\"supportRadiusMeters\":" + Num(Radius));
+        void Vector(string name, Vector3 v, Float3 def) { if ((v - V(def)).sqrMagnitude > 1e-8f) parts.Add("\"" + name + "\":[" + Num(v.x) + "," + Num(v.y) + "," + Num(v.z) + "]"); }
+        Vector("supportShoulder", SupportShoulder, d.SupportShoulder);
+        Vector("supportElbowPole", SupportPole, d.SupportElbowPole);
+        Vector("triggerShoulder", TriggerShoulder, d.TriggerShoulder);
+        Vector("triggerElbowPole", TriggerPole, d.TriggerElbowPole);
+        return "{" + string.Join(",", parts) + "}";
+    }
+
+    public string Triple(Vector3 v) => Num(v.x) + "," + Num(v.y) + "," + Num(v.z);
+    private static string Num(float v) => Math.Round(v, 4).ToString("0.####", CultureInfo.InvariantCulture);
+    private static float Num(string v) => float.Parse(v, NumberStyles.Float, CultureInfo.InvariantCulture);
+    private static Vector3 Vec(string v) { var p = v.Split(','); if (p.Length != 3) throw new FormatException("expected x,y,z: " + v); return new Vector3(Num(p[0]), Num(p[1]), Num(p[2])); }
+    private static Vector3 V(Float3 v) => new Vector3(v.X, v.Y, v.Z);
+    private static Float3 F(Vector3 v) => new Float3(v.x, v.y, v.z);
+}
+
+public static class ShooterViewPoseSweep
+{
+    /// <summary>
+    /// ADR-143 batch pose sweep: -shooterPoseSweep &lt;file&gt; -shooterCaptureRoot &lt;dir&gt;. Each non-comment line is
+    /// "name weapon [key=value ...] [views=view,right,under,ads,fov100]"; unspecified keys keep the weapon's current pose.
+    /// </summary>
+    public static void Capture()
+    {
+        try
+        {
+            ShooterBuild.CheckToolchain();
+            string output = Path.GetFullPath(ShooterBuild.Argument("-shooterCaptureRoot")); Directory.CreateDirectory(output);
+            var lines = File.ReadAllLines(Path.GetFullPath(ShooterBuild.Argument("-shooterPoseSweep")))
+                .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToArray();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); QualitySettings.SetQualityLevel(0, true);
+            using var stage = new ShooterViewPoseStage();
+            var log = new StringBuilder();
+            foreach (var line in lines)
+            {
+                var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                string name = tokens[0], weapon = tokens[1];
+                var draft = ViewPoseDraft.From(weapon);
+                string[] views = { "view" };
+                bool native = false;
+                foreach (var token in tokens.Skip(2))
+                {
+                    if (token == "native") { native = true; continue; } // the definition's own pose, no override
+                    int eq = token.IndexOf('=');
+                    if (eq <= 0) throw new FormatException("expected key=value: " + token);
+                    string key = token.Substring(0, eq), value = token.Substring(eq + 1);
+                    if (key == "views") views = value.Split(',');
+                    else draft.Apply(key, value);
+                }
+                var tuning = draft.Tuning;
+                var id = new DefinitionId("weapons/" + weapon);
+                ProductActorPresentation.ViewTuningOverride = native ? null : d => d.Equals(id) ? tuning : (ProductActorPresentation.ViewTuning?)null;
+                stage.SetFov(80f);
+                stage.Show(weapon, false);
+                string probe = stage.Probe().ToString();
+                foreach (var view in views)
+                {
+                    string path = Path.Combine(output, name + "-" + view + ".png");
+                    switch (view)
+                    {
+                        case "view": ShooterFeatureBuild.RenderHandPose(stage.Camera, path); break;
+                        case "right": ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.75f, -.15f, .45f)); break;
+                        case "under": ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(-.3f, -.45f, .5f), new Vector3(.05f, -.12f, .45f)); break;
+                        case "grip": ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.42f, -.2f, .32f), new Vector3(.06f, -.2f, .34f)); break;
+                        case "fov100": stage.SetFov(100f); stage.Settle(false); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SetFov(80f); stage.Settle(false); break;
+                        case "ads": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Settle(false, 12); break;
+                        default: throw new FormatException("unknown view " + view);
+                    }
+                }
+                Debug.Log("SHOOTER_POSE_SWEEP " + name + " " + probe);
+                log.AppendLine(name + " " + line.Substring(line.IndexOf(weapon, StringComparison.Ordinal)) + " | " + probe);
+            }
+            File.WriteAllText(Path.Combine(output, "sweep.txt"), log.ToString());
+            Debug.Log("SHOOTER_POSE_SWEEP_DONE variants=" + lines.Length);
+        }
+        catch (Exception error) { Debug.LogError("SHOOTER_FAILURE: " + error); EditorApplication.Exit(1); }
+    }
+}
+
+/// <summary>ADR-143 live first-person pose editor (Shooter > View Pose Editor).</summary>
+public sealed class ShooterViewPoseWindow : EditorWindow
+{
+    private static readonly string[] Weapons = { "ak47", "ak102", "m4a1", "m16", "mk16", "mk14", "m870", "m24", "mtac338", "g17", "golden-eagle" };
+    private ShooterViewPoseStage? stage;
+    private ViewPoseDraft draft = ViewPoseDraft.From("ak47");
+    private RenderTexture? target;
+    private int weaponIndex;
+    private bool ads, wide;
+    private string status = "";
+    private Vector2 scroll;
+
+    [MenuItem("Shooter/View Pose Editor")]
+    public static void Open() => GetWindow<ShooterViewPoseWindow>("View Pose");
+
+    private void OnDisable()
+    {
+        stage?.Dispose(); stage = null;
+        if (target != null) { target.Release(); DestroyImmediate(target); target = null; }
+    }
+
+    private void OnGUI()
+    {
+        if (stage == null)
+        {
+            EditorGUILayout.HelpBox("The editor opens a new empty scene and stages the first-person view of one weapon (the CaptureHandling setup). Changes apply live; Save writes the weapon definition and regenerates the catalogs.", MessageType.Info);
+            if (GUILayout.Button("Start") && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                stage = new ShooterViewPoseStage();
+                Load(Weapons[weaponIndex]);
+            }
+            return;
+        }
+        EditorGUILayout.BeginHorizontal();
+        scroll = EditorGUILayout.BeginScrollView(scroll, GUILayout.Width(340));
+        EditorGUI.BeginChangeCheck();
+        int pick = EditorGUILayout.Popup("Weapon", weaponIndex, Weapons);
+        if (pick != weaponIndex) { weaponIndex = pick; Load(Weapons[pick]); }
+        ads = EditorGUILayout.Toggle("Aim (ADS)", ads);
+        wide = EditorGUILayout.Toggle("FOV 100", wide);
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Weapon at the hip (camera local)", EditorStyles.boldLabel);
+        draft.HipBias = EditorGUILayout.Vector3Field("Offset (m)", draft.HipBias);
+        draft.HipRotation.x = EditorGUILayout.Slider("Pitch", draft.HipRotation.x, -30, 30);
+        draft.HipRotation.y = EditorGUILayout.Slider("Yaw", draft.HipRotation.y, -30, 30);
+        draft.HipRotation.z = EditorGUILayout.Slider("Cant (roll)", draft.HipRotation.z, -40, 40);
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Support hand", EditorStyles.boldLabel);
+        draft.Wrap = (FirstPersonSupportWrap)EditorGUILayout.EnumPopup("Wrap", draft.Wrap);
+        draft.Roll = EditorGUILayout.Slider("Roll around bore", draft.Roll, -180, 180);
+        draft.Lean = EditorGUILayout.Slider("Finger lean", draft.Lean, -80, 80);
+        draft.Slide = EditorGUILayout.Slider("Slide along bore (m)", draft.Slide, -.3f, .3f);
+        draft.Radius = EditorGUILayout.Slider("Handguard radius (0 = measured)", draft.Radius, 0f, .08f);
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Arms (camera local, m)", EditorStyles.boldLabel);
+        draft.SupportShoulder = EditorGUILayout.Vector3Field("Support shoulder", draft.SupportShoulder);
+        draft.SupportPole = EditorGUILayout.Vector3Field("Support elbow pole", draft.SupportPole);
+        draft.TriggerShoulder = EditorGUILayout.Vector3Field("Trigger shoulder", draft.TriggerShoulder);
+        draft.TriggerPole = EditorGUILayout.Vector3Field("Trigger elbow pole", draft.TriggerPole);
+        bool changed = EditorGUI.EndChangeCheck();
+        EditorGUILayout.Space();
+        if (GUILayout.Button("Revert to saved")) { Load(draft.Weapon); changed = true; }
+        if (GUILayout.Button("Save to weapon definition")) Save();
+        if (GUILayout.Button("Copy sweep line")) EditorGUIUtility.systemCopyBuffer = SweepLine();
+        EditorGUILayout.HelpBox(status, MessageType.None);
+        EditorGUILayout.EndScrollView();
+        if (changed) Refresh();
+        var rect = GUILayoutUtility.GetRect(320, 180, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+        float h = rect.width * 9f / 16f; if (h > rect.height) { rect.width = rect.height * 16f / 9f; } else rect.height = h;
+        if (target != null) GUI.DrawTexture(rect, target, ScaleMode.ScaleToFit, false);
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void Load(string weapon)
+    {
+        draft = ViewPoseDraft.From(weapon);
+        stage!.Show(weapon, ads);
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (stage == null) return;
+        var tuning = draft.Tuning;
+        var id = new DefinitionId("weapons/" + draft.Weapon);
+        ProductActorPresentation.ViewTuningOverride = d => d.Equals(id) ? tuning : (ProductActorPresentation.ViewTuning?)null;
+        stage.SetFov(wide ? 100f : 80f);
+        stage.Settle(ads, 6);
+        status = stage.Probe().ToString();
+        if (target == null) { target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); target.Create(); }
+        ShooterFeatureBuild.RenderHandPoseInto(stage.Camera, target);
+        Repaint();
+    }
+
+    private string SweepLine() =>
+        "candidate " + draft.Weapon + " bias=" + draft.Triple(draft.HipBias) + " rot=" + draft.Triple(draft.HipRotation)
+        + " wrap=" + draft.Wrap + " roll=" + draft.Roll.ToString("0.##", CultureInfo.InvariantCulture)
+        + " lean=" + draft.Lean.ToString("0.##", CultureInfo.InvariantCulture) + " slide=" + draft.Slide.ToString("0.###", CultureInfo.InvariantCulture)
+        + " radius=" + draft.Radius.ToString("0.###", CultureInfo.InvariantCulture)
+        + " sShoulder=" + draft.Triple(draft.SupportShoulder) + " sPole=" + draft.Triple(draft.SupportPole)
+        + " tShoulder=" + draft.Triple(draft.TriggerShoulder) + " tPole=" + draft.Triple(draft.TriggerPole);
+
+    private void Save()
+    {
+        string repo = Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
+        string args = string.Join(" ", new[] { "Tools/set_weapon_view_pose.py", draft.Weapon, "--hip-bias", draft.Triple(draft.HipBias),
+            "--hip-rotation", draft.Triple(draft.HipRotation), "--pose", draft.PoseJson() }.Select(Quote));
+        var start = new System.Diagnostics.ProcessStartInfo("python", args)
+        {
+            WorkingDirectory = repo, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+        };
+        using var process = System.Diagnostics.Process.Start(start)!;
+        string text = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        status = (process.ExitCode == 0 ? "Saved. " : "Save failed. ") + text.Trim();
+        if (process.ExitCode == 0) AssetDatabase.Refresh();
+    }
+
+    // Windows command-line quoting for one argument (no trailing backslashes occur in these values).
+    private static string Quote(string arg) => "\"" + arg.Replace("\"", "\\\"") + "\"";
+}

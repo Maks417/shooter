@@ -18,7 +18,7 @@ using EntityId = Shooter.Contracts.EntityId;
 namespace Shooter.Tests
 {
     /// <summary>
-    /// ADR-142: both first-person hands must show on every loadout weapon at hip. The view is rendered through the real
+    /// ADR-142/143: both first-person hands must show on every loadout weapon at hip. The view is rendered through the real
     /// MapSurface path (view-model projection included) with the arms in a flat test green, then again with one hand
     /// collapsed onto its wrist; the green pixels that disappear are the hand area the player actually sees, after the
     /// gun and the forearm occlude it. The ADR-129 support grip, hidden under the handguard and behind its own forearm,
@@ -29,9 +29,12 @@ namespace Shooter.Tests
         private const int Width = 640, Height = 360;
         /// <summary>
         /// Minimum visible hand area, as a fraction of the 640 x 360 view. The ADR-129 long-gun support hand showed
-        /// 0.15-0.25 % (ADR-142 pose: 0.28-0.36 %); pistols' cupping support hands and every trigger hand show far more.
+        /// 0.15-0.25 %, the ADR-142 pose 0.28-0.36 % and the ADR-143 overhand grip 0.43-0.60 %; pistols' cupping support
+        /// hands and every trigger hand show far more.
         /// </summary>
-        public const float MinLongGunSupport = .0026f, MinPistolSupport = .0035f, MinTrigger = .005f;
+        public const float MinLongGunSupport = .0038f, MinPistolSupport = .0035f, MinTrigger = .005f;
+        /// <summary>ADR-143: cosine between a long gun's support-hand back and the direction to the eye.</summary>
+        public const float MinSupportBackFacing = .1f;
 
         private sealed class Lifecycle : IActorLifecycle, Shooter.Game.Session.IActorStateReader
         {
@@ -110,6 +113,17 @@ namespace Shooter.Tests
                     for (int settle = 0; settle < 10; settle++)
                         presentation.Sync(snapshot, lifecycle, null, 0, id, false, .1f, Array.Empty<CombatEvent>(), (uint)(400 + settle));
                     var arms = presentation.FirstPersonArms ?? throw new AssertionException("No first-person arms for " + weapon);
+                    if (slot == 0)
+                    {
+                        // ADR-143: the overhand support grip turns the back of the hand toward the eye (ADR-142's palm-up
+                        // grip turned it down and away).
+                        var held = camera.transform.Cast<Transform>().First(t => t.name.StartsWith("Local FP") && t.gameObject.activeSelf);
+                        var (_, back) = Shooter.Presentation.View.WeaponVisualProfiles.Require(new DefinitionId("weapons/" + weapon)).ViewPose.SupportFrame();
+                        float facing = Vector3.Dot(held.TransformDirection(new Vector3(back.X, back.Y, back.Z)).normalized,
+                            (camera.transform.position - arms.ArmWrist(1)).normalized);
+                        results.Add($"{weapon} supportBackFacing={facing:F2}");
+                        if (facing < MinSupportBackFacing) failures.Add(weapon + " support hand turns its back away from the view " + facing.ToString("F2"));
+                    }
                     var originals = arms.Renderers.ToDictionary(r => r, r => r.sharedMaterials);
                     try
                     {

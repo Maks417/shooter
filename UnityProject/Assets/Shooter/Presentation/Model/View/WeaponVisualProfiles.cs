@@ -81,6 +81,8 @@ namespace Shooter.Presentation.View
         public float MuzzleFlashScale { get; }
         /// <summary>Muzzle brake: two extra flame jets vent sideways.</summary>
         public bool MuzzleFlashSideJets { get; }
+        /// <summary>ADR-143 authored first-person support grip and arm placement (the definition's visual.viewPose).</summary>
+        public FirstPersonViewPose ViewPose { get; }
 
         public float EquipSeconds => EquipTicks / ProductAuthorityActionView.SimulationHz;
         public float FireIntervalSeconds => FireIntervalTicks / ProductAuthorityActionView.SimulationHz;
@@ -103,8 +105,10 @@ namespace Shooter.Presentation.View
             float recoilPitchDegrees = 0f, float recoilYawHalfDegrees = 0f,
             uint equipTicks = 0, uint fireIntervalTicks = 0, uint reloadTicks = 0, uint fuseTicks = 0,
             float adsSeconds = DefaultAdsSeconds, WeaponHandlingStyle handlingStyle = WeaponHandlingStyle.Auto,
-            float adsFovDegrees = 0f, float muzzleFlashScale = -1f, bool muzzleFlashSideJets = false)
+            float adsFovDegrees = 0f, float muzzleFlashScale = -1f, bool muzzleFlashSideJets = false,
+            FirstPersonViewPose? viewPose = null)
         {
+            ViewPose = viewPose ?? FirstPersonViewPose.Default;
             if (!definitionId.IsValid) throw new ArgumentException("Definition id required.", nameof(definitionId));
             if (string.IsNullOrEmpty(meshAssetKey)) throw new ArgumentException("Mesh asset key required.", nameof(meshAssetKey));
             DefinitionId = definitionId;

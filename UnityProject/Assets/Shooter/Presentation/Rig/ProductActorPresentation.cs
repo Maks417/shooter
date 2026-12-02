@@ -217,21 +217,19 @@ namespace Shooter.Presentation.Rig
         private GameObject? fpArmsRoot;
         private string? fpArmsKey;
         private readonly float[] fpSupportCurls = new float[12];
+        /// <summary>ADR-143 live tuning of one weapon's first-person composition (the view-pose editor).</summary>
+        public readonly struct ViewTuning
+        {
+            public readonly Float3 HipBias, HipRotationDegrees;
+            public readonly FirstPersonViewPose Pose;
+            public ViewTuning(Float3 hipBias, Float3 hipRotationDegrees, FirstPersonViewPose pose)
+            { HipBias = hipBias; HipRotationDegrees = hipRotationDegrees; Pose = pose; }
+        }
         /// <summary>
-        /// ADR-142 first-person shoulders, camera local. ADR-129 put them 16-20 cm behind the eye, which left the support
-        /// arm stretched straight along the view so its forearm covered its own hand. They now sit below and beside the
-        /// eye, close enough to the grips that both arms bend, and the elbows are guided down and outward by
-        /// <see cref="FpElbowPoleRight"/> / <see cref="FpElbowPoleLeft"/>, so each forearm crosses the view from a lower
-        /// corner at an angle and the hands show.
+        /// ADR-143 editor hook: when set and it returns a value for the shown weapon, that weapon's hip bias, hip rotation
+        /// (cant) and authored pose replace the definition's. Null in the product.
         /// </summary>
-        internal static readonly Vector3 FpShoulderRight = new Vector3(.24f, -.33f, -.12f), FpShoulderLeft = new Vector3(-.22f, -.4f, .02f);
-        /// <summary>
-        /// ADR-142 review hook: a camera-local offset added to every long gun's hip placement (not ADS), so captures can
-        /// show placement options side by side. Zero in the product.
-        /// </summary>
-        public static Vector3 LongGunHipReviewOffset { get; set; }
-        /// <summary>ADR-142: camera-local points the first-person elbows bend toward (down and out of the view).</summary>
-        internal static readonly Vector3 FpElbowPoleRight = new Vector3(.6f, -.55f, -.05f), FpElbowPoleLeft = new Vector3(-.55f, -.6f, .2f);
+        public static Func<DefinitionId, ViewTuning?>? ViewTuningOverride { get; set; }
         private const float GrenadeGripRadius = .03f;
         /// <summary>The licensed first-person arms, when the authored bodies drive the view model (review and tests).</summary>
         public AuthoredSoldierBody? FirstPersonArms => fpArms;
@@ -882,12 +880,24 @@ namespace Shooter.Presentation.Rig
                     lastLookPitch = lookPitch;
                     hasLookSample = true;
                 }
+                // ADR-143: sideways speed for the strafe lean, and free distance along the view (map collision, layer 8)
+                // to lower the gun at a wall.
+                float lateral = 0f, clearance = float.PositiveInfinity;
+                if (fpsCamera != null)
+                {
+                    var eye = fpsCamera.transform;
+                    if (movement.HasValue)
+                        lateral = movement.Value.VelocityXMetersPerSecond * eye.right.x + movement.Value.VelocityZMetersPerSecond * eye.right.z;
+                    if (Physics.Raycast(eye.position, eye.forward, out var wallHit, FirstPersonLocomotionPose.WallStartMeters + .05f,
+                            1 << 8, QueryTriggerInteraction.Ignore))
+                        clearance = wallHit.distance;
+                }
                 var locomotionInput = movement.HasValue
                     ? new FirstPersonLocomotionInput(movement.Value.Sprinting, movement.Value.Grounded,
                         movement.Value.Stance == Stance.Crouching, movement.Value.Sliding,
                         movement.Value.VerticalSpeedMetersPerSecond, movement.Value.LocomotionDistanceMeters,
-                        movement.Value.HorizontalSpeedMetersPerSecond)
-                    : FirstPersonLocomotionInput.Standing;
+                        movement.Value.HorizontalSpeedMetersPerSecond, lateral, clearance)
+                    : new FirstPersonLocomotionInput(false, true, false, false, 0f, 0f, 0f, 0f, clearance);
                 bool busy = reload > 0f || localHandling.IsSwitching || localView.Throwing || localView.Cooking
                     || localView.MeleePhase01 > 0f || localView.BoltCycling || recoilEnergy > 0.02f;
                 localLocomotion.Step(locomotionInput, dtSeconds, adsPresent, busy, lookYawDelta, lookPitchDelta);
@@ -896,21 +906,28 @@ namespace Shooter.Presentation.Rig
 
                 Float3 sight = SightEyeFor(profile, shownSight);
                 float scale = FirstPersonHandling.NearFieldScale(profile);
-                Float3 hipBias = FirstPersonHandling.NearFieldHipBias(profile);
+                var tuning = ViewTuningOverride?.Invoke(profile.DefinitionId);
+                Float3 hipBias = tuning?.HipBias ?? FirstPersonHandling.NearFieldHipBias(profile);
                 Vector3 hip = new Vector3(pose.RightHand.X, pose.RightHand.Y, pose.RightHand.Z);
                 // Keep the stock behind the receiver clear of the camera near plane. These
                 // camera-local offsets affect presentation only; ballistic origin stays authoritative.
                 // Stronger near-field hip so rifle/pistol read with Bodycam mass without breaking ADS truth.
                 hip += new Vector3(hipBias.X, hipBias.Y, hipBias.Z);
-                // ADR-142 review: long-gun hip placement options (zero in the product until the owner picks one).
-                if (shown == ProductAuthorityActionView.RifleSlot) hip += LongGunHipReviewOffset;
                 // Scale the sight socket with near-field mass so TransformPoint still lands on the camera ray.
                 Vector3 aligned = new Vector3(-sight.X * scale, -sight.Y * scale, hip.z);
                 localWeapon.localScale = new Vector3(scale, scale, scale);
-                localWeapon.localPosition = Vector3.Lerp(hip, aligned, adsPresent) + V(offset) + V(kick) + V(specialPos)
+                // ADR-143: the gun travels to the sight on the same ease as the FOV and the view-model projection.
+                float adsEase = AdsOpticVisual.OpticStrength(adsPresent);
+                localWeapon.localPosition = Vector3.Lerp(hip, aligned, adsEase) + V(offset) + V(kick) + V(specialPos)
                     + V(moveOffset);
                 float rotKick = FirstPersonHandling.RecoilRotationScale(adsPresent, reducedMotion);
-                var composition = FirstPersonHandling.HipRotationDegrees(profile, adsPresent);
+                var composition = FirstPersonHandling.HipRotationDegrees(profile, adsEase);
+                if (tuning.HasValue)
+                {
+                    float hipShare = 1f - adsEase;
+                    var tuned = tuning.Value.HipRotationDegrees;
+                    composition = new Float3(tuned.X * hipShare, tuned.Y * hipShare, tuned.Z * hipShare);
+                }
                 localWeapon.localRotation = Quaternion.Euler(
                     rotation.X + composition.X + specialRot.X + moveRotation.X + pose.RecoilPitch * Mathf.Rad2Deg * rotKick,
                     rotation.Y + composition.Y + specialRot.Y + moveRotation.Y + pose.RecoilYaw * Mathf.Rad2Deg * rotKick,
@@ -1013,7 +1030,9 @@ namespace Shooter.Presentation.Rig
             float scale = weapon.lossyScale.x;
             weaponMeshes.TryGetValue(profile.MeshAssetKey, out var set);
             bool gun = FirstPersonWeaponMechanics.HasMagazinePart(profile);
-            Vector3 rightShoulder = camera.TransformPoint(FpShoulderRight), leftShoulder = camera.TransformPoint(FpShoulderLeft);
+            // ADR-143: the weapon's authored pose (or the editor's live one) places the shoulders, elbows and support grip.
+            var viewPose = ViewTuningOverride?.Invoke(profile.DefinitionId)?.Pose ?? profile.ViewPose;
+            Vector3 rightShoulder = camera.TransformPoint(V(viewPose.TriggerShoulder)), leftShoulder = camera.TransformPoint(V(viewPose.SupportShoulder));
             // The arms take the view model's near-field scale, so hand and gun keep their proportions; radii in the
             // curl solve stay unscaled for the same reason.
             arms.BeginFirstPersonPose(view, (rightShoulder + leftShoulder) * .5f, scale);
@@ -1049,7 +1068,7 @@ namespace Shooter.Presentation.Rig
                 triggerRadius = .015f * scale;
                 triggerWrist = handBones[0][2].position;
             }
-            arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, camera.TransformPoint(FpElbowPoleRight), triggerFrame,
+            arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, camera.TransformPoint(V(viewPose.TriggerElbowPole)), triggerFrame,
                 AuthoredHandGrip.WrapCurls(rightHand, triggerRadius / handScale), gun ? .12f + .3f * trigger : 1f);
 
             float open = gun ? Math.Max(reloadPose.SupportOpen01, specialOpen) : specialOpen;
@@ -1070,11 +1089,13 @@ namespace Shooter.Presentation.Rig
                 // ADR-142: the ADR-129 palm-up grip rolled 38 degrees out toward the view: the palm lies on the handguard's
                 // lower-left and the fingers wrap under to the far side, so the thumb and palm heel show on the near side
                 // with the wrist level with the handguard (a larger roll lifts the wrist above it).
-                supportFrame = Quaternion.Slerp(AuthoredHandGrip.HandFrame(right * .65f - up * .38f + forward * .35f, -right * .62f - up * .79f, true), magazineFrame, grab);
-                supportRadius = set.SupportRadius * scale;
+                var (fingers, back) = viewPose.SupportFrame();
+                supportFrame = Quaternion.Slerp(AuthoredHandGrip.HandFrame(right * fingers.X + up * fingers.Y + forward * fingers.Z,
+                    right * back.X + up * back.Y + forward * back.Z, true), magazineFrame, grab);
+                supportRadius = (viewPose.SupportRadiusMeters > 0f ? viewPose.SupportRadiusMeters : set.SupportRadius) * scale;
                 var reach = new Vector3(reloadPose.SupportWristOffset.X + specialWrist.X, reloadPose.SupportWristOffset.Y + specialWrist.Y,
                     reloadPose.SupportWristOffset.Z + specialWrist.Z);
-                var supportAxis = weapon.TransformPoint(V(set.SupportAxis));
+                var supportAxis = weapon.TransformPoint(V(set.SupportAxis) + Vector3.forward * viewPose.SupportSlideMeters);
                 supportWrist = AuthoredHandGrip.SupportWrist(shape.LeftHand!, supportFrame, supportAxis, supportRadius, handScale)
                     + weapon.TransformVector(reach);
                 arms.SetFirstPersonSupportGrip(grab < .01f ? supportAxis : (Vector3?)null, supportRadius);
@@ -1090,7 +1111,7 @@ namespace Shooter.Presentation.Rig
             var wrap = AuthoredHandGrip.WrapCurls(shape.LeftHand!, supportRadius / handScale);
             float closed = 1f - .8f * Mathf.Clamp01(open);
             for (int i = 0; i < fpSupportCurls.Length; i++) fpSupportCurls[i] = wrap[i] * closed;
-            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(FpElbowPoleLeft), supportFrame, fpSupportCurls);
+            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(V(viewPose.SupportElbowPole)), supportFrame, fpSupportCurls);
             arms.SetArmVisible(1, supportVisible);
         }
 

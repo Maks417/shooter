@@ -296,6 +296,8 @@ namespace Shooter.Presentation.View
             IntegrateSpring(ref recoilPitch, ref recoilPitchVel, dtSeconds);
             IntegrateSpring(ref recoilYaw, ref recoilYawVel, dtSeconds);
             AdvanceCycle(dtSeconds);
+            // ADR-143: the product path consumes events every frame; without this the bolt and pump never cycled.
+            AdvanceBolt(dtSeconds);
             AdvanceReload(dtSeconds);
             AdvanceMelee(dtSeconds);
             AdvanceThrow(dtSeconds);

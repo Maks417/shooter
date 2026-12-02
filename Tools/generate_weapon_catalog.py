@@ -79,7 +79,12 @@ VISUAL_OPTIONAL = {"geometryRecipe", "geometryParts", "muzzleFx", "adsSeconds",
                    # ADR-102: handling choreography, magnified-optic FOV and muzzle flash size.
                    "handlingStyle", "adsFovDegrees", "muzzleFlashScale", "muzzleFlashSideJets",
                    # ADR-107: rail-mounted sight choices {"default": name, "allowed": [names]}.
-                   "sights"}
+                   "sights",
+                   # ADR-143: authored first-person support grip and arm placement.
+                   "viewPose"}
+VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "supportSlideMeters", "supportRadiusMeters",
+                  "supportShoulder", "supportElbowPole", "triggerShoulder", "triggerElbowPole"]
+VIEW_POSE_WRAPS = {"Under", "Over"}
 # ADR-082 geometry.weapon 1.1.0 numeric rifle parts (millimetres or counts).
 GEOMETRY_PART_NUMBERS = ["handguardFrontMm", "barrelFrontMm", "topRailTeeth", "gasBlockZMm", "gasTubeZMm",
                          "gasTubeLengthMm", "frontSightZMm"]
@@ -180,6 +185,30 @@ def vector(value, where, limit):
     if not isinstance(value, list) or len(value) != 3:
         raise DefinitionError(where + ": expected [x, y, z]")
     return [number(x, where, minimum=-limit, maximum=limit) for x in value]
+
+
+def view_pose(value, where):
+    """ADR-143 optional first-person pose; absent keys keep the FirstPersonViewPose defaults."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise DefinitionError(where + ": expected an object")
+    keys(value, where, [], VIEW_POSE_KEYS)
+    pose = {}
+    if "supportWrap" in value:
+        pose["supportWrap"] = choice(value["supportWrap"], where + ".supportWrap", VIEW_POSE_WRAPS)
+    if "supportRollDegrees" in value:
+        pose["supportRollDegrees"] = number(value["supportRollDegrees"], where + ".supportRollDegrees", minimum=-180, maximum=180)
+    if "supportLeanDegrees" in value:
+        pose["supportLeanDegrees"] = number(value["supportLeanDegrees"], where + ".supportLeanDegrees", minimum=-80, maximum=80)
+    if "supportSlideMeters" in value:
+        pose["supportSlideMeters"] = number(value["supportSlideMeters"], where + ".supportSlideMeters", minimum=-0.3, maximum=0.3)
+    if "supportRadiusMeters" in value:
+        pose["supportRadiusMeters"] = number(value["supportRadiusMeters"], where + ".supportRadiusMeters", minimum=0, maximum=0.08)
+    for name in ("supportShoulder", "supportElbowPole", "triggerShoulder", "triggerElbowPole"):
+        if name in value:
+            pose[name] = vector(value[name], where + "." + name, 1)
+    return pose
 
 
 def adsfov(value, where):
@@ -377,6 +406,7 @@ def validate(root: Path, path: Path, doc, enums) -> dict:
         "silhouette": silhouette,
         "recipeSource": recipe_source,
         "sights": sights,
+        "viewPose": view_pose(visual.get("viewPose"), v + "viewPose"),
     }
 
 
@@ -472,6 +502,24 @@ def render_catalog(weapons) -> str:
             + ",\n".join(rows) + "\n        };\n    }\n}\n")
 
 
+def view_pose_arg(pose) -> str:
+    """ADR-143: emitted only when the definition authors a pose, so older rows stay byte-identical."""
+    if pose is None:
+        return ""
+    args = []
+    for name in VIEW_POSE_KEYS:
+        if name not in pose:
+            continue
+        value = pose[name]
+        if name == "supportWrap":
+            args.append("supportWrap: FirstPersonSupportWrap." + value)
+        elif isinstance(value, list):
+            args.append(name + ": " + float3(value))
+        else:
+            args.append(name + ": " + f(value))
+    return ",\n                viewPose: new FirstPersonViewPose(" + ", ".join(args) + ")"
+
+
 def render_profiles(weapons) -> str:
     rows = []
     for w in weapons:
@@ -492,7 +540,8 @@ def render_profiles(weapons) -> str:
             + w["combat"]["fireIntervalTicks"] + ", reloadTicks: " + w["combat"]["reloadTicks"] + ", fuseTicks: "
             + w["combat"]["fuseTicks"] + ", adsSeconds: " + f(w["adsSeconds"]) + ",\n"
             "                handlingStyle: WeaponHandlingStyle." + w["handlingStyle"] + ", adsFovDegrees: " + f(w["adsFovDegrees"])
-            + ", muzzleFlashScale: " + f(w["muzzleFlashScale"]) + ", muzzleFlashSideJets: " + b(w["muzzleFlashSideJets"]) + ")")
+            + ", muzzleFlashScale: " + f(w["muzzleFlashScale"]) + ", muzzleFlashSideJets: " + b(w["muzzleFlashSideJets"])
+            + view_pose_arg(w["viewPose"]) + ")")
     return (HEADER + "#nullable enable\nusing Shooter.Contracts;\nusing Shooter.Presentation.Audio;\n"
             "using Shooter.Presentation.Hud;\n\nnamespace Shooter.Presentation.View\n{\n"
             "    public static partial class WeaponVisualProfiles\n    {\n"

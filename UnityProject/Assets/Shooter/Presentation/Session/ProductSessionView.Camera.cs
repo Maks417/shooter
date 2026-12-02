@@ -123,7 +123,8 @@ namespace Shooter.Presentation.Session
             else
                 camera.fieldOfView = AdsOpticVisual.BlendedFieldOfViewDegrees(hip, ads, adsPresentationBlend);
             // ADR-142: the view model keeps its own framing at any hip FOV and blends to the camera's at full ADS.
-            Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera, camera.fieldOfView, adsPresentationBlend);
+            // ADR-143: on the same ease as the FOV and the gun's travel to the sight.
+            Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera, camera.fieldOfView, AdsOpticVisual.OpticStrength(adsPresentationBlend));
             ApplyScopePip(adsPresentationBlend, profile);
         }
 

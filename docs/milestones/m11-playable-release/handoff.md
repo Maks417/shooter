@@ -2,6 +2,53 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-143 authored first-person poses — 2026-12-02
+
+The owner rejected the ADR-142 placement options A, B and C against a AAA reference frame and chose a full rework: authored poses and motion first, then licensed first-person arms, then licensed first-person guns (AK pilot), with CC-BY art allowed. This is the first phase, recorded in [ADR-143](../../decisions.md#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers). The source is on top of `2fe7ce3` (ADR-142).
+
+**Pose sweeps** (`ShooterViewPoseSweep.Capture`, the editor's first-person stage). All are kept under `Artifacts/visual-design/adr-143-sweeps/`:
+- `s1`–`s3`: sign conventions, cant, yaw and distance, and support wraps. The `base`/`native` frames in `s1` and `dbg` show shoulders at the eye: an uncommitted zero-initialised default (`new FirstPersonViewPose()` on a struct), fixed before anything landed.
+- `s4`: per-family candidates and pistol shoulders.
+- `s5-authored`: every authored definition rendered natively.
+- `s6`–`s8`: the AK-102 overhand palm floated because its handguard measures 56 mm in radius at the grip point (AK-47: 32 mm). It authors 30 mm.
+
+**Final review set:** `Artifacts/visual-design/adr-143-fp-poses/`:
+- `after/`: `CaptureHandling`, 125 frames;
+- `before/`: the ADR-142 frames;
+- `before-after.png`.
+
+The change on screen is real but modest: the overhand glove on the handguard, a 12° cant and a longer support forearm. The remaining gap to the reference is mostly art (phases 2 and 3).
+
+**Measured visible hand area** (`FirstPersonHandVisibilityTests`, 640 × 360):
+
+| Weapon | Support, ADR-142 | Support, ADR-143 | Back facing the eye (cos) | Trigger, ADR-143 |
+|---|---|---|---|---|
+| AK-47 | 0.34 % | 0.60 % | 0.17 | 2.56 % |
+| M4A1 | 0.31 % | 0.49 % | 0.14 | 2.61 % |
+| Mk14 | 0.28 % | 0.43 % | 0.17 | 2.66 % |
+| M870 | 0.36 % | 0.51 % | 0.19 | 2.82 % |
+| G17 | 0.50 % | 0.53 % | — | 0.73 % |
+| Golden Eagle | 0.47 % | 0.51 % | — | 0.75 % |
+
+The long-gun support floor is raised from 0.26 % to 0.38 %, and a back-facing floor of 0.1 is added.
+
+**Bolt and pump fix:** the product path (`ProceduralViewModel.ConsumeEvents`) never advanced the bolt cycle. The new test fails without the fix and passes with it.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- `Test-All.ps1 -Offline`: the four pure suites PASS (`test-all-20261202T163547246Z-dc3a9604`).
+- Unity EditMode 138/138 with the raised floors (`tests-editmode-20261202T164758470Z-a34cfb82`; the earlier run that measured the table was pruned).
+- PlayMode 39/39 (`tests-playmode-20261202T164228306Z-bb3b2416`).
+- `Test-SourceProvenance.ps1` PASS; fixtures, contract lock and asmdef graph PASS.
+- Weapon catalog `--check`, `test_generate_weapon_catalog.py` and `test_set_weapon_view_pose.py` PASS.
+- IL2CPP client build PASS (`build-client-20261202T164449737Z-624f43f5`).
+- Map-load smoke PASS (`smoke-client-20261202T164709557Z-f33e2a41`).
+
+**Pending / NotClaimed:**
+- a real-client recording (`Tools/Record-ViewModel.ps1`, which takes over the desktop for about 1.5 minutes) for the strafe lean, wall lowering, ADS ease and bolt cycle in play;
+- owner review in play;
+- a delivery and installer;
+- phase 2 (licensed first-person arms; each download is confirmed with the owner first) and phase 3 (licensed AK pilot).
+
 ## ADR-142 first-person arms — 2026-12-02
 
 Owner screenshot (AK, hip): oversized faceted support sleeve, no support hand, the gun hand barely visible. Owner approved all six planned steps. Recorded in [ADR-142](../../decisions.md#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection); source is on top of `7b4e87f` (ADR-141).

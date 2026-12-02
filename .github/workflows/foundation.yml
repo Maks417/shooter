@@ -61,6 +61,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_generate_weapon_catalog.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python Tools/test_set_weapon_view_pose.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/generate_map_registry.py --check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_generate_map_registry.py

@@ -27,15 +27,37 @@
     "magazineCycle": true,
     "nearFieldScale": 1.15,
     "nearFieldHipBias": [
-      0.05,
-      -0.04,
-      0.11
+      0.07,
+      -0.06,
+      0.12
     ],
     "hipRotationDegrees": [
       -3,
       -6,
-      -4
+      -8
     ],
+    "viewPose": {
+      "supportShoulder": [
+        -0.2,
+        -0.52,
+        -0.02
+      ],
+      "supportElbowPole": [
+        -0.6,
+        -0.8,
+        0.1
+      ],
+      "triggerShoulder": [
+        0.26,
+        -0.52,
+        -0.06
+      ],
+      "triggerElbowPole": [
+        0.6,
+        -0.8,
+        0
+      ]
+    },
     "optic": "Irons",
     "cycleTravelMeters": 0.038,
     "adsSeconds": 0.13,
