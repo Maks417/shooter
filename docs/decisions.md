@@ -2407,7 +2407,7 @@ So Harbour's overcast grey sky lit and hazed the map amber, and Old Town's dista
 **Measured (from the pinned files).** Horizon at exposure, linear RGB: Old Town 0.213 / 0.229 / 0.278 (blue haze; the preset was a brighter 0.30 / 0.37 / 0.45), Harbour 0.132 / 0.123 / 0.114 (grey; the preset was amber 0.48 / 0.34 / 0.21), Oil Depot 0.553 / 0.341 / 0.202 (sunset orange).
 
 **Not changed.**
-- **The map light.** Harbour keeps its 1.25 crisp-shadow sun under the overcast photo: ADR-116 raised it at the owner's request for defined shadows, so dimming it is an owner decision. Oil Depot's light stays at the preset 12°, above the 2° glow.
+- **The map light.** Harbour keeps its 1.25 crisp-shadow sun under the overcast photo: ADR-116 raised it at the owner's request for defined shadows, and the owner confirmed keeping it (2026-12-02). Oil Depot's light stays at the preset 12°, above the 2° glow.
 - **`AmbientMode.Skybox`.** In Skybox mode Unity reports the stored probe back under one uniform factor of about 0.75. A render test of a white sphere lit only by ambient drew the same result in Skybox and Custom modes (sRGB 0.800 vs 0.808), so the drawn level is the one written and ADR-134 needs no change.
 - Reflection probes, the skybox and its exposure, post-processing.
 

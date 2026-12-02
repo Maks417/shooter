@@ -28,9 +28,10 @@ Owner request: start on the first ADR-136 backlog item. Recorded in [ADR-137](..
 - IL2CPP client build PASS (`build-client-20261202T123614347Z-06e85d0e`); no tracked file changed.
 - Map-load smoke PASS (`smoke-client-20261202T123744830Z-d13f1d66`): all three maps `source=prebuilt` (204.6–208.9 ms) with the licensed sky, surfaces, realtime probes and linear fog.
 
+**Owner decision, 2026-12-02:** Harbour keeps its 1.25 sun and defined shadows under the overcast sky.
+
 **Pending / NotClaimed:**
 - an owner visual review at Low and High of ambient colour and fog on all three maps;
-- an owner decision on Harbour's 1.25 sun under the overcast sky (ADR-116 asked for defined shadows);
 - a delivery and installer of this source.
 
 ## ADR-136 round review fixes — 2026-12-02
