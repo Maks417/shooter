@@ -2,6 +2,40 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-131 fight frame cost — 2026-12-02
+
+Owner report: below 60 FPS in big fights. Source changes are on top of `7f8ee03`, recorded in [ADR-131](../../decisions.md#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation).
+
+**Diagnosis from existing evidence:**
+- **0.3.27 owner logs** (`Artifacts/playtest-logs/0.3.27/`): main-thread p50 climbs about 34 → 45 ms with the bot path rate. The last AI summaries show `navGoalMiss` ≈ `navFallbackUsed`, so most combat paths ran the C# packaged search in the tick.
+- **Benchmark abort:** `TDM-10v10-v1` (`m0-foundation/e939e3b…/benchmark-1-20261127T141053949Z-78a7909a`) aborted with `Offline tick overload … elapsed=0.072 serviced=4`.
+
+**Measured on this source:**
+- **New PlayMode probe** `ChestHeightGoalsSnapToTheNativeFloor`, chest-height goals over every 7th bake polygon:
+
+  | Map | Probes | Plain sample hits | Floor probe hits |
+  |---|---|---|---|
+  | training-compound | 550 | 0 | 550 |
+  | depot-yard | 556 | 0 | 556 |
+  | oil-depot | 583 | 0 | 583 |
+
+- **Packaged search:** old (HEAD) against new on a 36,037-polygon synthetic clean bake, 40 routes, .NET 10 Release, dev machine. Diagnostic only, not reference-hardware evidence.
+  - 34.9 → 1.4 ms per path (×25);
+  - 447,223 → 0 B allocated per path;
+  - reachability and endpoints identical on 40/40 routes.
+
+**Tests:**
+- Pure `Test-All.ps1` PASS (`m0-foundation/7f8ee03…/test-all-20261202T090424746Z-fff9551c`).
+- Unity EditMode 114/114 (`tests-editmode-20261202T090726123Z-d150ca59`).
+- Unity PlayMode 38/38 (`tests-playmode-20261202T091237761Z-df16c3d8`).
+
+**Pending / NotClaimed:**
+- a client build and installer of this source;
+- the TDM-10v10 and 15v15 Low benchmarks on the reference laptop (sim ms per tick, `navFallbackUsed`, `SHOOTER_FRAME_SUMMARY` main/render/GPU);
+- an owner fight playtest: bot movement, soldiers entering view at screen edges, effects behind the camera.
+
+Not done in this change: the AI ray budgets, the catch-up cap, SRP Batcher compatibility for soldiers and avatar pooling.
+
 ## Delivery 0.3.30 — 2026-11-28
 
 `Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.30` on clean `19dd462` PASS (`m11-playable-release/19dd462…/deliver-20261127T232928896Z-1197bf63`). It carries, on top of 0.3.29, the three ADR-129 follow-ups below: real-client arm placement and reloads, the sidearm hip view, and hands on the measured handguard and grip.

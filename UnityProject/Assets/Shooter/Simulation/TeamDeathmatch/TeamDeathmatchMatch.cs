@@ -180,6 +180,12 @@ namespace Shooter.Simulation.TeamDeathmatch
         public void ScheduleDueRespawns(uint activeTicks, IActorLifecycle lifecycle, IMapRuntime map)
         {
             if (phase != GameMatchPhase.Playing || map == null || request == null || this.map == null) return;
+            // Nothing to do on most ticks: the deadline and spawn search below only run for a row that is due, so return
+            // before building the living, provisional and order lists (and the sort closure) every tick.
+            bool anyDue = false;
+            for (int i = 0; i < rows.Count && !anyDue; i++)
+                anyDue = !rows[i].Alive && rows[i].RespawnDueActiveTick != 0 && activeTicks >= rows[i].RespawnDueActiveTick;
+            if (!anyDue) return;
 
             var living = new List<EntityId>(rows.Count);
             for (int i = 0; i < rows.Count; i++)

@@ -30,7 +30,11 @@ namespace Shooter.Presentation.Audio
         public const float DistantBattleMaxSeconds = 20f;
 
         private readonly SynthAudioMixer mixer;
-        private readonly HashSet<string> consumed = new HashSet<string>(StringComparer.Ordinal);
+        // Once-only guards: combat events by id (pruned window), UI cues by ordinal. Footstep keys were always unique
+        // (they embedded the set size), so footsteps only count; their string keys grew the old set all match.
+        private readonly RecentEventIdSet consumedEvents = new RecentEventIdSet();
+        private readonly HashSet<ushort> consumedUi = new HashSet<ushort>();
+        private int footstepsConsumed;
         private readonly Dictionary<ulong, float> strideAccum = new Dictionary<ulong, float>();
         private readonly Dictionary<ulong, Float3> lastFeet = new Dictionary<ulong, Float3>();
         private readonly Dictionary<ulong, uint> lastKnifeTick = new Dictionary<ulong, uint>();
@@ -77,7 +81,7 @@ namespace Shooter.Presentation.Audio
         }
 
         public SynthAudioMixer Mixer => mixer;
-        public int ConsumedEventCount => consumed.Count;
+        public int ConsumedEventCount => consumedEvents.Count + consumedUi.Count + footstepsConsumed;
         public bool IsAttached => attached;
         public ulong AttachedSessionId => attachedSessionId;
 
@@ -97,7 +101,9 @@ namespace Shooter.Presentation.Audio
         {
             attached = false;
             attachedSessionId = 0;
-            consumed.Clear();
+            consumedEvents.Clear();
+            consumedUi.Clear();
+            footstepsConsumed = 0;
             strideAccum.Clear();
             lastFeet.Clear();
             lastKnifeTick.Clear();
@@ -122,8 +128,7 @@ namespace Shooter.Presentation.Audio
             {
                 var ev = events[i];
                 if (ev.Id.AuthoritySessionId != attachedSessionId) continue;
-                string key = EventKey(ev.Id);
-                if (!consumed.Add(key)) continue;
+                if (!consumedEvents.Add(ev.Id)) continue;
 
                 ObserveCancellation(ev);
                 ScheduleGrenadeBounces(ev);
@@ -395,8 +400,7 @@ namespace Shooter.Presentation.Audio
                 while (accum >= FootstepStrideMeters)
                 {
                     accum -= FootstepStrideMeters;
-                    string key = "fs:" + attachedSessionId + ":" + completedTick + ":" + id + ":" + consumed.Count;
-                    if (!consumed.Add(key)) continue;
+                    footstepsConsumed++;
                     float distance = DistanceMeters(listenerFeet, actor.Feet);
                     if (distance > CombatAudioDistance.FootstepMaxMeters) continue;
                     bool local = localEntity.IsValid && actor.EntityId == localEntity;
@@ -437,8 +441,7 @@ namespace Shooter.Presentation.Audio
             if (!attached) return false;
             ushort ordinal = uiOrdinal;
             if (uiOrdinal < ushort.MaxValue) uiOrdinal++;
-            string key = "ui:" + attachedSessionId + ":" + ordinal;
-            if (!consumed.Add(key)) return false;
+            if (!consumedUi.Add(ordinal)) return false;
             return mixer.TryPlay(kind, 0f, 0f, seed ^ ordinal);
         }
 
@@ -592,9 +595,6 @@ namespace Shooter.Presentation.Audio
         /// <summary>Variation seed; the primary cue keeps the pre-ADR-096 seed, secondary layers decorrelate.</summary>
         private static ulong CueSeed(CombatEvent ev, SynthVoiceKind voice) =>
             Seed(ev) ^ (voice == SynthVoiceKind.GrenadeExplodeFar ? 0x5EEDUL : 0UL);
-
-        private static string EventKey(EventId id) =>
-            id.AuthoritySessionId + ":" + id.Tick + ":" + id.EntityId.Value + ":" + id.Ordinal;
 
         private static float DistanceMeters(Float3 a, Float3 b)
         {

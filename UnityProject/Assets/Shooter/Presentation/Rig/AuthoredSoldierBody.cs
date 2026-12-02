@@ -95,6 +95,8 @@ namespace Shooter.Presentation.Rig
         private AnimationClip? deathClip;
         private float idleTime, deathTime = -1f, upperWeight = 1f;
         private readonly AuthoredSoldierBlend blend = new AuthoredSoldierBlend();
+        // Cached once: passing the RoleLength method group to the blend every frame allocated a delegate per soldier per frame.
+        private readonly Func<SoldierClipRole, float> roleLength;
         private int lod;
         private float legYaw, facingYaw;
         private readonly Material[] teamPaint;
@@ -105,6 +107,7 @@ namespace Shooter.Presentation.Rig
         public AuthoredSoldierBody(SoldierSkinCatalog catalog, Prototype shape, Transform parent, ulong entityId, Func<Material, Material> restyle, Material[] teamGear, Material[] teamPaint)
         {
             this.catalog = catalog;
+            roleLength = RoleLength;
             Shape = shape;
             this.teamPaint = (Material[])teamPaint.Clone();
             Instance = UnityEngine.Object.Instantiate(shape.Variant.Model, parent, false);
@@ -565,7 +568,7 @@ namespace Shooter.Presentation.Rig
             legYaw = Mathf.MoveTowardsAngle(legYaw, wantedLegYaw, 300f * dt);
             Instance.transform.rotation = Quaternion.Euler(0f, facingYaw + legYaw, 0f) * Shape.Facing;
             ClipHeadingDegrees = heading;
-            blend.Step(dt, speed, heading * Mathf.Deg2Rad, crouch, airborne, RoleLength);
+            blend.Step(dt, speed, heading * Mathf.Deg2Rad, crouch, airborne, roleLength);
             idleTime += dt;
             var weights = blend.Weights;
             for (int r = 0; r < (int)SoldierClipRole.Count; r++)
@@ -597,6 +600,23 @@ namespace Shooter.Presentation.Rig
 
             if (upperWeight > 1e-3f) LayUpperBody(semantic, ref weaponPosition, weaponRotation, grip, support);
             PlaceGear();
+        }
+
+        /// <summary>The death clip has played out and the procedural upper body has faded: further poses change nothing.</summary>
+        public bool DeathSettled => deathTime >= 0f && deathClip != null && deathTime >= deathClip.length + .1f && upperWeight <= 1e-3f;
+
+        /// <summary>True when any body or gear renderer was drawn last frame by a camera or a shadow map.</summary>
+        public bool AnyRendererVisible
+        {
+            get
+            {
+                for (int i = 0; i < renderers.Count; i++)
+                {
+                    var r = renderers[i];
+                    if (r != null && r.enabled && r.isVisible) return true;
+                }
+                return false;
+            }
         }
 
         private float RoleLength(SoldierClipRole role) => hasRole[(int)role] ? catalog.Roles[(int)role]!.length : 0f;

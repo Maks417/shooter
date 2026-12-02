@@ -179,8 +179,8 @@ namespace Shooter.World
         {
             if (corners == null) return NavPathOutcome.Failed;
             float radius = settings.RequiredClearance * 2f;
-            bool startOk = install.TrySamplePosition(a, radius, out var snappedA);
-            bool goalOk = install.TrySamplePosition(b, radius, out var snappedB);
+            bool startOk = install.TrySampleFloor(a, radius, out var snappedA);
+            bool goalOk = install.TrySampleFloor(b, radius, out var snappedB);
             if (!startOk) NavStartSampleMisses++;
             if (!goalOk) NavGoalSampleMisses++;
             if (startOk && goalOk)

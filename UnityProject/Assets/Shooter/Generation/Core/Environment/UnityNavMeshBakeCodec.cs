@@ -224,94 +224,182 @@ namespace Shooter.Generation.Environment
             if (corners == null) throw new ArgumentNullException(nameof(corners));
             if (!(maxSnapMeters >= 0f)) throw new ArgumentOutOfRangeException(nameof(maxSnapMeters));
             corners.Clear();
-            if (!TryNearestPolygon(bake, start.X, start.Z, maxSnapMeters, out int startPoly, out Float3 startPoint)) return false;
-            if (!TryNearestPolygon(bake, goal.X, goal.Z, maxSnapMeters, out int goalPoly, out Float3 goalPoint)) return false;
-            if (startPoly == goalPoly)
+            var cache = SearchCacheFor(bake);
+            // One search at a time per bake: the scratch arrays are shared (runtime calls are main-thread only).
+            lock (cache)
             {
+                if (!TryNearestPolygon(bake, cache, start.X, start.Z, maxSnapMeters, out int startPoly, out Float3 startPoint)) return false;
+                if (!TryNearestPolygon(bake, cache, goal.X, goal.Z, maxSnapMeters, out int goalPoly, out Float3 goalPoint)) return false;
+                if (startPoly == goalPoly)
+                {
+                    corners.Add(startPoint);
+                    if (DistanceXZ(startPoint, goalPoint) > 1e-4f) corners.Add(goalPoint);
+                    return true;
+                }
+                if (!cache.Search(startPoly, goalPoly)) return false;
+
+                // The came-from chain runs goal -> start; collect it in the reusable buffer, then emit it reversed.
+                var chain = cache.Chain;
+                chain.Clear();
+                for (int p = goalPoly; p >= 0; p = cache.CameFrom(p))
+                {
+                    chain.Add(p);
+                    if (p == startPoly) break;
+                }
+                if (chain.Count == 0 || chain[chain.Count - 1] != startPoly) return false;
+
                 corners.Add(startPoint);
-                if (DistanceXZ(startPoint, goalPoint) > 1e-4f) corners.Add(goalPoint);
-                return true;
+                for (int i = chain.Count - 2; i >= 1; i--)
+                    corners.Add(cache.Centers[chain[i]]);
+                if (DistanceXZ(corners[corners.Count - 1], goalPoint) > 1e-4f)
+                    corners.Add(goalPoint);
+                return corners.Count >= 1;
             }
-
-            int polyCount = bake.Polygons.Count;
-            var adjacency = AdjacencyFor(bake);
-            var came = new int[polyCount];
-            var gScore = new float[polyCount];
-            var open = new List<int>(polyCount);
-            var inOpen = new bool[polyCount];
-            for (int i = 0; i < polyCount; i++)
-            {
-                came[i] = -1;
-                gScore[i] = float.PositiveInfinity;
-            }
-            gScore[startPoly] = 0f;
-            open.Add(startPoly);
-            inOpen[startPoly] = true;
-            Float3 goalCenter = PolygonCenter(bake, bake.Polygons[goalPoly]);
-
-            bool found = false;
-            int guard = 0;
-            while (open.Count > 0)
-            {
-                if (++guard > polyCount * polyCount + 8) return false;
-                int best = 0;
-                float bestF = float.PositiveInfinity;
-                for (int i = 0; i < open.Count; i++)
-                {
-                    int p = open[i];
-                    float f = gScore[p] + DistanceXZ(PolygonCenter(bake, bake.Polygons[p]), goalCenter);
-                    if (f < bestF) { bestF = f; best = i; }
-                }
-                int current = open[best];
-                open.RemoveAt(best);
-                inOpen[current] = false;
-                if (current == goalPoly) { found = true; break; }
-                var neighbors = adjacency[current];
-                for (int i = 0; i < neighbors.Count; i++)
-                {
-                    int next = neighbors[i];
-                    float step = DistanceXZ(PolygonCenter(bake, bake.Polygons[current]), PolygonCenter(bake, bake.Polygons[next]));
-                    float tentative = gScore[current] + Math.Max(step, 1e-4f);
-                    if (tentative >= gScore[next]) continue;
-                    came[next] = current;
-                    gScore[next] = tentative;
-                    if (!inOpen[next])
-                    {
-                        open.Add(next);
-                        inOpen[next] = true;
-                    }
-                }
-            }
-            if (!found) return false;
-
-            var chain = new List<int>();
-            for (int p = goalPoly; p >= 0; p = came[p])
-            {
-                chain.Add(p);
-                if (p == startPoly) break;
-            }
-            if (chain.Count == 0 || chain[chain.Count - 1] != startPoly) return false;
-            chain.Reverse();
-
-            corners.Add(startPoint);
-            for (int i = 1; i < chain.Count - 1; i++)
-                corners.Add(PolygonCenter(bake, bake.Polygons[chain[i]]));
-            if (DistanceXZ(corners[corners.Count - 1], goalPoint) > 1e-4f)
-                corners.Add(goalPoint);
-            return corners.Count >= 1;
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bake, List<int>[]> AdjacencyCache =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<Bake, List<int>[]>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bake, SearchCache> SearchCaches =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Bake, SearchCache>();
 
-        private static List<int>[] AdjacencyFor(Bake bake)
+        private static SearchCache SearchCacheFor(Bake bake)
         {
-            lock (AdjacencyCache)
+            lock (SearchCaches)
             {
-                if (AdjacencyCache.TryGetValue(bake, out var cached)) return cached;
-                var built = BuildAdjacency(bake);
-                AdjacencyCache.Add(bake, built);
+                if (SearchCaches.TryGetValue(bake, out var cached)) return cached;
+                var built = new SearchCache(bake, BuildAdjacency(bake));
+                SearchCaches.Add(bake, built);
                 return built;
+            }
+        }
+
+        /// <summary>
+        /// Per-bake derived data and scratch for the packaged-graph A*: polygon centers and XZ bounds computed once,
+        /// visit-stamped score arrays (no per-search clearing or allocation) and a binary-heap open set with lazy
+        /// deletion. A node is pushed again when its score improves, and a popped entry whose score is stale is
+        /// skipped, which matches the earlier linear open list that re-read scores on every scan.
+        /// </summary>
+        private sealed class SearchCache
+        {
+            public readonly List<int>[] Adjacency;
+            public readonly Float3[] Centers;
+            public readonly float[] MinX, MaxX, MinZ, MaxZ;
+            public readonly List<int> Chain = new List<int>(64);
+            private readonly int[] came;
+            private readonly float[] gScore;
+            private readonly int[] stamp;
+            private int generation;
+            private HeapEntry[] heap = new HeapEntry[256];
+            private int heapCount;
+
+            private struct HeapEntry
+            {
+                public float F;
+                public float G;
+                public int Node;
+            }
+
+            public SearchCache(Bake bake, List<int>[] adjacency)
+            {
+                Adjacency = adjacency;
+                int n = bake.Polygons.Count;
+                Centers = new Float3[n];
+                MinX = new float[n]; MaxX = new float[n]; MinZ = new float[n]; MaxZ = new float[n];
+                for (int p = 0; p < n; p++)
+                {
+                    var poly = bake.Polygons[p];
+                    Centers[p] = PolygonCenter(bake, poly);
+                    float minX = float.PositiveInfinity, maxX = float.NegativeInfinity, minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
+                    for (int i = 0; i < poly.Indices.Length; i++)
+                    {
+                        var v = bake.Vertices[(int)poly.Indices[i]];
+                        if (v.X < minX) minX = v.X;
+                        if (v.X > maxX) maxX = v.X;
+                        if (v.Z < minZ) minZ = v.Z;
+                        if (v.Z > maxZ) maxZ = v.Z;
+                    }
+                    MinX[p] = minX; MaxX[p] = maxX; MinZ[p] = minZ; MaxZ[p] = maxZ;
+                }
+                came = new int[n];
+                gScore = new float[n];
+                stamp = new int[n];
+            }
+
+            public int CameFrom(int node) => stamp[node] == generation ? came[node] : -1;
+
+            private float G(int node) => stamp[node] == generation ? gScore[node] : float.PositiveInfinity;
+
+            private void SetG(int node, float g, int from)
+            {
+                stamp[node] = generation;
+                gScore[node] = g;
+                came[node] = from;
+            }
+
+            public bool Search(int startPoly, int goalPoly)
+            {
+                if (++generation == int.MaxValue)
+                {
+                    Array.Clear(stamp, 0, stamp.Length);
+                    generation = 1;
+                }
+                heapCount = 0;
+                int polyCount = Centers.Length;
+                Float3 goalCenter = Centers[goalPoly];
+                SetG(startPoly, 0f, -1);
+                Push(DistanceXZ(Centers[startPoly], goalCenter), 0f, startPoly);
+                long guard = 0, guardLimit = (long)polyCount * polyCount + 8;
+                while (heapCount > 0)
+                {
+                    var top = Pop();
+                    int current = top.Node;
+                    if (top.G > G(current)) continue; // superseded by a cheaper push
+                    if (++guard > guardLimit) return false;
+                    if (current == goalPoly) return true;
+                    float currentG = top.G;
+                    Float3 currentCenter = Centers[current];
+                    var neighbors = Adjacency[current];
+                    for (int i = 0; i < neighbors.Count; i++)
+                    {
+                        int next = neighbors[i];
+                        float step = DistanceXZ(currentCenter, Centers[next]);
+                        float tentative = currentG + Math.Max(step, 1e-4f);
+                        if (tentative >= G(next)) continue;
+                        SetG(next, tentative, current);
+                        Push(tentative + DistanceXZ(Centers[next], goalCenter), tentative, next);
+                    }
+                }
+                return false;
+            }
+
+            private void Push(float f, float g, int node)
+            {
+                if (heapCount == heap.Length) Array.Resize(ref heap, heap.Length * 2);
+                int i = heapCount++;
+                while (i > 0)
+                {
+                    int parent = (i - 1) >> 1;
+                    if (heap[parent].F <= f) break;
+                    heap[i] = heap[parent];
+                    i = parent;
+                }
+                heap[i] = new HeapEntry { F = f, G = g, Node = node };
+            }
+
+            private HeapEntry Pop()
+            {
+                var top = heap[0];
+                var last = heap[--heapCount];
+                int i = 0;
+                while (true)
+                {
+                    int child = 2 * i + 1;
+                    if (child >= heapCount) break;
+                    if (child + 1 < heapCount && heap[child + 1].F < heap[child].F) child++;
+                    if (heap[child].F >= last.F) break;
+                    heap[i] = heap[child];
+                    i = child;
+                }
+                if (heapCount > 0) heap[i] = last;
+                return top;
             }
         }
 
@@ -406,21 +494,29 @@ namespace Shooter.Generation.Environment
 
         private static long Quantize(float v) => (long)MathF.Round(v * 1000f);
 
-        private static bool TryNearestPolygon(Bake bake, float x, float z, float maxSnapMeters, out int polyIndex, out Float3 point)
+        private static bool TryNearestPolygon(Bake bake, SearchCache cache, float x, float z, float maxSnapMeters, out int polyIndex, out Float3 point)
         {
             polyIndex = -1;
             point = default;
             float best = float.PositiveInfinity;
+            const float containSlack = 1e-3f;
             for (int i = 0; i < bake.Polygons.Count; i++)
             {
+                // The XZ bounds distance is a lower bound on the distance to any point of the polygon, so a polygon whose
+                // bounds are not closer than the current best cannot win (same first-index tie-break as the full scan).
+                float dx = x < cache.MinX[i] ? cache.MinX[i] - x : x > cache.MaxX[i] ? x - cache.MaxX[i] : 0f;
+                float dz = z < cache.MinZ[i] ? cache.MinZ[i] - z : z > cache.MaxZ[i] ? z - cache.MaxZ[i] : 0f;
+                bool maybeInside = dx <= containSlack && dz <= containSlack;
+                float boundsDistance = MathF.Sqrt(dx * dx + dz * dz);
+                if (!maybeInside && boundsDistance >= best) continue;
                 var poly = bake.Polygons[i];
-                if (PointInPolygonXZ(bake, poly, x, z))
+                if (maybeInside && PointInPolygonXZ(bake, poly, x, z))
                 {
-                    Float3 c = PolygonCenter(bake, poly);
                     polyIndex = i;
-                    point = new Float3(x, c.Y, z);
+                    point = new Float3(x, cache.Centers[i].Y, z);
                     return true;
                 }
+                if (boundsDistance >= best) continue;
                 Float3 closest = ClosestPointOnPolygonXZ(bake, poly, x, z);
                 float d = DistanceXZ(closest, new Float3(x, 0f, z));
                 if (d < best)

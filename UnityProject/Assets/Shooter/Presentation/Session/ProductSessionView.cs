@@ -24,6 +24,14 @@ namespace Shooter.Presentation.Session
     public sealed partial class ProductSessionView : MonoBehaviour
     {
         private IGameSessionView? session;
+        // QualitySettings.names allocates a new array on every read; the tier names are fixed for the process.
+        private string[]? qualityNames;
+        private string CurrentQualityName()
+        {
+            var names = qualityNames ??= QualitySettings.names;
+            int level = QualitySettings.GetQualityLevel();
+            return level >= 0 && level < names.Length ? names[level] : string.Empty;
+        }
         private LocalPlayerInput input = new LocalPlayerInput();
         private System.Func<GameOperationResult>? pauseSession;
         private System.Func<EntityId, LocalMovementView?>? movementReader;
@@ -49,7 +57,7 @@ namespace Shooter.Presentation.Session
         private float hitGradeUntil;
         private CosmeticGrenadePresenter? grenadePresenter;
         private readonly List<ActorLifecycleState> footstepScratch = new List<ActorLifecycleState>(GameContractVersion.MaxParticipants);
-        private readonly HashSet<string> accessibilityCueKeys = new HashSet<string>(System.StringComparer.Ordinal);
+        private readonly Shooter.Presentation.View.RecentEventIdSet accessibilityCueKeys = new Shooter.Presentation.View.RecentEventIdSet();
         private UnitySynthAudioOutput? audioOutput;
         // ADR-096: menu UI clicks need sound while no match is attached, so they get their own small mixer
         // (same immutable bank) and output; music streams through its own sources.
@@ -223,10 +231,13 @@ namespace Shooter.Presentation.Session
 
             mapView = ProductMapView.Create(transform);
             actors = ProductActorPresentation.Create(transform, camera);
+            // Soldiers no camera or shadow map drew last frame keep their last pose and only follow their feet.
+            actors.CullHiddenPoses = true;
             // ADR-107: read-only sight lookup so every soldier's gun shows the sight the authority issued.
             actors.SightReader = entity => session != null && session.TryGetPrimarySight(entity, out var sight) ? sight : default;
             actors.LocalHandling = localHandlingScale;
             analyticFxPresenter = AnalyticFxPresenter.Create(transform, analyticFxPool);
+            analyticFxPresenter.CullHiddenSimulation = true;
             grenadePresenter = CosmeticGrenadePresenter.Create(transform, grenadeFlight);
             // ADR-111: the thrown grenade is the packaged prop and bounces off the map collision like the authority one.
             grenadePresenter.PropSource = () => actors != null && actors.TryGetPropVisual(WeaponVisualProfiles.MeshKeyGrenade, out var m, out var mats)
@@ -532,7 +543,7 @@ namespace Shooter.Presentation.Session
                 if (actors != null)
                 {
                     var snap = session.TryAcquireSnapshot();
-                    actors.SetReviewContext(boundMapId, QualitySettings.names[QualitySettings.GetQualityLevel()], session.CompletedTick);
+                    actors.SetReviewContext(boundMapId, CurrentQualityName(), session.CompletedTick);
                     actors.Sync(
                         snap,
                         session,
@@ -557,7 +568,7 @@ namespace Shooter.Presentation.Session
                         },
                         session.DroppedWeaponCount,
                         Time.unscaledTime);
-                    visualReview?.SetContext(boundMapId, QualitySettings.names[QualitySettings.GetQualityLevel()], session.CompletedTick);
+                    visualReview?.SetContext(boundMapId, CurrentQualityName(), session.CompletedTick);
                     // Refresh FOV after Sync so this frame's optic raise matches the viewmodel blend.
                     if (camera != null
                         && session.TryGetActorState(session.HumanEntityId, out var fovHuman) && fovHuman.Alive)

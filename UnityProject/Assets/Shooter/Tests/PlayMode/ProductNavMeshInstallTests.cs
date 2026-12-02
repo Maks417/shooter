@@ -44,6 +44,32 @@ namespace Shooter.Tests
             Assert.That(hits, Is.GreaterThanOrEqualTo(probes * 95 / 100), summary);
         }
 
+        /// <summary>
+        /// Bot combat goals are chest points (feet + 1.15 m). The plain clearance-radius sample misses them, which sent most
+        /// combat paths to the packaged fallback; the floor probe must resolve them on the native surface.
+        /// </summary>
+        [TestCaseSource(nameof(ProductMaps))]
+        public void ChestHeightGoalsSnapToTheNativeFloor(string mapId)
+        {
+            var bake = LoadBake(mapId);
+            NavMesh.RemoveAllNavMeshData();
+            var settings = NavSettings.SliceDefault;
+            using var install = UnityNavMeshBakeInstaller.Install(bake, settings);
+            float radius = settings.RequiredClearance * 2f;
+            int probes = 0, plainHits = 0, floorHits = 0;
+            for (int p = 0; p < bake.Polygons.Count; p += 7)
+            {
+                var c = Centre(bake, p);
+                var chest = new Float3(c.X, c.Y + 1.15f, c.Z);
+                probes++;
+                if (install.TrySamplePosition(chest, radius, out _)) plainHits++;
+                if (install.TrySampleFloor(chest, radius, out var floor) && System.Math.Abs(floor.Y - c.Y) < 0.5f) floorHits++;
+            }
+            string summary = mapId + " probes=" + probes + " plainHits=" + plainHits + " floorHits=" + floorHits;
+            TestContext.WriteLine("SHOOTER_NAV_CHEST_GOALS " + summary);
+            Assert.That(floorHits, Is.GreaterThanOrEqualTo(probes * 95 / 100), summary);
+        }
+
         private static Float3 Centre(UnityNavMeshBakeCodec.Bake bake, int p)
         {
             var poly = bake.Polygons[p].Indices;

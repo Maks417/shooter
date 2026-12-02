@@ -18,6 +18,8 @@ namespace Shooter.World
         private NavMeshData? data;
         private NavMeshDataInstance instance;
         private bool disposed;
+        private NavMeshPath? nativePath;
+        private Vector3[] nativeCornerBuffer = new Vector3[64];
 
         public UnityNavMeshBakeCodec.Bake Bake { get; }
         public NavSettings Settings { get; }
@@ -102,6 +104,20 @@ namespace Shooter.World
         }
 
         /// <summary>
+        /// Samples the native NavMesh under a path endpoint. Bot combat goals are body points (chest height, 0.8–1.15 m
+        /// above the feet) that lie outside a clearance-sized sample sphere. Before this probe, most combat paths missed
+        /// the native query and fell back to the slower packaged-graph search (0.3.27 logs: navGoalMiss ≈ navFallbackUsed).
+        /// A second sample half an agent height lower reaches the floor under the point without widening the horizontal
+        /// reach, so a goal behind a wall still misses.
+        /// </summary>
+        public bool TrySampleFloor(Float3 point, float maxDistance, out Float3 sampled)
+        {
+            if (TrySamplePosition(point, maxDistance, out sampled)) return true;
+            var lowered = new Float3(point.X, point.Y - Settings.AgentHeight * 0.5f, point.Z);
+            return TrySamplePosition(lowered, maxDistance, out sampled);
+        }
+
+        /// <summary>
         /// Truthful native path query. Native PathComplete -> Complete, PathPartial -> Partial (corners to the reachable end),
         /// otherwise Failed. The packaged-graph fallback runs only when <paramref name="allowPackagedFallback"/> is true
         /// (diagnostics) and is reported as FallbackComplete, never as native Complete.
@@ -111,13 +127,23 @@ namespace Shooter.World
             if (corners == null) throw new ArgumentNullException(nameof(corners));
             corners.Clear();
             if (!IsInstalled) return NavPathOutcome.Failed;
-            var path = new NavMeshPath();
+            var path = nativePath ??= new NavMeshPath();
             bool ok = NavMesh.CalculatePath(UnityWorldQueries.V(start), UnityWorldQueries.V(goal), NavMesh.AllAreas, path);
-            var nativeCorners = ok ? path.corners : null;
-            if (ok && path.status != NavMeshPathStatus.PathInvalid && nativeCorners != null && nativeCorners.Length > 0)
+            int cornerCount = 0;
+            if (ok && path.status != NavMeshPathStatus.PathInvalid)
             {
-                for (int i = 0; i < nativeCorners.Length; i++)
-                    corners.Add(UnityWorldQueries.F(nativeCorners[i]));
+                // Reused path and corner buffer: path.corners allocates a new array on every read.
+                cornerCount = path.GetCornersNonAlloc(nativeCornerBuffer);
+                while (cornerCount == nativeCornerBuffer.Length)
+                {
+                    nativeCornerBuffer = new Vector3[nativeCornerBuffer.Length * 2];
+                    cornerCount = path.GetCornersNonAlloc(nativeCornerBuffer);
+                }
+            }
+            if (cornerCount > 0)
+            {
+                for (int i = 0; i < cornerCount; i++)
+                    corners.Add(UnityWorldQueries.F(nativeCornerBuffer[i]));
                 return path.status == NavMeshPathStatus.PathComplete ? NavPathOutcome.Complete : NavPathOutcome.Partial;
             }
             if (allowPackagedFallback && TryCalculatePackagedPath(start, goal, corners))

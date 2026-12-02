@@ -143,6 +143,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-128](#adr-128--accepted-bot-replan-cooldown-also-after-arrival) | Accepted | bot replan cooldown also after arrival | amends the AI path budget (ai.md) |
 | [ADR-129](#adr-129--accepted-licensed-first-person-arms-wrapped-support-grips-strafe-clip-facing-and-grenade-start-contact) | Accepted | licensed first-person arms, wrapped support grips, strafe clip facing and grenade start contact | extends ADR-124 to the view model; amends ADR-111 grenade flight |
 | [ADR-130](#adr-130--accepted-sidearms-kill-in-five-g17-and-three-golden-eagle-torso-hits) | Accepted | sidearms kill in five (G17) and three (Golden Eagle) torso hits | retunes the ADR-102 sidearms under ADR-110 armor |
+| [ADR-131](#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation) | Accepted | fight frame cost: native floor path goals and culled hidden presentation | amends ADR-114 runtime path sampling; presentation only otherwise |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2056,3 +2057,45 @@ Date 2026-11-27. **Context.** Owner report: pistols are useless, and it is almos
 Rollback: restore the four values in the two weapon files and regenerate.
 
 Regression tests: `SidearmLethalityTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-130-sidearm-lethality--2026-11-27).
+
+## ADR-131 — Accepted: fight frame cost: native floor path goals and culled hidden presentation
+
+Date 2026-12-02. **Context.** Owner report: FPS drops below 60 in big fights. The 0.3.27 Old Town 10v10 logs show main-thread p50 rising from about 34 ms to 45 ms as bot path requests climb. The last `SHOOTER_AI_SUMMARY` lines show `navGoalMiss` ≈ `navFallbackUsed` (session 1: 6,277 / 6,268 of 7,868 paths). Bot combat goals are chest points (feet + 0.80–1.15 m). `CompoundMapRuntime.SolvePath` sampled them with a 0.74 m sphere, so the native query was skipped and the C# packaged-graph search ran inside the tick. That search scanned its open list linearly, recomputed polygon centres and allocated polygon-sized arrays per call. Up to four catch-up ticks per frame multiplied the cost. On the presentation side, every soldier and corpse was fully posed every frame (gait solve, semantic bones, Playables graph, IK, fingers, gear), and every live particle slot was hand-stepped, whether or not anything drew it.
+
+**Decision.**
+- **Path endpoints sample the floor.** `UnityNavMeshBakeInstaller.TrySampleFloor` samples at the point, then half an agent height lower, with the same radius. The horizontal reach does not widen, so goals behind walls still miss. `SolvePath` uses it for both ends.
+- **Faster packaged search, same result.** `UnityNavMeshBakeCodec.TryFindPath` keeps its result: same snap rules, the first-containing-polygon rule and the same closest tie-break. The search itself changes:
+  - per-bake cached polygon centres and XZ bounds;
+  - visit-stamped score arrays;
+  - a binary-heap open set with lazy deletion;
+  - a bounds-pruned nearest-polygon scan;
+  - no allocation per search.
+- **Native path buffers reused.** The native query reuses one `NavMeshPath` and a corner buffer.
+- **Hidden soldiers skip the full pose (product only).** With `ProductActorPresentation.CullHiddenPoses` on (set by `ProductSessionView`), a living remote soldier that no camera or shadow map drew last frame (`Renderer.isVisible`) skips the full pose and only moves its root to the authoritative feet. Bones, weapon and gear are children of the root and follow it. The next full pose resets gait contacts. A corpse whose collapse and death clip have finished is not posed again.
+- **Skin variants prepared during load.** All skin variants are prepared during the visual bind instead of on first use mid-match. Soldier ambient property blocks are rewritten only when the value changes.
+- **Hidden effects not stepped (product only).** With `AnalyticFxPresenter.CullHiddenSimulation` on, a live non-tracer slot whose renderer was not drawn is not stepped, and it catches up by its missed age when drawn again. Sheet curves are cached.
+- **Allocation trims with unchanged results:**
+  - world raycasts convert only hits in the nearest distance bucket;
+  - the gunfire-hearing shooter lookup is hoisted out of the per-bot loop;
+  - the tick digest reuses one hash and one buffer (same bytes);
+  - the step dictionaries are reused;
+  - respawn scheduling returns early when nothing is due;
+  - combat-event once-only keys are `EventId`s in a 600-tick pruned `RecentEventIdSet` instead of match-long strings;
+  - quality tier names are cached.
+
+**Not changed.**
+- **Catch-up cap.** The four-tick cap (ADR-046) stays. A two-tick cap would run the game in slow motion at the 25 fps the reference laptop reaches on High.
+- **Bot behaviour.** The AI ray budgets, the replan distance and the cooldown are unchanged; changing them needs owner review.
+- **SRP Batcher.** Soldier property blocks still keep soldiers off the SRP Batcher.
+- **Avatar rebuilds.** Avatars are still rebuilt on respawn.
+- **Contracts.** C0, Game-v1, fixtures and locks are unchanged.
+
+**Consequences.**
+- **Speed.** On a 36,037-polygon synthetic bake, the packaged search drops from 34.9 to 1.4 ms per path and from 447 KB to 0 B allocated per path, with identical reachability and endpoints on 40 routes.
+- **Native paths.** Combat paths now come from the native NavMesh, which ADR-114 already treats as the truthful query.
+- **Hidden soldiers.** A soldier entering view shows its last pose, carried to its current feet, for one frame.
+- **Pending.** The reference-laptop TDM-10v10 benchmark and an owner fight playtest (bot movement, soldiers at screen edges).
+
+Rollback: in `SolvePath`, call `TrySamplePosition` again; set `CullHiddenPoses` and `CullHiddenSimulation` to false.
+
+Regression tests: `ProductNavMeshInstallTests.ChestHeightGoalsSnapToTheNativeFloor`, `NavFallbackPathTests.Repeated_searches_on_one_bake_reuse_scratch_without_leaking_state`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-131-fight-frame-cost--2026-12-02).

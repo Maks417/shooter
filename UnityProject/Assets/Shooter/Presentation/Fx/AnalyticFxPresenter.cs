@@ -13,7 +13,7 @@ namespace Shooter.Presentation.Fx
         public const int VisualLayer=11;
         private AnalyticFxPool? pool;private readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         private ParticleSystem[] systems=Array.Empty<ParticleSystem>();private ParticleSystemRenderer[] renderers=Array.Empty<ParticleSystemRenderer>();
-        private readonly Material[] materials=new Material[5];private float[] age=Array.Empty<float>();private bool[] active=Array.Empty<bool>();private FxKind[] kind=Array.Empty<FxKind>();
+        private readonly Material[] materials=new Material[5];private float[] age=Array.Empty<float>();private float[] simulatedAge=Array.Empty<float>();private bool[] active=Array.Empty<bool>();private FxKind[] kind=Array.Empty<FxKind>();
         private bool bound;private int tier=-1;private Material? ringMaterial;
         // ADR-126 licensed sheets, indexed by FxArtRole.
         private FxArtSheet[] artSheets=Array.Empty<FxArtSheet>();private readonly Material[] artMaterials=new Material[(int)FxArtRole.Count];
@@ -57,7 +57,7 @@ namespace Shooter.Presentation.Fx
             SheetFade=Ramp(new[]{Color.white,Color.white},new[]{0f,1f},new[]{1f,1f,0f},new[]{0f,.72f,1f});
             // Licensed smoke and dust puffs ease in so they do not pop at full size.
             PuffFade=Ramp(new[]{Color.white,Color.white},new[]{0f,1f},new[]{0f,1f,.8f,0f},new[]{0f,.12f,.55f,1f});
-            this.pool=pool;int n=AnalyticFxPool.MaxInstances;systems=new ParticleSystem[n];renderers=new ParticleSystemRenderer[n];age=new float[n];active=new bool[n];kind=new FxKind[n];
+            this.pool=pool;int n=AnalyticFxPool.MaxInstances;systems=new ParticleSystem[n];renderers=new ParticleSystemRenderer[n];age=new float[n];simulatedAge=new float[n];active=new bool[n];kind=new FxKind[n];
             for(int i=0;i<n;i++)
             {
                 var go=new GameObject("Pooled FX "+i){layer=VisualLayer};go.transform.SetParent(transform,false);var ps=go.AddComponent<ParticleSystem>();ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -101,6 +101,14 @@ namespace Shooter.Presentation.Fx
             yield return 0;
             bound=true;tier=-1;
         }
+        /// <summary>
+        /// Product play only: a live slot whose renderer no camera drew last frame is not stepped; it catches up by its
+        /// whole missed age on the first frame it is drawn again. Tracers always step (they fly into view from behind).
+        /// Off by default so tests and capture tools without a rendering camera step every slot.
+        /// </summary>
+        public bool CullHiddenSimulation{get;set;}
+        /// <summary>Diagnostics: live slots not stepped in the last Sync.</summary>
+        public int LastSkippedSimulations{get;private set;}
         public void Sync(bool suppressMuzzleFlash=false)
         {
             if(pool==null||!bound)return;
@@ -110,6 +118,7 @@ namespace Shooter.Presentation.Fx
                 tier=quality;foreach(var material in materials)material.SetFloat("_SoftParticles",quality>0?1:0);foreach(var material in artMaterials)material.SetFloat("_SoftParticles",quality>0?1:0);
                 for(int f=0;f<fires.Count;f++)fires[f].SetActive(f<AmbientFireAnchors.Budget(quality));
             }
+            int skipped=0;
             for(int i=0;i<systems.Length;i++)
             {
                 var fx=pool.Get(i);var ps=systems[i];
@@ -123,10 +132,17 @@ namespace Shooter.Presentation.Fx
                     // mode) and never advances on its own, so only the pool age below moves it.
                     ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);ps.Play(false);ps.Pause(false);
                     if(IsBlastLayer(fx))EmitBlast(i,fx,ps);else EmitCombat(i,fx,ps);
+                    simulatedAge[i]=fx.Age;
                 }
-                else if(fx.Age>age[i])ps.Simulate(fx.Age-age[i],false,false,false);
+                else if(fx.Age>simulatedAge[i])
+                {
+                    // Hand-stepped systems are not jobified; a fight behind the camera cost as much as one in view.
+                    if(CullHiddenSimulation&&fx.Kind!=FxKind.Tracer&&!renderers[i].isVisible)skipped++;
+                    else{ps.Simulate(fx.Age-simulatedAge[i],false,false,false);simulatedAge[i]=fx.Age;}
+                }
                 active[i]=true;age[i]=fx.Age;kind[i]=fx.Kind;
             }
+            LastSkippedSimulations=skipped;
             SyncFlashLights();
             SyncFireLight(suppressMuzzleFlash);
         }
@@ -246,14 +262,22 @@ namespace Shooter.Presentation.Fx
         {
             var sheet=artSheets[(int)role];renderer.sharedMaterial=artMaterials[(int)role];
             var anim=ps.textureSheetAnimation;anim.numTilesX=sheet.Columns;anim.numTilesY=sheet.Rows;
-            var (cycles,end)=FxArtRoles.Playback(sheet,lifetime);anim.cycleCount=cycles;anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,0,1,end));
+            var (cycles,end)=FxArtRoles.Playback(sheet,lifetime);anim.cycleCount=cycles;anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,SheetCurve(end));
             anim.startFrame=FxArtRoles.Loops(role)?new ParticleSystem.MinMaxCurve(0f,.999f):new ParticleSystem.MinMaxCurve(0f);
         }
         /// <summary>Generated 8x8 numeric sheets play once over the particle life.</summary>
         private static void UseGenerated(ParticleSystem ps,ParticleSystemRenderer renderer,Material material)
         {
             renderer.sharedMaterial=material;var anim=ps.textureSheetAnimation;anim.numTilesX=8;anim.numTilesY=8;anim.cycleCount=1;
-            anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,0,1,1));anim.startFrame=new ParticleSystem.MinMaxCurve(0f);
+            anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,FullSheetCurve);anim.startFrame=new ParticleSystem.MinMaxCurve(0f);
+        }
+        // The module copies curve keys on assignment, so one curve per end frame serves every birth (it was a new curve per birth).
+        private static readonly AnimationCurve FullSheetCurve=AnimationCurve.Linear(0,0,1,1);
+        private static readonly Dictionary<float,AnimationCurve> SheetCurves=new Dictionary<float,AnimationCurve>();
+        private static AnimationCurve SheetCurve(float end)
+        {
+            if(!SheetCurves.TryGetValue(end,out var curve))SheetCurves[end]=curve=AnimationCurve.Linear(0,0,1,end);
+            return curve;
         }
         private static float Hash(int slot,int index,int lane){unchecked{uint h=(uint)(slot*73856093)^(uint)(index*19349663)^(uint)(lane*83492791);h^=h>>13;h*=0x5bd1e995;h^=h>>15;return (h&0xFFFF)/65535f;}}
         /// <summary>Lights the youngest flashes: muzzle 60 ms over 5 m; grenade blasts 16 over 22 m, flickering for 0.45 s. Low has none.</summary>
@@ -334,7 +358,7 @@ namespace Shooter.Presentation.Fx
             main.maxParticles=Mathf.CeilToInt(rate*lifetime)+4;
             var emission=ps.emission;emission.enabled=true;emission.rateOverTime=rate;
             var sheet=artSheets[(int)role];var anim=ps.textureSheetAnimation;anim.enabled=true;anim.numTilesX=sheet.Columns;anim.numTilesY=sheet.Rows;
-            var (cycles,end)=FxArtRoles.Playback(sheet,lifetime);anim.cycleCount=cycles;anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,0,1,end));anim.startFrame=new ParticleSystem.MinMaxCurve(0f,.999f);
+            var (cycles,end)=FxArtRoles.Playback(sheet,lifetime);anim.cycleCount=cycles;anim.frameOverTime=new ParticleSystem.MinMaxCurve(1,SheetCurve(end));anim.startFrame=new ParticleSystem.MinMaxCurve(0f,.999f);
             var renderer=ps.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=artMaterials[(int)role];renderer.renderMode=ParticleSystemRenderMode.Billboard;
             renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;renderer.SetActiveVertexStreams(Streams);
             return ps;

@@ -22,6 +22,8 @@ Every bot shares these global per-tick limits:
 - ≤2 new path solves;
 - a 30-tick replan cooldown per bot, which also holds right after the bot arrives at a route's end ([ADR-128](../decisions.md#adr-128--accepted-bot-replan-cooldown-also-after-arrival)).
 
+A path solve samples both endpoints on the floor under them (`UnityNavMeshBakeInstaller.TrySampleFloor`), so chest-height combat goals use the native NavMesh rather than the packaged-graph fallback ([ADR-131](../decisions.md#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation)).
+
 When the budget runs out, sensing is deferred and its age is tracked. A hidden target is never marked visible. Every bot gets a sensing opportunity within 12 ticks.
 
 Some checks are not vision rays and do not count against the budget:

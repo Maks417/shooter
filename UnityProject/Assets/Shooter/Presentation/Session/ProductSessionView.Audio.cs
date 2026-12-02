@@ -119,8 +119,7 @@ namespace Shooter.Presentation.Session
                 for (int i = 0; i < combatEvents.Count; i++)
                 {
                     var ev = combatEvents[i];
-                    string key = ev.Id.AuthoritySessionId + ":" + ev.Id.Tick + ":" + ev.Id.EntityId + ":" + ev.Id.Ordinal;
-                    if (!accessibilityCueKeys.Add(key)) continue;
+                    if (!accessibilityCueKeys.Add(ev.Id)) continue;
                     NotifyAccessibilityCue(ev);
                     ObserveCombatFx(ev);
                     ObserveHitFeedback(ev);

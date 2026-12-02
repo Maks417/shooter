@@ -66,13 +66,14 @@ namespace Shooter.Simulation.AI
         public void ObserveGunfire(EntityId shooter, Float3 origin)
         {
             float radiusSq = AiTuning.GunfireHearingRadius * AiTuning.GunfireHearingRadius;
+            // Looked up once per shot (it was a linear search per listening bot, O(bots²) per shot).
+            var shooterBoard = FindBoard(shooter);
             for (int i = 0; i < botCount; i++)
             {
                 var board = boards[i];
                 if (!board.Alive || board.State == AiState.Dead || board.Self == shooter) continue;
                 if (board.HasVisibleTarget || !IsCalm(board.State)) continue;
                 var source = origin;
-                var shooterBoard = FindBoard(shooter);
                 if (shooterBoard != null && board.Team != 0 && PerceptionSystem.IsAlliedTeam(board.Team, shooterBoard.Team))
                 {
                     // A teammate shooting is not a threat at the teammate: look where it is fighting, or ignore it.

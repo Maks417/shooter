@@ -63,6 +63,8 @@ namespace Shooter.Simulation
         private readonly List<AcceptedShot> acceptedShots = new List<AcceptedShot>();
         private readonly List<AcceptedGrenade> acceptedGrenades = new List<AcceptedGrenade>();
         private readonly List<GrenadeExplosion> grenadeExplosions = new List<GrenadeExplosion>();
+        private readonly Dictionary<ulong, Actor> stepActiveById = new Dictionary<ulong, Actor>();
+        private readonly Dictionary<ulong, InputCommand> stepChosen = new Dictionary<ulong, InputCommand>();
         private readonly List<PendingShot> pendingShots = new List<PendingShot>();
         private readonly List<HitVolume> hitVolumes = new List<HitVolume>();
         private readonly ulong authoritySessionId;
@@ -392,9 +394,12 @@ namespace Shooter.Simulation
             grenadeExplosions.Clear();
             int accepted = 0, rejected = 0, shots = 0, damageEvents = 0;
 
-            var activeById = new Dictionary<ulong, Actor>(actors.Count);
+            // Reused per tick (they were two new dictionaries every tick).
+            var activeById = stepActiveById;
+            activeById.Clear();
             for (int i = 0; i < actors.Count; i++) activeById.Add(actors[i].Id.Value, actors[i]);
-            var chosen = new Dictionary<ulong, InputCommand>();
+            var chosen = stepChosen;
+            chosen.Clear();
             var span = commands.Span;
             for (int i = 0; i < span.Length; i++)
             {
@@ -532,8 +537,7 @@ namespace Shooter.Simulation
             if (!nextEvent.IsEmpty) highWater = nextEvent;
             lastEvents = new FrozenList<CombatEvent>(tickEvents.ToArray(), ContractVersion.MaxEvents);
             lastSnapshot = new SimulationSnapshot(requestedTick, 1, matchState, highWater, entities, hitVolumes);
-            using var digestHash = SHA256.Create();
-            var digest = new ContentId(digestHash.ComputeHash(Encoding.ASCII.GetBytes("m2.tick." + requestedTick + ".actors." + actors.Count + ".events." + tickEvents.Count)));
+            var digest = TickDigest(requestedTick, actors.Count, tickEvents.Count);
 
             snapshots[snapshotSlot].Tick = requestedTick;
             events[eventSlot].Tick = requestedTick;
@@ -541,6 +545,40 @@ namespace Shooter.Simulation
             publishedSnapshot = snapshotSlot;
             publishedEvents = eventSlot;
             return new StepResult(tick, digest, tickEvents.Count, new StepCounters(accepted, rejected, shots, damageEvents, 0, 0, false));
+        }
+
+        // The tick digest hashes the ASCII text "m2.tick.{tick}.actors.{n}.events.{m}". One hash object and one byte
+        // buffer are reused: SHA256.Create, the string and its byte copy were allocated on every tick.
+        private readonly SHA256 digestHash = SHA256.Create();
+        private readonly byte[] digestText = new byte[96];
+        private readonly byte[] digestBytes = new byte[32];
+
+        private ContentId TickDigest(uint requestedTick, int actorCount, int eventCount)
+        {
+            int length = 0;
+            length = AppendAscii(digestText, length, "m2.tick.");
+            length = AppendDecimal(digestText, length, requestedTick);
+            length = AppendAscii(digestText, length, ".actors.");
+            length = AppendDecimal(digestText, length, (uint)actorCount);
+            length = AppendAscii(digestText, length, ".events.");
+            length = AppendDecimal(digestText, length, (uint)eventCount);
+            if (!digestHash.TryComputeHash(new ReadOnlySpan<byte>(digestText, 0, length), digestBytes, out int written) || written != 32)
+                throw new InvalidOperationException("Tick digest failed");
+            return new ContentId(digestBytes);
+        }
+
+        private static int AppendAscii(byte[] buffer, int at, string text)
+        {
+            for (int i = 0; i < text.Length; i++) buffer[at++] = (byte)text[i];
+            return at;
+        }
+
+        private static int AppendDecimal(byte[] buffer, int at, uint value)
+        {
+            int start = at;
+            do { buffer[at++] = (byte)('0' + value % 10); value /= 10; } while (value != 0);
+            Array.Reverse(buffer, start, at - start);
+            return at;
         }
 
         public SnapshotLease AcquireSnapshot()

@@ -82,7 +82,15 @@ namespace Shooter.Presentation.Rig
             public Float3 LastFeet;
             public bool HasReviewMetrics;
             public GameObject? Contact;
+            /// <summary>Frames this soldier was skipped because nothing drew it; the next full pose resets gait contacts.</summary>
+            public int CulledFrames;
+            /// <summary>A corpse whose collapse and death clip have finished: its last pose is final.</summary>
+            public bool Settled;
+            /// <summary>Ambient visibility last written to this soldier's property blocks (NaN: never).</summary>
+            public float AppliedAmbient = float.NaN;
         }
+
+        private const float AmbientEpsilon = .004f;
 
         /// <summary>Cosmetic foot support: installed collision boxes first, then the actor's own feet height. A jump,
         /// ledge or map-edge step with no box under the foot must never throw out of Sync (that aborted the local
@@ -106,6 +114,7 @@ namespace Shooter.Presentation.Rig
         private int packagedBindEpoch;
         private Mesh? contactMesh;private Material? contactMaterial;
         private Renderer[] localLitRenderers=Array.Empty<Renderer>();
+        private int localLitHierarchyCount = -1;
         private readonly Dictionary<ulong, Avatar> avatars = new Dictionary<ulong, Avatar>();
         private readonly ProductActorBinder binder = new ProductActorBinder();
         private readonly ProductAuthorityActionView actions = new ProductAuthorityActionView();
@@ -147,6 +156,17 @@ namespace Shooter.Presentation.Rig
         // ADR-124 authored soldier bodies: catalog, per-variant prototypes, restyled materials and gear palettes.
         /// <summary>True for the product: licensed authored bodies. False renders the generated soldier (diagnostics).</summary>
         public bool UseAuthoredBodies { get; set; } = true;
+
+        /// <summary>
+        /// Product play only: a living remote soldier that no camera or shadow map drew last frame skips the full pose
+        /// (gait solve, semantic bones, clip graph, IK, fingers, gear) and carries its last pose with its root. A
+        /// settled corpse is not posed again. Off by default so tests and tools without a rendering camera pose every
+        /// avatar every frame.
+        /// </summary>
+        public bool CullHiddenPoses { get; set; }
+
+        /// <summary>Diagnostics: avatars whose full pose was skipped in the last Sync.</summary>
+        public int LastCulledPoseCount { get; private set; }
         private SoldierSkinCatalog? skinCatalog;
         private Shader? surfaceShader;
         private readonly Dictionary<string, AuthoredSoldierBody.Prototype> skinPrototypes = new Dictionary<string, AuthoredSoldierBody.Prototype>(StringComparer.Ordinal);
@@ -348,7 +368,7 @@ namespace Shooter.Presentation.Rig
             localWeapon.localPosition = new Vector3(0.08f, -0.10f, 0.40f);
             localWeapon.localRotation = Quaternion.identity;
             localWeapon.gameObject.SetActive(false);
-            localLitRenderers=localWeapon.GetComponentsInChildren<Renderer>(true);
+            localLitRenderers=localWeapon.GetComponentsInChildren<Renderer>(true); localLitHierarchyCount=localWeapon.hierarchyCount;
             ready = true;
             visualsBound = false;
             Debug.Log("SHOOTER_PRODUCT_ACTOR_VIEW awaiting packaged visuals");
@@ -518,6 +538,18 @@ namespace Shooter.Presentation.Rig
                 ApplyLocalWeaponVisual(WeaponVisualProfiles.DefaultIdForSlot(ProductAuthorityActionView.RifleSlot), ProductAuthorityActionView.RifleSlot);
                 Debug.Log("SHOOTER_PRODUCT_ACTOR_VIEW packaged visuals ready profile=" + visuals.Profile +
                           " soldierLod=" + soldierLod + " weaponLod=" + weaponLod);
+                // Prepare every skin variant during the load. A variant is picked per life, so a variant first seen on
+                // a mid-match respawn otherwise ran its whole mesh preparation (bake, smoothing, normals) in a match frame.
+                if (UseAuthoredBodies && !showcase && skinCatalog != null)
+                {
+                    var variants = skinCatalog.Variants;
+                    for (int v = 0; v < variants.Count; v++)
+                    {
+                        if (epoch != packagedBindEpoch) yield break;
+                        SkinPrototypeFor(skinCatalog, variants[v]);
+                        yield return 0;
+                    }
+                }
             }
             finally { if(!complete&&epoch==packagedBindEpoch){visualsBound=false;bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);weaponMeshes.Clear();} }
         }
@@ -699,6 +731,7 @@ namespace Shooter.Presentation.Rig
                 if (state.EntityId.IsValid) CreateAvatar(state, true);
             }
 
+            LastCulledPoseCount = 0;
             foreach (var pair in avatars)
             {
                 var avatar = pair.Value;
@@ -715,7 +748,13 @@ namespace Shooter.Presentation.Rig
                         if (corpseScratch[i].EntityId.Equals(avatar.EntityId)) { state = corpseScratch[i]; found = true; break; }
                 }
                 if (!found) continue;
-                PoseAvatar(avatar, state, dtSeconds, completedTick, movementView?.Invoke(avatar.EntityId));
+                var avatarMovement = movementView?.Invoke(avatar.EntityId);
+                if (CullHiddenPoses && SkipHiddenPose(avatar, state, dtSeconds, completedTick, avatarMovement))
+                {
+                    LastCulledPoseCount++;
+                    continue;
+                }
+                PoseAvatar(avatar, state, dtSeconds, completedTick, avatarMovement);
             }
 
             ActorLifecycleState human = default;
@@ -871,7 +910,12 @@ namespace Shooter.Presentation.Rig
                     // Still posed on the sight line: the muzzle flash anchors to it so it shows in the scope lens.
                     localWeaponScopeHidden = true;
                 }
-            localLitRenderers=localWeapon.GetComponentsInChildren<Renderer>(true);
+                // The renderer set changes only when the weapon hierarchy does; rescanning it every frame allocated an array per frame.
+                if (localWeapon.hierarchyCount != localLitHierarchyCount)
+                {
+                    localLitHierarchyCount = localWeapon.hierarchyCount;
+                    localLitRenderers = localWeapon.GetComponentsInChildren<Renderer>(true);
+                }
             }
             else if (localViewHuman.IsValid)
             {
@@ -1202,7 +1246,9 @@ namespace Shooter.Presentation.Rig
             }
 
             // Reset only on first living pose or the first death-collapse frame (clears gait contacts).
-            bool reset = !avatar.HasPrevious || (dying && avatar.DeathPhase <= 1e-4f);
+            // A soldier that was skipped while hidden also resets: its old foot plants are no longer under it.
+            bool reset = !avatar.HasPrevious || (dying && avatar.DeathPhase <= 1e-4f) || avatar.CulledFrames > 0;
+            avatar.CulledFrames = 0;
             float yaw = state.AimYaw;
             float pitch = dying
                 ? 0f
@@ -1254,7 +1300,13 @@ namespace Shooter.Presentation.Rig
             avatar.Root.position = V(displayFeet);
             SelectBodyLod(avatar);
             float visibility=AmbientVisibility?.Invoke(displayFeet)??1f;
-            ApplyAmbient(avatar.Body,visibility);ApplyAmbient(avatar.WeaponRenderer,visibility);ApplyAmbient(avatar.MagazineRenderer,visibility);ApplyAmbient(avatar.CycleRenderer,visibility);ApplyAmbient(avatar.SightRenderer,visibility);
+            // Property blocks persist on the renderers across mesh, material and LOD swaps, so they are rewritten only
+            // when this soldier's ambient value moves (it was a get/set round trip per renderer per frame).
+            bool ambientDirty = !(Mathf.Abs(visibility - avatar.AppliedAmbient) < AmbientEpsilon);
+            if (ambientDirty)
+            {
+                ApplyAmbient(avatar.Body,visibility);ApplyAmbient(avatar.WeaponRenderer,visibility);ApplyAmbient(avatar.MagazineRenderer,visibility);ApplyAmbient(avatar.CycleRenderer,visibility);ApplyAmbient(avatar.SightRenderer,visibility);
+            }
             if(avatar.Contact==null)avatar.Contact=CreateContact(avatar.Root);
             avatar.Contact.SetActive(QualitySettings.GetQualityLevel()==0&&!dying);
             avatar.Contact.transform.position=V(new Float3(displayFeet.X,displayFeet.Y+.025f,displayFeet.Z));
@@ -1285,8 +1337,13 @@ namespace Shooter.Presentation.Rig
                 avatar.Authored.Pose(dtSeconds, dying ? 0f : speed, travelYaw, crouching || slide > .5f ? 1f : 0f, dying ? 0f : locomotion.Airborne, dying,
                     avatar.Bones, ref shifted, Q(weaponRotation), grip, support);
                 weaponPosition = new Float3(shifted.x, shifted.y, shifted.z);
-                foreach (var renderer in avatar.Authored.Renderers) ApplyAmbient(renderer, visibility);
+                if (ambientDirty)
+                {
+                    var authoredRenderers = avatar.Authored.Renderers;
+                    for (int r = 0; r < authoredRenderers.Count; r++) ApplyAmbient(authoredRenderers[r], visibility);
+                }
             }
+            if (ambientDirty) avatar.AppliedAmbient = visibility;
 
             avatar.Weapon.SetPositionAndRotation(V(weaponPosition), Q(weaponRotation));
             avatar.Weapon.gameObject.SetActive(!avatar.Corpse && state.Alive);
@@ -1320,6 +1377,46 @@ namespace Shooter.Presentation.Rig
             avatar.Team = state.Team;
             if (avatar.Body != null)
                 avatar.Body.sharedMaterials = state.Team == 1 ? team1Palette : team2Palette;
+            if (dying && avatar.DeathPhase >= 1f && (avatar.Authored == null || avatar.Authored.DeathSettled))
+                avatar.Settled = true;
+        }
+
+        /// <summary>
+        /// <see cref="CullHiddenPoses"/>: true when this frame's full pose can be skipped. A settled corpse keeps its final
+        /// pose. A living remote soldier that nothing drew last frame (Renderer.isVisible also counts shadow casting) only
+        /// moves its root to the authoritative feet; its bones, weapon and gear are children of the root and follow it,
+        /// so its bounds stay where it is and it is posed again on the frame it comes into view. The local player's own
+        /// body (shadow-only) is always posed.
+        /// </summary>
+        private bool SkipHiddenPose(Avatar avatar, in ActorLifecycleState state, float dtSeconds, uint completedTick, LocalMovementView? movement)
+        {
+            bool dying = avatar.Corpse || !state.Alive;
+            if (dying) return avatar.Settled;
+            if (!avatar.HasPrevious || avatar.EntityId.Equals(localHuman) || AvatarDrawn(avatar)) return false;
+
+            if (movement.HasValue)
+                avatar.Distance = movement.Value.LocomotionDistanceMeters;
+            else
+            {
+                float dx = state.Feet.X - avatar.PreviousFeet.X, dy = state.Feet.Y - avatar.PreviousFeet.Y, dz = state.Feet.Z - avatar.PreviousFeet.Z;
+                avatar.Distance += Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+            }
+            avatar.DisplayedFeet = state.Feet;
+            avatar.Root.position = V(state.Feet);
+            actions.SyncLifecycle(state.EntityId, state.ActiveWeaponSlot, true);
+            avatar.ReloadPhase = actions.ResolveReloadPhase(state.EntityId, completedTick, dtSeconds);
+            avatar.LastFeet = state.Feet;
+            avatar.PreviousFeet = state.Feet;
+            avatar.PreviousHealth = state.Health;
+            avatar.CulledFrames++;
+            return true;
+        }
+
+        private static bool AvatarDrawn(Avatar avatar)
+        {
+            if (avatar.Authored != null && avatar.Authored.AnyRendererVisible) return true;
+            if (avatar.Body != null && avatar.Body.isVisible) return true;
+            return avatar.WeaponRenderer != null && avatar.WeaponRenderer.enabled && avatar.WeaponRenderer.isVisible;
         }
 
         private void ApplyHeldWeaponVisual(Avatar avatar, DefinitionId weaponId, byte slot)
@@ -1717,13 +1814,19 @@ namespace Shooter.Presentation.Rig
             return mesh;
         }
 
+        private AuthoredSoldierBody.Prototype SkinPrototypeFor(SoldierSkinCatalog catalog, SoldierSkinCatalog.Variant variant)
+        {
+            if (!skinPrototypes.TryGetValue(variant.Id, out var shape))
+                skinPrototypes[variant.Id] = shape = AuthoredSoldierBody.Prepare(catalog, variant, mesh => Upload(mesh, false), value => owned.Add(value));
+            return shape;
+        }
+
         /// <summary>ADR-124: one authored body for an actor, its variant picked deterministically within the team.</summary>
         private AuthoredSoldierBody CreateAuthoredBody(Transform root, ulong entityId, byte team)
         {
             var catalog = skinCatalog ?? throw new InvalidOperationException("ADR-124 soldier skin catalog not bound; no generated-body fallback.");
             var variant = catalog.Pick(entityId, team);
-            if (!skinPrototypes.TryGetValue(variant.Id, out var shape))
-                skinPrototypes[variant.Id] = shape = AuthoredSoldierBody.Prepare(catalog, variant, mesh => Upload(mesh, false), value => owned.Add(value));
+            var shape = SkinPrototypeFor(catalog, variant);
             return new AuthoredSoldierBody(catalog, shape, root, entityId, m => RestyleAuthored(m, team, variant), (team == 1 ? team1Gear : team2Gear)!, (team == 1 ? team1Paint : team2Paint)!);
         }
 
@@ -1755,8 +1858,10 @@ namespace Shooter.Presentation.Rig
 
         private void ApplyAmbient(Renderer? renderer,float visibility)
         {
-            if(renderer==null)return;renderer.GetPropertyBlock(ambientBlock);ambientBlock.SetFloat("_ShooterActorMode",1);ambientBlock.SetFloat("_ShooterActorAo",visibility);renderer.SetPropertyBlock(ambientBlock);
+            if(renderer==null)return;renderer.GetPropertyBlock(ambientBlock);ambientBlock.SetFloat(ActorModeId,1);ambientBlock.SetFloat(ActorAoId,visibility);renderer.SetPropertyBlock(ambientBlock);
         }
+        private static readonly int ActorModeId=Shader.PropertyToID("_ShooterActorMode");
+        private static readonly int ActorAoId=Shader.PropertyToID("_ShooterActorAo");
         private GameObject CreateContact(Transform parent)
         {
             if(contactMesh==null)

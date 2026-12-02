@@ -35,14 +35,26 @@ namespace Shooter.World
         {
             closest = default;
             int accepted = 0;
+            long bestBucket = long.MaxValue;
+            // Pass 1: count accepted hits (hard cap) and find the nearest distance bucket from the raw distances.
             for (int i = 0; i < count; i++)
             {
                 if (castHits[i].collider == probe) continue;
                 if (++accepted > 256) throw new InvalidOperationException("Cast hard cap exceeded; no authoritative partial hit");
-                var hit = ConvertHit(castHits[i]);
-                if (accepted == 1 || QueryOrder.CompareClosest(hit, closest) < 0) closest = hit;
+                long bucket = QueryOrder.DistanceBucket(castHits[i].distance);
+                if (bucket < bestBucket) bestBucket = bucket;
             }
-            return accepted != 0;
+            if (accepted == 0) return false;
+            // Pass 2: only hits in that bucket can win QueryOrder.CompareClosest (distance bucket, then stable ID), so
+            // only they pay the StableSurface lookup. A 300 m ray through a dense map used to convert every hit.
+            bool have = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (castHits[i].collider == probe || QueryOrder.DistanceBucket(castHits[i].distance) != bestBucket) continue;
+                var hit = ConvertHit(castHits[i]);
+                if (!have || QueryOrder.CompareClosest(hit, closest) < 0) { closest = hit; have = true; }
+            }
+            return have;
         }
         public RayHit Raycast(Float3 origin, Float3 unitDirection, float maxMeters, QueryFilter filter)
         {
