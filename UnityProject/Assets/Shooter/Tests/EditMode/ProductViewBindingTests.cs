@@ -134,6 +134,7 @@ namespace Shooter.Tests
                         }
                     }
                     Assert.That(view.transform.Find("Product ground").GetComponent<MeshRenderer>().shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+                    Assert.That(Shader.GetGlobalFloat(ProductMapView.AntiTilingProperty), Is.EqualTo(1f), "ADR-140: product maps turn anti-tiling on");
                     Object.DestroyImmediate(view.gameObject);
                 }
             }

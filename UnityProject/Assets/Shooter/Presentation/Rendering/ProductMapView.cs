@@ -44,6 +44,8 @@ namespace Shooter.Presentation.Rendering
         public int SolidsRendererCount { get; private set; }
         /// <summary>ADR-134/138: tiers with the four quadrant probes, which also split the solids into probe quadrants.</summary>
         public static bool UsesQuadrantProbes(int qualityLevel) => qualityLevel > 0;
+        /// <summary>ADR-140: MapSurface's anti-tiling switch, a global the product map view turns on at install.</summary>
+        public static readonly int AntiTilingProperty = Shader.PropertyToID("_ShooterAntiTiling");
         private Material? concrete;
         private Material? trim;
         private Material? cover;
@@ -212,6 +214,8 @@ namespace Shooter.Presentation.Rendering
                 sky.SetSun(productSun);
             }
             ProductPostProcessing.SetMapGrade(mapId);
+            // ADR-140: product maps break up photo-texture repetition on upward-facing surfaces (MapSurface).
+            Shader.SetGlobalFloat(AntiTilingProperty, 1f);
             probe = GeneratedReflectionProbe.Apply(
                 transform,
                 GeneratedReflectionProbe.ProductMapBoxSizeMeters,

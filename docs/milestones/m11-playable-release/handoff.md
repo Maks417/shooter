@@ -2,6 +2,22 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-140 anti-tiling — 2026-12-02
+
+Owner request: next ADR-136 backlog item (ground tiling). Recorded in [ADR-140](../../decisions.md#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces); source is on top of `6776e4e` (ADR-139). The Harbour water half of the item needs a content change and is not part of this.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Unity EditMode 136/136 (`tests-editmode-20261202T135447626Z-2cc8577b`), including the MapSurface compile check and the anti-tiling switch on map install. PlayMode 39/39 (`tests-playmode-20261202T135918037Z-14e528fd`).
+- `Test-SourceProvenance.ps1` PASS.
+- `Capture-Maps.ps1` PASS, 30 captures with the new `ground` view. Review set: `Artifacts/visual-design/adr-140-anti-tiling/before/` (same source with the shader change stashed) and `Artifacts/visual-design/adr-140-anti-tiling/after/`. The 2× crops of the Old Town yard are `Artifacts/visual-design/adr-140-anti-tiling/crop-before.png` and `crop-after.png`: the regular stripes of the repeated sand tile toward the horizon break up; near ground and walls look the same.
+- IL2CPP client build PASS (`build-client-20261202T140152871Z-8d42d965`); no tracked file changed.
+- Map-load smoke PASS (`smoke-client-20261202T140343124Z-fad8f171`).
+
+**Pending / NotClaimed:**
+- an owner visual review of the ground at Low and High;
+- the reference-laptop cost of the two extra ground fetches;
+- a delivery and installer of this source.
+
 ## ADR-139 licensed surfaces on Low — 2026-12-02
 
 Owner request: next ADR-136 backlog item, the Low cost of the licensed surfaces. Recorded in [ADR-139](../../decisions.md#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit); source is on top of `9191739` (ADR-138).

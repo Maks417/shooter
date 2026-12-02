@@ -165,6 +165,10 @@ Shader "Shooter/MapSurface"
             half ShooterActorAo() { return (half)((float)(unity_RendererUserValue & 0xFFFFu) * (1.0 / 65535.0)); }
             float4 _ShooterHeightFog; float4 _ShooterFogTint;
             float _ShooterAoVolumeStrength;  // 0 = off (no map bound or tier off)
+            // ADR-140: 1 = break up photo-texture repetition on upward-facing map surfaces (set by ProductMapView).
+            float _ShooterAntiTiling;
+            // ADR-140: the alternate tiling is the material UV turned 37 degrees and offset; its tangent-space normals turn back.
+            static const float2x2 ShooterAntiTileRotation = float2x2(0.7986355, -0.6018150, 0.6018150, 0.7986355);
 
             half ShooterAmbientOcclusion(float3 positionWS, half3 normalWS)
             {
@@ -183,6 +187,9 @@ Shader "Shooter/MapSurface"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
+                // Gradients of the alternate tiling are taken here, in uniform flow, so it can be sampled inside a branch.
+                float2 uvAlt = mul(ShooterAntiTileRotation, input.uv) + float2(0.37, 0.71);
+                float2 uvAltDx = ddx(uvAlt), uvAltDy = ddy(uvAlt);
                 SurfaceData surfaceData;
                 InitializeStandardLitSurfaceData(input.uv, surfaceData);
                 // ADR-139: licensed PBR sets use the same packed Lit mask as the procedural surfaces (smoothness in alpha).
@@ -194,6 +201,23 @@ Shader "Shooter/MapSurface"
                 half3 detailWorld=normalize(input.normalWS);
                 if(!actor)
                 {
+                // ADR-140: anti-tiling. On upward-facing surfaces (ground, apron, flat roofs) a ~27 m world-space field
+                // blends in the same albedo and normal at the alternate tiling, so a 2-4 m photo tile stops repeating in a
+                // grid. About 40 % of the ground keeps the base tiling and skips the branch (no extra fetch); walls never
+                // take it. Occlusion and smoothness stay on the base tiling.
+                half up = (half)saturate(normalize(input.normalWS).y * 4.0 - 3.0);
+                float field = 0.5 + 0.5 * sin(world.x * 0.23 + 1.7 * sin(world.z * 0.17)) * sin(world.z * 0.21 + 1.3 * sin(world.x * 0.11));
+                half alternate = (half)(smoothstep(0.38, 0.62, field) * up * _ShooterAntiTiling);
+                UNITY_BRANCH if (alternate > 0.002h)
+                {
+                    half4 albedoAlt = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, uvAlt, uvAltDx, uvAltDy);
+                    surfaceData.albedo = lerp(surfaceData.albedo, albedoAlt.rgb * _BaseColor.rgb, alternate);
+                    #ifdef _NORMALMAP
+                    half3 normalAlt = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_BumpMap, sampler_BumpMap, uvAlt, uvAltDx, uvAltDy), _BumpScale);
+                    normalAlt.xy = (half2)mul(transpose(ShooterAntiTileRotation), (float2)normalAlt.xy);
+                    surfaceData.normalTS = normalize(lerp(surfaceData.normalTS, normalAlt, alternate));
+                    #endif
+                }
                 // Numeric macro variation: no texture fetch, ~20 m and ~7 m bands break up the 4 m tile (ADR-106).
                 // Smooth low-frequency spatial modulation avoids a visible grid at cell edges.
                 float variation = .935 + .045 * sin(world.x * .19 + sin(world.z * .13)) + .02 * sin(world.z * .61 + 1.7 * sin(world.x * .43));

@@ -152,6 +152,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-137](#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo) | Accepted | HDRI sky ambient and fog from the photo | presentation only; measured sky data in the ADR-135 catalog |
 | [ADR-138](#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground) | Accepted | map solids split into probe quadrants on Balanced/High, and shadowless ground | presentation only; Low unchanged |
 | [ADR-139](#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit) | Accepted | licensed surfaces on Low: packed Lit mask, tier anisotropy and a 512 px Low mip limit | amends ADR-135 import and material; generated settings |
+| [ADR-140](#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces) | Accepted | anti-tiling for upward-facing map surfaces | presentation only (MapSurface) |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2486,3 +2487,27 @@ Date 2026-12-02. **Context.** Owner request, third item of the ADR-136 review ba
 Rollback: importer version 1 (separate maps, anisotropy 8), restore the `_SpecGlossMap` branch and the stand-in, and remove the mipmap limit group from the generator.
 
 Regression tests: `EnvironmentArtTests` (packed mask against the pinned files, import settings, mip limit per tier and anisotropy, material keyword set) and `FoundationEditorTests` (generated group settings). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-139-licensed-surfaces-on-low--2026-12-02).
+
+## ADR-140 — Accepted: anti-tiling for upward-facing map surfaces
+
+Date 2026-12-02. **Context.** Owner request, the ground-tiling half of the ADR-136 review's fourth item. ADR-135's photo surfaces repeat every 2–4 m. On the 200 m yard pad and the apron ring around it, the repetition reads as a regular grid toward the horizon. The ADR-106/116 numeric variation only modulates brightness and hue, so the same stones still repeat. The editor capture views never looked across open ground, so the grid was not in review evidence.
+
+**Decision (presentation only; `Shooter/MapSurface` and the capture tool).**
+- **Alternate tiling.** On upward-facing map surfaces (normal Y above 0.75, fully at 1: ground, apron, flat roofs), a smooth ~27 m world-space field (`sin` bands, no texture) blends in the same albedo and normal map at an alternate tiling: the material UV turned 37° and offset (0.37, 0.71).
+  - The blend weight is `smoothstep(0.38, 0.62, field)`. About 40 % of the ground keeps the base tiling alone, about 40 % shows the alternate tiling, and the rest blends.
+  - Its tangent-space normals are turned back by the same angle, so bump lighting stays consistent.
+  - Occlusion and smoothness stay on the base tiling.
+- **Cost.** The alternate samples use explicit gradients, taken in uniform flow, inside a real dynamic branch. Walls, actors and the base-only ground take no extra fetch. Elsewhere there are two extra fetches (albedo and normal). No keyword or variant is added.
+- **Switch.** A global `_ShooterAntiTiling` (0 unless set) is turned on by `ProductMapView` at install, so other users of the shader are unchanged.
+- **Review view.** `Capture-Maps.ps1` adds a `ground` view: 3 m above the apron outside the town, looking along it across the yard edge.
+
+**Not changed.** Textures, tile sizes, tints, the numeric variation and the triplanar detail normal; Low and the other tiers alike.
+
+**Consequences.**
+- The far yard no longer shows a regular grid of repeated stones. Near ground is visually unchanged.
+- Ground pixels in the alternate or blend regions cost two more texture fetches on every tier. This needs reference-laptop measurement; the global switch is the rollback lever.
+- Pending: owner visual review.
+
+Rollback: leave `_ShooterAntiTiling` at 0 (remove the `ProductMapView` line), or remove the shader block.
+
+Regression tests: `VisualUpliftTests.EditedShadersCompileWithoutErrors(Shooter/MapSurface)` and `ProductViewBindingTests` (product maps switch anti-tiling on). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-140-anti-tiling--2026-12-02).

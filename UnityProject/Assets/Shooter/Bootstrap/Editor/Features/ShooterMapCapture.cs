@@ -46,6 +46,8 @@ public static class ShooterMapCapture
         var high = new Vector3(0f, 30f, 0f);
         views.Add(("sun", high, high - sun.transform.forward * 50f));
         views.Add(("overview", new Vector3(38f, 24f, -46f), Vector3.zero));
+        // ADR-140: a low grazing view across the open ground outside the town, where texture repetition shows most.
+        views.Add(("ground", new Vector3(-20f, 3f, -118f), new Vector3(40f, 0f, -96f)));
         return views;
     }
 
