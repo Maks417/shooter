@@ -49,6 +49,9 @@ namespace Shooter.Tests
                 {
                     QualitySettings.SetQualityLevel(i, false); Assert.That(QualitySettings.renderPipeline, Is.EqualTo(asset));
                     Assert.That(QualitySettings.realtimeReflectionProbes, Is.True, "ADR-136: the install-time map probes need realtime probes on every tier");
+                    var environment = QualitySettings.GetTextureMipmapLimitSettings("EnvironmentArt");
+                    Assert.That(environment.limitBiasMode, Is.EqualTo(TextureMipmapLimitBiasMode.OverrideGlobalLimit));
+                    Assert.That(environment.limitBias, Is.EqualTo(i == 0 ? 1 : 0), "ADR-139: licensed surfaces 512 px on Low, 1024 above");
                 }
                 finally { QualitySettings.SetQualityLevel(previousTier, false); }
                 var serialized = new SerializedObject(asset);

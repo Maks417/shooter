@@ -26,12 +26,16 @@ namespace Shooter.Presentation.Rendering
         public const int SkyBands = 6, SkyAzimuths = 16;
         [Serializable] private sealed class CatalogJson { public int schemaVersion; public SurfaceJson[] surfaces = Array.Empty<SurfaceJson>(); public SkyJson[] skies = Array.Empty<SkyJson>(); }
 
-        /// <summary>One licensed PBR set (ambientCG 1K): colour (sRGB), OpenGL normal, ambient occlusion, roughness, optional metalness.</summary>
+        /// <summary>
+        /// One licensed PBR set (ambientCG 1K): colour (sRGB), OpenGL normal, and (ADR-139) the URP Lit mask packed at
+        /// import from the set's occlusion, roughness and optional metalness files (R metallic, G occlusion, A smoothness).
+        /// </summary>
         public sealed class Surface
         {
             public string Role = "", Set = "";
-            public Texture2D Color = null!, Normal = null!, Occlusion = null!, Roughness = null!;
-            public Texture2D? Metalness;
+            public Texture2D Color = null!, Normal = null!, Mask = null!;
+            /// <summary>The set has a metalness map (packed into <see cref="Mask"/> red); otherwise red is 0.</summary>
+            public bool Metallic;
             /// <summary>World metres one texture repeat covers.</summary>
             public float TileMeters;
             /// <summary>Smoothness scale applied to (1 - roughness map).</summary>
@@ -113,9 +117,9 @@ namespace Shooter.Presentation.Rendering
                 {
                     Role = s.role, Set = s.set, TileMeters = s.tileMeters, Smoothness = s.smoothness,
                     MeanLinear = new Color(s.meanLinear[0], s.meanLinear[1], s.meanLinear[2], 1f),
-                    Color = Texture(prefix + "Color"), Normal = Texture(prefix + "NormalGL"),
-                    Occlusion = Texture(prefix + "AmbientOcclusion"), Roughness = Texture(prefix + "Roughness"),
-                    Metalness = s.metalnessMap ? Texture(prefix + "Metalness") : null
+                    // ADR-139: the roughness file imports as the packed Lit mask (EnvironmentArtPostprocessor).
+                    Color = Texture(prefix + "Color"), Normal = Texture(prefix + "NormalGL"), Mask = Texture(prefix + "Roughness"),
+                    Metallic = s.metalnessMap
                 });
             }
             foreach (string role in Roles)
@@ -137,6 +141,18 @@ namespace Shooter.Presentation.Rendering
                 });
             }
             return new EnvironmentArtCatalog { Surfaces = surfaces, Skies = skies };
+        }
+
+        /// <summary>
+        /// ADR-139: sets every surface texture's anisotropic level (the tier's <c>PostProcessingTier.AnisoLevel</c>: 2 on
+        /// Low, where per-texture anisotropy applies; Balanced/High force their own minimum).
+        /// </summary>
+        public void ApplyAnisotropy(int level)
+        {
+            foreach (var surface in Surfaces.Values)
+            {
+                surface.Color.anisoLevel = level; surface.Normal.anisoLevel = level; surface.Mask.anisoLevel = level;
+            }
         }
 
         private static Texture2D Texture(string resource) =>

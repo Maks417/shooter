@@ -185,11 +185,7 @@ Shader "Shooter/MapSurface"
 
                 SurfaceData surfaceData;
                 InitializeStandardLitSurfaceData(input.uv, surfaceData);
-                // ADR-135: licensed PBR sets carry a separate roughness map. It rides in Lit's _SpecGlossMap slot (unused in
-                // the metallic workflow), switched on by _ClearCoatMask (unused without _CLEARCOAT), so the Lit per-material
-                // CBUFFER and the SRP Batcher are unchanged. Uniform branch: procedural surfaces never sample it.
-                if (_ClearCoatMask > 0.5)
-                    surfaceData.smoothness = (1.0h - SAMPLE_TEXTURE2D(_SpecGlossMap, sampler_SpecGlossMap, input.uv).g) * _Smoothness;
+                // ADR-139: licensed PBR sets use the same packed Lit mask as the procedural surfaces (smoothness in alpha).
 
                 bool actor = ShooterIsActor();
                 half ao = actor ? ShooterActorAo() : ShooterAmbientOcclusion(input.positionWS, normalize(input.normalWS));

@@ -14,6 +14,7 @@ The reference machine is a Ryzen 5 4600H with integrated Radeon, 16 GB DDR4-3200
 | MSAA / post | Off, FXAA; simple grade | 2×, HDR grade, bloom | 4×, HDR grade, bloom |
 | AO / SSR / volumetrics | Off | SSAO half resolution | SSAO full resolution; SSR and volumetrics not used |
 | Texture layers | 256 typical, 512 hero | 512 | 1024 hero |
+| Licensed map surfaces | 512 px, anisotropy 2× ([ADR-139](decisions.md#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit)) | 1024 px, 8× | 1024 px, 16× |
 | Anisotropy | 2× | 8× | 16× |
 | Geometry / rig | Aggressive LOD, ≤4 weights/vertex | More near detail | More near detail |
 | Map solids renderers | One ([ADR-138](decisions.md#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground)) | Four probe quadrants | Four probe quadrants |

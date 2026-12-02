@@ -2,6 +2,32 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-139 licensed surfaces on Low — 2026-12-02
+
+Owner request: next ADR-136 backlog item, the Low cost of the licensed surfaces. Recorded in [ADR-139](../../decisions.md#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit); source is on top of `9191739` (ADR-138).
+
+**Generator and import:** `ShooterBuild.InitializeFoundation` PASS (`m0-foundation/9191739…/initialize-foundation-20261202T132652125Z-514de457`). It also re-imported the environment art under importer version 2. Kept:
+- `QualitySettings.asset` (the `EnvironmentArt` group and its per-tier settings);
+- `provenance.json`;
+- the 21 surface `.meta` files (anisotropy 2, mipmap limit group, BC7 and grey alpha for the masks, 32 px for occlusion and metalness).
+
+The editor's unrelated `QualitySettings.asset` churn (current tier, High MSAA mirror) was not kept.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Unity EditMode 136/136 (`tests-editmode-20261202T133619067Z-7a4a1eb1`), including:
+  - the packed mask read back through the GPU against the pinned JPGs (concrete and painted metal; occlusion, smoothness and metalness means within 0.02);
+  - `activeMipmapLimit` of 1 on Low and 0 on Balanced/High;
+  - anisotropy applied per tier.
+- Unity PlayMode 39/39 (`tests-playmode-20261202T134049895Z-82605b7b`). `Test-SourceProvenance.ps1` PASS.
+- `Capture-Maps.ps1` PASS. Review sets are kept outside the pruned run folders: `Artifacts/visual-design/adr-139-low-textures/before/` (source `9191739`) and `Artifacts/visual-design/adr-139-low-textures/after/`, each with its capture log. The Low views are visually unchanged at 720p.
+- IL2CPP client build PASS (`build-client-20261202T134325997Z-5be4c2ea`); no tracked file changed.
+- Map-load smoke PASS (`smoke-client-20261202T134526057Z-bd03350d`), all three maps.
+
+**Pending / NotClaimed:**
+- an owner visual review at Low and High;
+- the reference-laptop GPU cost and texture memory (the 29 → 21 / 5 MB figures are estimates by format);
+- a delivery and installer of this source.
+
 ## ADR-138 map solids quadrant split — 2026-12-02
 
 Owner request: next ADR-136 backlog item, chunk the map for per-region probes and culling. Recorded in [ADR-138](../../decisions.md#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground); source is on top of `fb910f7`.
@@ -19,7 +45,7 @@ Owner request: next ADR-136 backlog item, chunk the map for per-region probes an
 - `MapSolidsQuadrantsTests` 6/6; `Test-Simulation.ps1` 781 PASS; `Test-All.ps1` PASS (Contracts, Generation, Simulation, Game); `verify_asmdef_graph.py` PASS.
 - Unity EditMode 134/134 (`tests-editmode-20261202T130304806Z-562200b9`), including the new quadrant install test at Low and High. PlayMode 39/39 (`tests-playmode-20261202T130932944Z-073a0bbe`).
 - `Test-SourceProvenance.ps1` PASS.
-- `Capture-Maps.ps1` PASS (`Artifacts/m0-foundation/fb910f7…/capture-maps-20261202T130803846Z-60f92183`). The same 24 views from `fb910f7`, with their draw/probe log, are in `before-fb910f7/`. The probe and draw numbers are in the ADR. Reviewed: no seam along X = 0 or Z = 0; the High surfaces otherwise match.
+- `Capture-Maps.ps1` PASS (`Artifacts/m0-foundation/fb910f7…/capture-maps-20261202T130803846Z-60f92183`). **Correction:** the run, including its `before-fb910f7/` set, was later deleted by the wrapper's superseded-run pruning. The probe and draw numbers above are the surviving record. The same 24 views from `fb910f7`, with their draw/probe log, are in `before-fb910f7/`. The probe and draw numbers are in the ADR. Reviewed: no seam along X = 0 or Z = 0; the High surfaces otherwise match.
 - IL2CPP client build PASS (`build-client-20261202T131652188Z-ab3dd38a`); no tracked file changed.
 - Map-load smoke PASS (`smoke-client-20261202T131803583Z-ba1001be`): all three maps at Low with `solidsRenderers=1`, NavMesh prebuilt.
 - The same player at High, each map loaded through the diagnostic TDM path: `solidsRenderers=4` and `probes=5` on all three. The run then stops at the benchmark's Low-only reference check, as designed.
@@ -49,7 +75,7 @@ Owner request: start on the first ADR-136 backlog item. Recorded in [ADR-137](..
 - Unity EditMode 133/133 (`m0-foundation/98e364e…/tests-editmode-20261202T122615707Z-92bebe51`), including the three new `EnvironmentArtTests`. An earlier run failed `MapFogFadesIntoThePhotoHorizon` on the read-back factor above.
 - Unity PlayMode 39/39 (`tests-playmode-20261202T123347975Z-8c6847b5`).
 - `Test-SourceProvenance.ps1` PASS.
-- `Capture-Maps.ps1` PASS, 24 captures (`capture-maps-20261202T123204286Z-039415de/captures`). The same views from `98e364e` are kept beside them in `before-98e364e/`. Reviewed:
+- `Capture-Maps.ps1` PASS, 24 captures (`capture-maps-20261202T123204286Z-039415de/captures`). **Correction:** the run, including its `before-98e364e/` set, was later deleted by the wrapper's superseded-run pruning. Review sets from ADR-139 on are kept under `Artifacts/visual-design/`. The same views from `98e364e` are kept beside them in `before-98e364e/`. Reviewed:
   - Harbour shaded walls lose the amber cast;
   - Harbour and Old Town distant buildings fade into the visible horizon, not a brighter haze;
   - the Oil Depot ground haze is warmer.

@@ -188,6 +188,9 @@ public static class ShooterBuild
         }
         quality.FindProperty("m_CurrentQuality").intValue = 0; quality.ApplyModifiedPropertiesWithoutUndo();
         var pipelines = new UniversalRenderPipelineAsset[3];
+        // ADR-139: the licensed environment surfaces are a mipmap limit group, one level down (512 px) on Low only.
+        string environmentGroup = Shooter.Build.EnvironmentArtPostprocessor.MipmapLimitGroup;
+        if (!TextureMipmapLimitGroups.HasGroup(environmentGroup)) TextureMipmapLimitGroups.CreateGroup(environmentGroup);
         for (int i = 0; i < 3; i++)
         {
             string path = settings + "/" + names[i] + ".asset";
@@ -223,6 +226,10 @@ public static class ShooterBuild
             // ADR-136: the map probes are realtime ViaScripting probes rendered once at install (ADR-134); with this off
             // the engine skips them. They never update per frame, so every tier can keep them.
             QualitySettings.realtimeReflectionProbes = true;
+            QualitySettings.SetTextureMipmapLimitSettings(environmentGroup, new TextureMipmapLimitSettings
+            {
+                limitBiasMode = TextureMipmapLimitBiasMode.OverrideGlobalLimit, limitBias = EnvironmentArtMipmapLimit[i]
+            });
         }
         // ADR-136: fog is enabled only from script (GeneratedSky), and the code-owned Bootstrap scene has fog off, so
         // automatic stripping would drop the linear fog variants from the player. Keep exactly the linear mode in use.
@@ -293,6 +300,8 @@ public static class ShooterBuild
     internal static readonly float[] ProfileShadowDistance = { 50, 80, 100 }; // ADR-116: Low 40 -> 50 m
     internal static readonly int[] ProfileCascades = { 2, 3, 3 };
     internal static readonly int[] ProfileShadowmap = { 2048, 2048, 4096 }; // ADR-116: Low 1024 -> 2048
+    /// <summary>ADR-139: mip levels dropped from the licensed environment surfaces per tier (Low 1024 -> 512 px).</summary>
+    internal static readonly int[] EnvironmentArtMipmapLimit = { 1, 0, 0 };
 
     internal static Texture2D BakeOrderedDither(string path, int size)
     {

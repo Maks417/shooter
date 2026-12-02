@@ -18,9 +18,10 @@ namespace Shooter.Tests
             {
                 Assert.That(catalog.Surfaces.TryGetValue(role, out var set), Is.True, role);
                 Assert.That(set!.Color.width, Is.EqualTo(1024), role);
-                Assert.That(set.Normal, Is.Not.Null); Assert.That(set.Occlusion, Is.Not.Null); Assert.That(set.Roughness, Is.Not.Null);
+                Assert.That(set.Normal, Is.Not.Null); Assert.That(set.Mask, Is.Not.Null);
+                Assert.That(set.Mask.format, Is.EqualTo(TextureFormat.BC7), role + ": the packed mask keeps smoothness in alpha");
             }
-            Assert.That(catalog.Surfaces["cover"].Metalness, Is.Not.Null, "Painted metal keeps its metalness map.");
+            Assert.That(catalog.Surfaces["cover"].Metallic, Is.True, "Painted metal packs its metalness map.");
             foreach (string preset in new[] { "compound", "dusty-yard", "petroleum" })
             {
                 Assert.That(catalog.Skies.TryGetValue(preset, out var sky), Is.True, preset);
@@ -36,13 +37,25 @@ namespace Shooter.Tests
         public void ImportSettingsAreCodeOwned()
         {
             const string root = "Assets/Shooter/Art/Environment/";
+            var sky = (TextureImporter)AssetImporter.GetAtPath(root + "polyhaven/Resources/EnvArt/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
             var color = (TextureImporter)AssetImporter.GetAtPath(root + "ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_Color.jpg");
             Assert.That(color.sRGBTexture, Is.True); Assert.That(color.mipmapEnabled, Is.True); Assert.That(color.isReadable, Is.False);
             var normal = (TextureImporter)AssetImporter.GetAtPath(root + "ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_NormalGL.jpg");
             Assert.That(normal.textureType, Is.EqualTo(TextureImporterType.NormalMap));
             var rough = (TextureImporter)AssetImporter.GetAtPath(root + "ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_Roughness.jpg");
             Assert.That(rough.sRGBTexture, Is.False);
-            var sky = (TextureImporter)AssetImporter.GetAtPath(root + "polyhaven/Resources/EnvArt/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
+            // ADR-139: the roughness file imports as the packed mask; the occlusion/metalness imports are placeholders.
+            Assert.That(rough.alphaSource, Is.EqualTo(TextureImporterAlphaSource.FromGrayScale));
+            Assert.That(rough.GetDefaultPlatformTextureSettings().format, Is.EqualTo(TextureImporterFormat.BC7));
+            var occlusion = (TextureImporter)AssetImporter.GetAtPath(root + "ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_AmbientOcclusion.jpg");
+            Assert.That(occlusion.maxTextureSize, Is.EqualTo(32));
+            foreach (var surface in new[] { color, normal, rough })
+            {
+                Assert.That(surface.mipmapLimitGroupName, Is.EqualTo("EnvironmentArt"));
+                Assert.That(surface.ignoreMipmapLimit, Is.False);
+                Assert.That(surface.anisoLevel, Is.EqualTo(2), "Low's level; ProductMapView applies the tier's at runtime.");
+            }
+            Assert.That(sky.mipmapLimitGroupName, Is.Empty, "Skies keep their 512 px faces on every tier.");
             Assert.That(sky.textureShape, Is.EqualTo(TextureImporterShape.TextureCube));
             Assert.That(sky.generateCubemap, Is.EqualTo(TextureImporterGenerateCubemap.Cylindrical));
             Assert.That(sky.GetDefaultPlatformTextureSettings().format, Is.EqualTo(TextureImporterFormat.BC6H));
@@ -59,7 +72,7 @@ namespace Shooter.Tests
         }
 
         [Test]
-        public void LicensedMaterialKeepsThePackagedKeywordSetAndRoughnessSwitch()
+        public void LicensedMaterialUsesThePackedMaskWithThePackagedKeywordSet()
         {
             var catalog = EnvironmentArtCatalog.Load();
             var shader = Shader.Find("Shooter/MapSurface");
@@ -70,8 +83,9 @@ namespace Shooter.Tests
                     new Color(.3f, .3f, .3f), owned.Add);
                 foreach (string keyword in new[] { "_NORMALMAP", "_OCCLUSIONMAP", "_METALLICSPECGLOSSMAP" })
                     Assert.That(m.IsKeywordEnabled(keyword), Is.True, keyword);
-                Assert.That(m.GetFloat("_ClearCoatMask"), Is.EqualTo(1f));
-                Assert.That(m.GetTexture("_SpecGlossMap"), Is.SameAs(catalog.Surfaces["concrete"].Roughness));
+                Assert.That(m.GetTexture("_OcclusionMap"), Is.SameAs(catalog.Surfaces["concrete"].Mask));
+                Assert.That(m.GetTexture("_MetallicGlossMap"), Is.SameAs(catalog.Surfaces["concrete"].Mask));
+                Assert.That(m.GetFloat("_ClearCoatMask"), Is.EqualTo(0f), "No separate roughness map any more.");
                 Assert.That(m.GetTextureScale("_BaseMap").x, Is.EqualTo(1f / catalog.Surfaces["concrete"].TileMeters).Within(1e-5f));
                 Assert.That(ProductSurfaceMaterial.MeanAlbedo(m), Is.EqualTo(catalog.Surfaces["concrete"].MeanLinear));
             }
@@ -105,6 +119,86 @@ namespace Shooter.Tests
                 }
             }
             finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
+        /// <summary>Mean of one channel of a texture as the GPU samples it, through a 64 x 64 blit (mip-averaged).</summary>
+        private static Color GpuMean(Texture texture)
+        {
+            var rt = RenderTexture.GetTemporary(64, 64, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var read = new Texture2D(64, 64, TextureFormat.RGBA32, false, true);
+            var previous = RenderTexture.active;
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                read.ReadPixels(new Rect(0, 0, 64, 64), 0, 0); read.Apply();
+                Color sum = Color.clear; var pixels = read.GetPixels();
+                foreach (var p in pixels) sum += p;
+                return sum / pixels.Length;
+            }
+            finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rt); Object.DestroyImmediate(read); }
+        }
+
+        /// <summary>Mean green of a pinned JPG decoded from disk, 0..1.</summary>
+        private static float DiskMean(string path)
+        {
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            try
+            {
+                Assert.That(t.LoadImage(System.IO.File.ReadAllBytes(path)), Is.True, path);
+                double sum = 0; foreach (var p in t.GetPixels32()) sum += p.g;
+                return (float)(sum / (t.width * t.height) / 255.0);
+            }
+            finally { Object.DestroyImmediate(t); }
+        }
+
+        [Test]
+        public void LowDropsTheLicensedSurfacesToHalfSizeAndTiersSetAnisotropy()
+        {
+            // ADR-139: the EnvironmentArt mipmap limit group is one level on Low (1024 -> 512 px), none above; skies are not in it.
+            var catalog = EnvironmentArtCatalog.Load();
+            var concrete = catalog.Surfaces["concrete"];
+            int previous = QualitySettings.GetQualityLevel();
+            try
+            {
+                foreach (int level in new[] { 0, 1, 2 })
+                {
+                    QualitySettings.SetQualityLevel(level, false);
+                    foreach (var texture in new[] { concrete.Color, concrete.Normal, concrete.Mask })
+                    {
+                        Assert.That(texture.mipmapLimitGroup, Is.EqualTo("EnvironmentArt"), texture.name);
+                        Assert.That(texture.activeMipmapLimit, Is.EqualTo(level == 0 ? 1 : 0), texture.name + " at tier " + level);
+                    }
+                }
+                catalog.ApplyAnisotropy(2);
+                Assert.That(concrete.Color.anisoLevel, Is.EqualTo(2));
+                catalog.ApplyAnisotropy(16);
+                Assert.That(concrete.Mask.anisoLevel, Is.EqualTo(16));
+            }
+            finally
+            {
+                QualitySettings.SetQualityLevel(previous, false);
+                catalog.ApplyAnisotropy(2);
+            }
+        }
+
+        [Test]
+        public void PackedMaskCarriesMetalOcclusionAndSmoothnessFromThePinnedFiles()
+        {
+            // ADR-139: R metallic, G occlusion, A 1 - roughness, built at import from the set's unchanged pinned files.
+            var catalog = EnvironmentArtCatalog.Load();
+            const string root = "Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/";
+            foreach (var (role, set) in new[] { ("concrete", "Concrete042A"), ("cover", "PaintedMetal012") })
+            {
+                string prefix = root + set + "/" + set + "_1K-JPG_";
+                Color mask = GpuMean(catalog.Surfaces[role].Mask);
+                Assert.That(mask.g, Is.EqualTo(DiskMean(prefix + "AmbientOcclusion.jpg")).Within(.02f), set + " occlusion");
+                Assert.That(mask.a, Is.EqualTo(1f - DiskMean(prefix + "Roughness.jpg")).Within(.02f), set + " smoothness");
+                if (catalog.Surfaces[role].Metallic)
+                    Assert.That(mask.r, Is.EqualTo(DiskMean(prefix + "Metalness.jpg")).Within(.02f), set + " metalness");
+                else
+                    Assert.That(mask.r, Is.LessThan(.01f), set + " is not metal");
+            }
         }
 
         private static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;

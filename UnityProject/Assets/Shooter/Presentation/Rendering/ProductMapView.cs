@@ -82,6 +82,23 @@ namespace Shooter.Presentation.Rendering
         public bool IsInstalled => solidCount > 0;
         public bool VisualsBound => visualsBound;
 
+        private int licensedAnisoLevel = -1;
+        /// <summary>ADR-139: the licensed surfaces' anisotropy follows the active tier (2 / 8 / 16).</summary>
+        private void ApplyLicensedAnisotropy(EnvironmentArtCatalog catalog)
+        {
+            int level = ProductPostProcessing.CurrentTier.AnisoLevel;
+            if (level == licensedAnisoLevel) return;
+            catalog.ApplyAnisotropy(level);
+            licensedAnisoLevel = level;
+        }
+
+        private void LateUpdate()
+        {
+            // A tier change in Settings re-applies post-processing first; follow it with the surfaces' anisotropy.
+            if (visualsBound && UseLicensedSurfaces && ProductPostProcessing.CurrentTier.AnisoLevel != licensedAnisoLevel)
+                ApplyLicensedAnisotropy(EnvironmentArtCatalog.Load());
+        }
+
         public static ProductMapView Create(Transform parent)
         {
             var root = new GameObject("Product map view").AddComponent<ProductMapView>();
@@ -456,6 +473,7 @@ namespace Shooter.Presentation.Rendering
         {
             if (!UseLicensedSurfaces) return FromPackaged(visuals, path, label, response, tileRepeats);
             var catalog = EnvironmentArtCatalog.Load();
+            ApplyLicensedAnisotropy(catalog);
             if (!catalog.Surfaces.TryGetValue(role, out var set))
                 throw new InvalidOperationException("ADR-135 environment art has no surface for role " + role + "; no procedural fallback.");
             var palette = ProductSurfaceMaterial.MeanLinearAlbedo(DecodedPlane(visuals, path));

@@ -151,6 +151,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-136](#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke) | Accepted | round review fixes: accent colour space, realtime probes, kept fog variants and a map-load smoke | fixes ADR-134/135 integration; generated settings |
 | [ADR-137](#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo) | Accepted | HDRI sky ambient and fog from the photo | presentation only; measured sky data in the ADR-135 catalog |
 | [ADR-138](#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground) | Accepted | map solids split into probe quadrants on Balanced/High, and shadowless ground | presentation only; Low unchanged |
+| [ADR-139](#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit) | Accepted | licensed surfaces on Low: packed Lit mask, tier anisotropy and a 512 px Low mip limit | amends ADR-135 import and material; generated settings |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2453,3 +2454,35 @@ Date 2026-12-02. **Context.** Owner request, second item of the ADR-136 review b
 Rollback: make `UsesQuadrantProbes` false for the split (Split skipped) and restore shadow casting in `Place`.
 
 Regression tests: `MapSolidsQuadrantsTests` (pure: all three maps keep their area per material and stay inside their quadrants; clipping, attributes, winding, shared cuts), `ProductViewBindingTests.ProductMapView_SplitsSolidsIntoProbeQuadrantsOnlyWhereTheTierHasQuadrantProbes` (Low 1 renderer; High 4 renderers, each blending its own quadrant probe first), and the updated `ProductSurfaceMaterialTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-138-map-solids-quadrant-split--2026-12-02).
+
+## ADR-139 — Accepted: licensed surfaces on Low: packed Lit mask, tier anisotropy and a 512 px Low mip limit
+
+Date 2026-12-02. **Context.** Owner request, third item of the ADR-136 review backlog. ADR-135's licensed surfaces broke the Low budget in `performance.md` (texture layers 256–512 px, anisotropy 2×):
+- each map pixel sampled five distinct 1K textures: colour, normal, occlusion, metalness or a 4 × 4 stand-in, and roughness through the `_SpecGlossMap`/`_ClearCoatMask` switch. The packaged procedural triplets sampled three;
+- occlusion, roughness and metalness each imported as a full BC7 texture;
+- the import set anisotropy 8×, and Low (per-texture anisotropy) kept it;
+- every tier loaded the full 1024 px mips.
+
+**Decision.**
+- **Packed Lit mask at import (amends ADR-135).** `EnvironmentArtPostprocessor` (version 2) imports each set's `_Roughness.jpg` as the URP Lit mask:
+  - R metallic, G occlusion, B 0, A smoothness = 255 − roughness, in BC7;
+  - every mip is the 2 × 2 box average of the packed level above;
+  - the packer decodes the set's pinned occlusion and metalness JPGs from disk and declares them import dependencies. The pinned files and `art-sources.json` are unchanged;
+  - the occlusion and metalness files now import as 32 px placeholders that the player never loads.
+
+  `ProductSurfaceMaterial.CreateLicensed` binds the mask as both `_OcclusionMap` and `_MetallicGlossMap`. That is the layout and keyword set of the packaged surfaces, so the `MapSurface` roughness branch and the non-metal stand-in are gone. Each pixel now reads three distinct surface textures, with the mask sampled twice.
+- **Tier anisotropy.** Surface textures import at 2×. `ProductMapView` sets the tier's `PostProcessingTier.AnisoLevel` (2 / 8 / 16) on the licensed textures at bind and again when the tier changes (`EnvironmentArtCatalog.ApplyAnisotropy`).
+- **Low mip limit.** The surface textures join the `EnvironmentArt` texture mipmap limit group. `ShooterBuild.InitializeFoundation` sets it to override with one dropped level on Low (1024 → 512 px) and none on Balanced/High. Skies are not in the group.
+
+**Estimated GPU memory (by format: BC7/BC5 at 1 byte per texel with mips; not measured).** The licensed surface textures drop from about 29 MB (21 textures) to 21 MB on Balanced/High and 5 MB on Low (15 textures).
+
+**Not changed.** Normal maps, the triplanar detail normal, tile sizes, tints and smoothness scales; skies; procedural packaged surfaces; content and locks.
+
+**Consequences.**
+- Low reads half-resolution surfaces. In the 720p map captures the change is not visible: the near walls and ground already sample below the top mip.
+- Masks are BC7-compressed once, not three times, so occlusion and roughness detail can differ slightly. `PackedMaskCarriesMetalOcclusionAndSmoothnessFromThePinnedFiles` checks the means against the pinned files within 0.02.
+- Pending: owner visual review; reference-laptop GPU cost and memory.
+
+Rollback: importer version 1 (separate maps, anisotropy 8), restore the `_SpecGlossMap` branch and the stand-in, and remove the mipmap limit group from the generator.
+
+Regression tests: `EnvironmentArtTests` (packed mask against the pinned files, import settings, mip limit per tier and anisotropy, material keyword set) and `FoundationEditorTests` (generated group settings). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-139-licensed-surfaces-on-low--2026-12-02).
