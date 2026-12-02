@@ -45,7 +45,11 @@ namespace Shooter.Tests
                 Assert.That(asset.msaaSampleCount, Is.EqualTo(msaa[i]));
                 Assert.That(asset.supportsSoftShadows, Is.True, "ADR-116: every tier renders soft sun shadows");
                 int previousTier = QualitySettings.GetQualityLevel();
-                try { QualitySettings.SetQualityLevel(i, false); Assert.That(QualitySettings.renderPipeline, Is.EqualTo(asset)); }
+                try
+                {
+                    QualitySettings.SetQualityLevel(i, false); Assert.That(QualitySettings.renderPipeline, Is.EqualTo(asset));
+                    Assert.That(QualitySettings.realtimeReflectionProbes, Is.True, "ADR-136: the install-time map probes need realtime probes on every tier");
+                }
                 finally { QualitySettings.SetQualityLevel(previousTier, false); }
                 var serialized = new SerializedObject(asset);
                 Assert.That(AssetDatabase.GetAssetPath(serialized.FindProperty("m_Textures.blueNoise64LTex").objectReferenceValue), Is.EqualTo("Assets/Shooter/Settings/OrderedDither64.asset"));
@@ -59,6 +63,16 @@ namespace Shooter.Tests
                 Assert.That(ssao.Length == 1 && ssao[0].isActive, Is.EqualTo(i > 0), "SSAO only on Balanced and High");
                 if (ssao.Length == 1) Assert.That(new SerializedObject(ssao[0]).FindProperty("m_Settings.AOMethod").enumValueIndex, Is.EqualTo(1), "InterleavedGradient needs no stock noise images");
             }
+        }
+
+        [Test] public void PlayerKeepsTheLinearFogVariantsTheScriptedSkyUses()
+        {
+            // ADR-136: automatic stripping reads fog from the build scenes, and the code-owned Bootstrap scene has none.
+            var graphics = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+            Assert.That(graphics.FindProperty("m_FogStripping").intValue, Is.EqualTo(1), "Custom fog stripping");
+            Assert.That(graphics.FindProperty("m_FogKeepLinear").boolValue, Is.True);
+            Assert.That(graphics.FindProperty("m_FogKeepExp").boolValue, Is.False);
+            Assert.That(graphics.FindProperty("m_FogKeepExp2").boolValue, Is.False);
         }
 
         [Test] public void PostProcessDataReferencesOnlyGeneratedTextures()

@@ -148,6 +148,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-133](#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar) | Accepted | pre-built content: prebuilt NavMesh install data, block-compressed map surfaces and a presentation-features sidecar | amends ADR-035 (derived NavMesh cache) and the content format (block planes) |
 | [ADR-134](#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes) | Accepted | procedural visual uplift: lit fogged decals and particles, HDR sun disc, sky ambient and quadrant reflection probes | presentation only; Balanced/High probe blending |
 | [ADR-135](#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies) | Accepted | licensed CC0 environment surfaces and HDRI skies | third ADR-124 art-track application; amends vision R02 |
+| [ADR-136](#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke) | Accepted | round review fixes: accent colour space, realtime probes, kept fog variants and a map-load smoke | fixes ADR-134/135 integration; generated settings |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2345,3 +2346,36 @@ Regression tests:
 - `FoundationEditorTests`: pinned-only art.
 
 Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-135-licensed-cc0-environment-art--2026-12-02).
+
+## ADR-136 — Accepted: round review fixes: accent colour space, realtime probes, kept fog variants and a map-load smoke
+
+Date 2026-12-02. **Context.** Owner request: check what the ADR-131–135 round missed. A code review of the five changes found three defects that the editor evidence could not show, plus a delivery check that could not see a silent fallback:
+- `ProductSurfaceMaterial.ArchitecturalAccents` wrote the linear `AccentTint` ratio straight into the sRGB `_BaseColor` property of a Linear-space project. Over ADR-135's PaintedMetal012 (mean 0.68), depot blue rendered roughly 10× too dark; over Concrete042A (mean 0.12), the footing rendered about 3× too bright. `LicensedTint` already converted with `.gamma`.
+- `realtimeReflectionProbes` was off on all three tiers, but every map probe (the central one and ADR-134's quadrants) is a realtime probe rendered once by script, which that setting can disable. Whether earlier players rendered them was not measured.
+- Fog stripping was Automatic, and the only build scene (the code-owned `Bootstrap.unity`) has fog off; fog is enabled only from script (`GeneratedSky`). Automatic stripping can therefore drop the linear fog variants of MapSurface, the ADR-134 decals and particles from the player while editor captures still show fog.
+- `Smoke.ps1` never loaded a product map, so a runtime NavMesh fallback (`source=runtime`, 5.7–6.4 s per load in the editor) or a broken licensed sky or surface passed delivery.
+
+**Decision.**
+- **Accent colour space.** `ArchitecturalAccents` writes `AccentTint(...).gamma`, so each accent renders its ADR-116 linear target over whatever set or plane it tints. `AccentTint` itself stays a linear multiplier.
+- **Generated settings** (`ShooterBuild.InitializeFoundation`, regenerated; provenance refreshed):
+  - `QualitySettings.realtimeReflectionProbes = true` on every tier. The probes still render only once at map install (`ViaScripting`), so there is no per-frame cost.
+  - Fog stripping Custom, keeping Linear only (the only fog mode the game sets), not Exp or Exp2.
+  - `Balanced.asset` and `High.asset` carry URP's build-time prefilter values for probe blending and box projection (keep). They were stale from ADR-134, so every player build rewrote them.
+- **Map environment line.** `ProductMapView` logs `SHOOTER_MAP_ENVIRONMENT map=… sky=… surfaces=… probes=… realtimeProbes=… fog=…` after install.
+- **Map-load smoke.** `Smoke.ps1 -MapCacheRoot` also runs a short diagnostic `TDM-5v5` load of each map (Old Town, Harbour, Oil Depot) and fails when:
+  - the player reports `SHOOTER_FAILURE` or does not complete the run;
+  - the cache ships `nav-install` but a map's `navmesh-install` line is not `source=prebuilt`;
+  - the environment line is not `sky=licensed surfaces=licensed realtimeProbes=on fog=Linear` with at least one probe.
+  
+  `Deliver.ps1` passes the native cache. Without `-MapCacheRoot` the smoke is unchanged.
+
+**Not changed.** C0, Game-v1, content, packages and locks. The rest of the review (HDRI-derived ambient and fog, chunked map mesh for per-region probes and culling, a packed licensed mask and a Low texture tier, AI ray budgets, HUD draws, the match-long event key set, shader warm-up) is recorded as remaining work in [next playable build](next-playable-build.md), to be measured first.
+
+**Consequences.**
+- Accent paint changes colour on every map: the owner's visual review must use this source.
+- Players keep the linear fog variants (more shader variants, fewer than the Automatic set that kept Exp/Exp2 when a scene had fog).
+- A delivery now fails on a NavMesh fallback instead of shipping a multi-second load.
+
+Rollback: write the raw `AccentTint`; set `realtimeReflectionProbes` false and Automatic fog stripping in the generator and regenerate; call `Smoke.ps1` without `-MapCacheRoot`.
+
+Regression tests: `EnvironmentArtTests.AccentPaintsRenderTheirLinearTargetsOverLicensedSets`, `FoundationEditorTests` (realtime probes per tier, `PlayerKeepsTheLinearFogVariantsTheScriptedSkyUses`), `Tools/test_smoke.ps1` (11 map-stage cases). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-136-round-review-fixes--2026-12-02).

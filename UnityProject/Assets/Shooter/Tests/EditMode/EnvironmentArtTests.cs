@@ -78,6 +78,35 @@ namespace Shooter.Tests
         }
 
         [Test]
+        public void AccentPaintsRenderTheirLinearTargetsOverLicensedSets()
+        {
+            // _BaseColor is sRGB: a linear accent tint written unconverted rendered depot blue ~10x too dark over
+            // PaintedMetal012 (mean 0.68) and concrete footing ~3x too bright over Concrete042A (mean 0.12).
+            var catalog = EnvironmentArtCatalog.Load();
+            var shader = Shader.Find("Shooter/MapSurface");
+            var owned = new System.Collections.Generic.List<Object>();
+            try
+            {
+                var metal = ProductSurfaceMaterial.CreateLicensed(shader, catalog.Surfaces["cover"], "metal", ProductSurfaceResponse.CoverMetal,
+                    new Color(.3f, .3f, .3f), owned.Add);
+                var concrete = ProductSurfaceMaterial.CreateLicensed(shader, catalog.Surfaces["concrete"], "concrete", ProductSurfaceResponse.Concrete,
+                    new Color(.3f, .3f, .3f), owned.Add);
+                var accents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add);
+                var sources = new[] { metal, metal, concrete, metal, metal };
+                for (int i = 0; i < accents.Length; i++)
+                {
+                    Color mean = ProductSurfaceMaterial.MeanAlbedo(sources[i]);
+                    Color tint = accents[i].GetColor("_BaseColor").linear;
+                    Color target = ProductSurfaceMaterial.AccentTargets[i];
+                    Assert.That(mean.r * tint.r, Is.EqualTo(target.r).Within(.01f), accents[i].name + " red");
+                    Assert.That(mean.g * tint.g, Is.EqualTo(target.g).Within(.01f), accents[i].name + " green");
+                    Assert.That(mean.b * tint.b, Is.EqualTo(target.b).Within(.01f), accents[i].name + " blue");
+                }
+            }
+            finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
+        [Test]
         public void SunDirectionFollowsTheLatLongLayout()
         {
             // Image centre is world +Z at the horizon and U turns toward +X (calibrated by ShooterMapCapture.SunProbe).

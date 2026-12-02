@@ -10,7 +10,7 @@ param(
 )
 # The AGENTS.md delivery sequence with no manual run-folder copying:
 #   Compile-GameContent -Native -AndBuildClient  (one editor session: nav bake + IL2CPP client build)
-#   Smoke -> Package-Release -RequireNativeNav -> Build-Installer (only with -ReleaseVersion)
+#   Smoke (with product map loads) -> Package-Release -RequireNativeNav -> Build-Installer (only with -ReleaseVersion)
 # Every step is the normal wrapper with its own evidence folder and checks; this script only passes paths along and
 # writes Artifacts/m11-playable-release/<commit>/deliver-<id>/deliver.json with each step's folder, result and duration.
 $ErrorActionPreference = 'Stop'
@@ -49,9 +49,11 @@ try {
     $report.contentRunDirectory = $contentRun
     $report.buildRunDirectory = $buildRun
 
-    Invoke-Step 'smoke' 'Smoke.ps1' @{ BuildRunDirectory = $buildRun }
+    $nativeCache = Join-Path $repoRoot 'Artifacts/map-packages-native'
+    # ADR-136: smoke loads every product map from the native cache and fails on a runtime NavMesh fallback.
+    Invoke-Step 'smoke' 'Smoke.ps1' @{ BuildRunDirectory = $buildRun; MapCacheRoot = $nativeCache }
 
-    $packageArgs = @{ ClientBuildRunDirectory = $buildRun; MapCacheRoot = (Join-Path $repoRoot 'Artifacts/map-packages-native'); RequireNativeNav = $true; Zip = [bool]$Zip }
+    $packageArgs = @{ ClientBuildRunDirectory = $buildRun; MapCacheRoot = $nativeCache; RequireNativeNav = $true; Zip = [bool]$Zip }
     if ($PreviousPackageDirectory) { $packageArgs.PreviousPackageDirectory = $PreviousPackageDirectory }
     Invoke-Step 'package' 'Package-Release.ps1' $packageArgs
     $report.packageDirectory = Get-NewestRun 'm11-playable-release' 'package'

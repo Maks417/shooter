@@ -186,6 +186,11 @@ namespace Shooter.Presentation.Rendering
                 quadrantProbes = GeneratedReflectionProbe.ApplyQuadrants(transform, PlayableHalfExtent, QuadrantProbeHeightMeters,
                     GeneratedReflectionProbe.ProductMapIntensity, QuadrantProbeResolution);
             Debug.Log("SHOOTER_PRODUCT_MAP_VIEW map=" + mapId + " solids=" + solidCount + " covers=" + coverCount + " packaged=1");
+            // ADR-136: release smoke reads this line; probes need realtime probes on (they otherwise never render).
+            Debug.Log("SHOOTER_MAP_ENVIRONMENT map=" + mapId + " sky=" + (sky.LicensedSky != null ? "licensed" : "numeric")
+                + " surfaces=" + (UseLicensedSurfaces ? "licensed" : "procedural") + " probes=" + (1 + quadrantProbes.Length)
+                + " realtimeProbes=" + (QualitySettings.realtimeReflectionProbes ? "on" : "off")
+                + " fog=" + (RenderSettings.fog ? RenderSettings.fogMode.ToString() : "off"));
         }
 
         private IEnumerable<int> BindVisualSteps(PackagedVisualPayloads visuals)

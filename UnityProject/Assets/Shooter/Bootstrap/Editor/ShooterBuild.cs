@@ -220,7 +220,18 @@ public static class ShooterBuild
             QualitySettings.vSyncCount = 0; QualitySettings.antiAliasing = 0; QualitySettings.skinWeights = SkinWeights.FourBones;
             QualitySettings.anisotropicFiltering = i == 0 ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             QualitySettings.asyncUploadTimeSlice = 2;
+            // ADR-136: the map probes are realtime ViaScripting probes rendered once at install (ADR-134); with this off
+            // the engine skips them. They never update per frame, so every tier can keep them.
+            QualitySettings.realtimeReflectionProbes = true;
         }
+        // ADR-136: fog is enabled only from script (GeneratedSky), and the code-owned Bootstrap scene has fog off, so
+        // automatic stripping would drop the linear fog variants from the player. Keep exactly the linear mode in use.
+        var graphics = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+        graphics.FindProperty("m_FogStripping").intValue = 1; // Custom
+        graphics.FindProperty("m_FogKeepLinear").boolValue = true;
+        graphics.FindProperty("m_FogKeepExp").boolValue = false;
+        graphics.FindProperty("m_FogKeepExp2").boolValue = false;
+        graphics.ApplyModifiedPropertiesWithoutUndo();
         GraphicsSettings.defaultRenderPipeline = pipelines[0];
         var runtimeTextures = GraphicsSettings.GetRenderPipelineSettings<UniversalRenderPipelineRuntimeTextures>();
         if (runtimeTextures == null) throw new InvalidOperationException("Locked URP runtime texture settings missing");

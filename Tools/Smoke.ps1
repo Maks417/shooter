@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$BuildRunDirectory, [ValidateRange(30,120)][int]$TimeoutSeconds = 45)
+param([Parameter(Mandatory)][string]$BuildRunDirectory, [ValidateRange(30,120)][int]$TimeoutSeconds = 45,
+    # ADR-136: with a map cache, each product map is also loaded in a short diagnostic TDM run, and the wrapper fails on
+    # a runtime NavMesh fallback (when the cache ships nav-install), a non-licensed sky or surface, realtime probes off or
+    # missing linear fog. Without it only the code-owned bootstrap scene is smoked.
+    [string]$MapCacheRoot = '', [ValidateRange(60,600)][int]$MapTimeoutSeconds = 180)
 . (Join-Path $PSScriptRoot 'Unity.Common.ps1')
 $unity = Get-ShooterUnity
 $buildRoot = (Resolve-Path -LiteralPath $BuildRunDirectory).Path
@@ -33,6 +37,46 @@ try {
     }
     if (!$ready -or $null -eq $completedTicks) { throw 'Player did not produce ready and successful smoke markers.' }
     $run.Report['completedTicks'] = $completedTicks
+    if ($MapCacheRoot) {
+        if ($manifest.target -cne 'Client') { throw 'Map smoke needs a client build.' }
+        $cache = (Resolve-Path -LiteralPath $MapCacheRoot).Path
+        $requirePrebuilt = Test-Path -LiteralPath (Join-Path $cache 'nav-install/nav-install.json') -PathType Leaf
+        $maps = [ordered]@{ 'training-compound' = 'TDM-5v5-v1'; 'depot-yard' = 'TDM-5v5-depot-v1'; 'oil-depot' = 'TDM-5v5-oil-v1' }
+        $mapReports = @()
+        foreach ($mapId in $maps.Keys) {
+            $mapOut = Join-Path $run.Path "map-$mapId"
+            $null = New-Item -ItemType Directory -Path $mapOut -Force
+            $mapLog = Join-Path $mapOut 'player.log'
+            $mapArguments = @('-force-d3d11','-logFile',$mapLog,'-shooterProfile','Low','-shooterBenchmark',$maps[$mapId],
+                '-shooterBenchmarkOutput',$mapOut,'-shooterBenchmarkDiagnostic','true','-shooterPreconditionSeconds','0',
+                '-shooterMapCache',$cache,'-shooterToolchainLock',(Join-Path (Get-ShooterRoot) 'toolchain-lock.json'))
+            Invoke-ShooterProcess -Executable $player -ProcessArguments $mapArguments -WorkingDirectory (Split-Path -Parent $player) -LogPath (Join-Path $mapOut 'process.log') -TimeoutSeconds $MapTimeoutSeconds
+            if (!(Test-Path -LiteralPath $mapLog -PathType Leaf)) { throw "Player produced no map smoke log for $mapId." }
+            $complete = $false; $navLines = @(); $environmentLines = @()
+            foreach ($line in (Get-Content -LiteralPath $mapLog)) {
+                if ($line.Contains('SHOOTER_FAILURE')) { throw "Player reported SHOOTER_FAILURE loading $mapId." }
+                if ($line.StartsWith('SHOOTER_BENCHMARK_COMPLETE ')) { $complete = $true }
+                if ($line.StartsWith("SHOOTER_LOAD_PHASE phase=navmesh-install map=$mapId ")) { $navLines += $line }
+                if ($line.StartsWith("SHOOTER_MAP_ENVIRONMENT map=$mapId ")) { $environmentLines += $line }
+            }
+            if (!$complete) { throw "Map smoke for $mapId did not complete its diagnostic run." }
+            if (!$navLines.Count) { throw "Map smoke for $mapId has no NavMesh install line." }
+            $navMs = @()
+            foreach ($line in $navLines) {
+                if ($line -cnotmatch ('^SHOOTER_LOAD_PHASE phase=navmesh-install map=' + [regex]::Escape($mapId) + ' polygons=[0-9]+ source=(prebuilt|runtime reason=\S+) ms=([0-9]+(\.[0-9]+)?)$')) { throw "Malformed NavMesh install line for ${mapId}: $line" }
+                if ($requirePrebuilt -and $Matches[1] -cne 'prebuilt') { throw "Map $mapId fell back to the runtime NavMesh build ($($Matches[1])) although the cache ships nav-install." }
+                $navMs += [double]$Matches[2]
+            }
+            if (!$environmentLines.Count) { throw "Map smoke for $mapId has no map environment line." }
+            foreach ($line in $environmentLines) {
+                if ($line -cnotmatch ('^SHOOTER_MAP_ENVIRONMENT map=' + [regex]::Escape($mapId) + ' sky=licensed surfaces=licensed probes=[1-9][0-9]* realtimeProbes=on fog=Linear$')) { throw "Map $mapId environment is not the product setup: $line" }
+            }
+            $mapReports += [ordered]@{ mapId = $mapId; workload = $maps[$mapId]; navInstallMs = $navMs; navSource = $(if ($requirePrebuilt) { 'prebuilt' } else { 'any' }) }
+        }
+        $run.Report['mapCacheRoot'] = $cache
+        $run.Report['requirePrebuiltNav'] = $requirePrebuilt
+        $run.Report['mapLoads'] = $mapReports
+    }
     if ($manifest.target -eq 'Server') {
         foreach ($assembly in @('Shooter.Presentation.dll','Shooter.Bootstrap.Client.dll')) {
             if (Test-Path -LiteralPath (Join-Path $buildRoot "player/Shooter_Data/Managed/$assembly")) { throw "Server includes client assembly: $assembly" }

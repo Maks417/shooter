@@ -22,7 +22,8 @@ namespace Shooter.Presentation.Rendering
             {
                 var material = new Material(source) { name = name };
                 own(material);
-                material.SetColor("_BaseColor", AccentTint(target, MeanAlbedo(source)));
+                // AccentTint is a linear multiplier; _BaseColor is an sRGB property that Unity linearises in a Linear project.
+                material.SetColor("_BaseColor", AccentTint(target, MeanAlbedo(source)).gamma);
                 return material;
             }
             return new[]

@@ -2,6 +2,40 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-136 round review fixes — 2026-12-02
+
+Owner request: check what the ADR-131–135 round missed and what to improve, by importance. Recorded in [ADR-136](../../decisions.md#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke); source is on top of `6082bc1` (ADR-135). The full prioritised backlog is in the ADR-136 row of the [status page](../../next-playable-build.md).
+
+**Found in code review and fixed:**
+- Accent paints wrote a linear tint into sRGB `_BaseColor`; now converted.
+- Realtime reflection probes were off on every tier although all map probes are realtime ViaScripting probes; now on.
+- Fog stripping was Automatic with a fog-less build scene; now Custom, keeping Linear only.
+- `Smoke.ps1` never loaded a product map; `-MapCacheRoot` now loads all three, and `Deliver.ps1` passes the native cache.
+
+**Generator runs:** `ShooterBuild.InitializeFoundation`, twice, PASS (final: `m0-foundation/6082bc1…/initialize-foundation-20261202T120902868Z-1194afcf`). Kept: `GraphicsSettings.asset` (fog stripping), `QualitySettings.asset` (`realtimeReflectionProbes` on three tiers), `Balanced.asset`/`High.asset` (see below) and `provenance.json`. The editor's unrelated `QualitySettings.asset` churn (current tier, High MSAA mirror) was not kept.
+
+**Also found: stale URP prefilter data.** The first client build rewrote `m_PrefilterReflectionProbeBlending` and `m_PrefilterReflectionProbeBoxProjection` from 1 (strip) to 0 (keep) in `Balanced.asset` and `High.asset`. ADR-134 turned probe blending and box projection on, but URP recomputes these prefilter fields only during a player build, so the committed assets still said strip, and every build would dirty provenance-tracked settings. The build itself used the recomputed values. The generator was rerun on the built state and provenance refreshed; a second client build then left the tree unchanged.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Pure lanes: Contracts, Simulation and Game PASS in `Test-All`. Generation failed there on the timing test `ContentStoreTests.WaiterAndInflightBoundsReturnBusyWithoutDroppingPeer` (5 s thread-start wait, while the Unity editor ran in parallel), then PASS alone, 679/679 (`m1-procedural-feasibility/6082bc1…/test-generation-20261202T115633678Z-6a59a5d6`).
+- Unity EditMode 130/130 (`tests-editmode-20261202T115111952Z-6eacc0c8`), including `EnvironmentArtTests.AccentPaintsRenderTheirLinearTargetsOverLicensedSets` and `FoundationEditorTests.PlayerKeepsTheLinearFogVariantsTheScriptedSkyUses`.
+- Unity PlayMode 39/39 (`tests-playmode-20261202T115857594Z-c59de057`).
+- `Test-SourceProvenance.ps1` PASS; `test_smoke.ps1` PASS, 35 cases (11 new map-stage cases).
+- IL2CPP client build PASS, twice; the final build (`build-client-20261202T120929087Z-bf89ca1f`) changed no tracked file. The first build's log showed the fog shaders after stripping: CombatParticle 8 → 2 variants, ProceduralDecal projector 32 → 4. The log does not name the kept keywords, and no earlier build log remains for comparison.
+- Smoke with `-MapCacheRoot Artifacts/map-packages-native` PASS on both builds (final: `smoke-client-20261202T120957881Z-6bc0b734`, 209.4 / 208.8 / 209.5 ms). First build, Low, diagnostic TDM-5v5 per map:
+
+| Map | NavMesh install | Environment line |
+|---|---|---|
+| training-compound | prebuilt, 215.7 ms | sky=licensed surfaces=licensed probes=1 realtimeProbes=on fog=Linear |
+| depot-yard | prebuilt, 207.6 ms | same |
+| oil-depot | prebuilt, 208.2 ms | same |
+
+**Pending / NotClaimed:**
+- whether players before this change rendered the map probes or the linear fog (not measured);
+- an owner visual review at Low and High: accent paint colours, probe reflections, fog on decals and particles;
+- a delivery and installer of this source;
+- the reference-laptop Old Town 10v10 play log at Low and High, which ranks the remaining performance items.
+
 ## ADR-135 licensed CC0 environment art — 2026-12-02
 
 Owner decision, last part of the round: add CC0 environment art now, plus approval to download the CC0 files. Recorded in [ADR-135](../../decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies); source is on top of `ec5571a` (ADR-134).
