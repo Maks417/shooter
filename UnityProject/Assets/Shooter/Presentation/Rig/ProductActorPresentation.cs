@@ -218,10 +218,20 @@ namespace Shooter.Presentation.Rig
         private string? fpArmsKey;
         private readonly float[] fpSupportCurls = new float[12];
         /// <summary>
-        /// ADR-129 first-person shoulders, camera local: behind and below the eye, so the near-straight arms reach the gun
-        /// from the lower screen corners and the forearms run forward under the hands instead of pointing at the camera.
+        /// ADR-142 first-person shoulders, camera local. ADR-129 put them 16-20 cm behind the eye, which left the support
+        /// arm stretched straight along the view so its forearm covered its own hand. They now sit below and beside the
+        /// eye, close enough to the grips that both arms bend, and the elbows are guided down and outward by
+        /// <see cref="FpElbowPoleRight"/> / <see cref="FpElbowPoleLeft"/>, so each forearm crosses the view from a lower
+        /// corner at an angle and the hands show.
         /// </summary>
-        private static readonly Vector3 FpShoulderRight = new Vector3(.27f, -.32f, -.2f), FpShoulderLeft = new Vector3(-.27f, -.32f, -.16f);
+        internal static readonly Vector3 FpShoulderRight = new Vector3(.24f, -.33f, -.12f), FpShoulderLeft = new Vector3(-.22f, -.4f, .02f);
+        /// <summary>
+        /// ADR-142 review hook: a camera-local offset added to every long gun's hip placement (not ADS), so captures can
+        /// show placement options side by side. Zero in the product.
+        /// </summary>
+        public static Vector3 LongGunHipReviewOffset { get; set; }
+        /// <summary>ADR-142: camera-local points the first-person elbows bend toward (down and out of the view).</summary>
+        internal static readonly Vector3 FpElbowPoleRight = new Vector3(.6f, -.55f, -.05f), FpElbowPoleLeft = new Vector3(-.55f, -.6f, .2f);
         private const float GrenadeGripRadius = .03f;
         /// <summary>The licensed first-person arms, when the authored bodies drive the view model (review and tests).</summary>
         public AuthoredSoldierBody? FirstPersonArms => fpArms;
@@ -790,7 +800,7 @@ namespace Shooter.Presentation.Rig
             localWeaponScopeHidden = false;
             if (showLocalWeapon)
             {
-                float visibility=AmbientVisibility?.Invoke(human.Feet)??1f;foreach(var renderer in localLitRenderers)ApplyAmbient(renderer,visibility);
+                float visibility=AmbientVisibility?.Invoke(human.Feet)??1f;foreach(var renderer in localLitRenderers)ApplyAmbient(renderer,visibility,true);
                 byte slot = human.ActiveWeaponSlot;
                 DefinitionId weaponId = human.ActiveWeaponDefinition.IsValid
                     ? human.ActiveWeaponDefinition
@@ -892,6 +902,8 @@ namespace Shooter.Presentation.Rig
                 // camera-local offsets affect presentation only; ballistic origin stays authoritative.
                 // Stronger near-field hip so rifle/pistol read with Bodycam mass without breaking ADS truth.
                 hip += new Vector3(hipBias.X, hipBias.Y, hipBias.Z);
+                // ADR-142 review: long-gun hip placement options (zero in the product until the owner picks one).
+                if (shown == ProductAuthorityActionView.RifleSlot) hip += LongGunHipReviewOffset;
                 // Scale the sight socket with near-field mass so TransformPoint still lands on the camera ray.
                 Vector3 aligned = new Vector3(-sight.X * scale, -sight.Y * scale, hip.z);
                 localWeapon.localScale = new Vector3(scale, scale, scale);
@@ -918,7 +930,7 @@ namespace Shooter.Presentation.Rig
                 if (licensedArms)
                 {
                     PoseFirstPersonArms(profile, shown, reloadPose, localView.SpecialSupportWrist, localView.SpecialSupportOpen, trigger, supportVisible);
-                    foreach (var renderer in fpArms!.Renderers) ApplyAmbient(renderer, visibility);
+                    foreach (var renderer in fpArms!.Renderers) ApplyAmbient(renderer, visibility, true);
                 }
                 StepBladeTrail(shown, reducedMotion, dtSeconds);
                 StepGrenadeArc(ProductAuthorityActionView.IsGrenadeSlot(shown) && localView.Cooking && !localView.Throwing,
@@ -1037,7 +1049,7 @@ namespace Shooter.Presentation.Rig
                 triggerRadius = .015f * scale;
                 triggerWrist = handBones[0][2].position;
             }
-            arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, handBones[0][1].position, triggerFrame,
+            arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, camera.TransformPoint(FpElbowPoleRight), triggerFrame,
                 AuthoredHandGrip.WrapCurls(rightHand, triggerRadius / handScale), gun ? .12f + .3f * trigger : 1f);
 
             float open = gun ? Math.Max(reloadPose.SupportOpen01, specialOpen) : specialOpen;
@@ -1055,7 +1067,10 @@ namespace Shooter.Presentation.Rig
                 AuthoredHandGrip.HandFrame(right * .9f - up * .3f, up + forward * .2f, true), overhand);
             if (slot == 0 && set != null && set.HasSupportSocket)
             {
-                supportFrame = Quaternion.Slerp(AuthoredHandGrip.HandFrame(right * .75f + forward * .35f + up * .1f, -up, true), magazineFrame, grab);
+                // ADR-142: the ADR-129 palm-up grip rolled 38 degrees out toward the view: the palm lies on the handguard's
+                // lower-left and the fingers wrap under to the far side, so the thumb and palm heel show on the near side
+                // with the wrist level with the handguard (a larger roll lifts the wrist above it).
+                supportFrame = Quaternion.Slerp(AuthoredHandGrip.HandFrame(right * .65f - up * .38f + forward * .35f, -right * .62f - up * .79f, true), magazineFrame, grab);
                 supportRadius = set.SupportRadius * scale;
                 var reach = new Vector3(reloadPose.SupportWristOffset.X + specialWrist.X, reloadPose.SupportWristOffset.Y + specialWrist.Y,
                     reloadPose.SupportWristOffset.Z + specialWrist.Z);
@@ -1075,7 +1090,7 @@ namespace Shooter.Presentation.Rig
             var wrap = AuthoredHandGrip.WrapCurls(shape.LeftHand!, supportRadius / handScale);
             float closed = 1f - .8f * Mathf.Clamp01(open);
             for (int i = 0; i < fpSupportCurls.Length; i++) fpSupportCurls[i] = wrap[i] * closed;
-            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, handBones[1][1].position, supportFrame, fpSupportCurls);
+            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(FpElbowPoleLeft), supportFrame, fpSupportCurls);
             arms.SetArmVisible(1, supportVisible);
         }
 
@@ -1700,7 +1715,13 @@ namespace Shooter.Presentation.Rig
         {
             muzzle = default;
             if (instigator.Equals(localHuman) && localWeapon != null && (localWeapon.gameObject.activeInHierarchy || localWeaponScopeHidden))
-                return TryMuzzle(localWeapon, localVisibleWeaponId, out muzzle);
+            {
+                // ADR-142: the flash sits where the view-model projection draws the muzzle.
+                if (!TryMuzzle(localWeapon, localVisibleWeaponId, out muzzle)) return false;
+                var seen = Shooter.Presentation.Rendering.ViewModelProjection.Apparent(new Vector3(muzzle.X, muzzle.Y, muzzle.Z));
+                muzzle = new Float3(seen.x, seen.y, seen.z);
+                return true;
+            }
             if (avatars.TryGetValue(instigator.Value, out var avatar) && !avatar.Corpse && avatar.Weapon != null && avatar.Weapon.gameObject.activeInHierarchy)
                 return TryMuzzle(avatar.Weapon, avatar.WeaponDefinition, out muzzle);
             return false;
@@ -2053,11 +2074,13 @@ namespace Shooter.Presentation.Rig
         public static uint EncodeActorAmbient(float visibility) =>
             0x80000000u | (uint)Mathf.RoundToInt(Mathf.Clamp01(float.IsNaN(visibility) ? 1f : visibility) * 65535f);
 
-        private static void ApplyAmbient(Renderer? renderer,float visibility)
+        private static void ApplyAmbient(Renderer? renderer,float visibility,bool viewModel=false)
         {
             if(renderer==null)return;
-            // The user value is declared on each renderer type, not on Renderer.
+            // The user value is declared on each renderer type, not on Renderer. ADR-142: first-person renderers also
+            // carry the view-model bit, which gives them the view-model projection.
             uint value=EncodeActorAmbient(visibility);
+            if(viewModel)value=Shooter.Presentation.Rendering.ViewModelProjection.Flag(value);
             if(renderer is SkinnedMeshRenderer skinned)skinned.SetShaderUserValue(value);
             else if(renderer is MeshRenderer mesh)mesh.SetShaderUserValue(value);
         }
@@ -2173,7 +2196,8 @@ namespace Shooter.Presentation.Rig
                 if (strength <= 0f || localWeapon.parent == null) return;
                 bladeTrail = new Shooter.Presentation.Fx.KnifeBladeTrail(localWeapon.parent, localWeapon.gameObject.layer);
             }
-            bladeTrail.Step(localWeapon.TransformPoint(KnifeEdgeBase), localWeapon.TransformPoint(KnifeEdgeTip), strength, dtSeconds);
+            bladeTrail.Step(Shooter.Presentation.Rendering.ViewModelProjection.Apparent(localWeapon.TransformPoint(KnifeEdgeBase)),
+                Shooter.Presentation.Rendering.ViewModelProjection.Apparent(localWeapon.TransformPoint(KnifeEdgeTip)), strength, dtSeconds); // ADR-142
         }
 
         private const int ChestJoint = 4, RightUpperArmJoint = 12;

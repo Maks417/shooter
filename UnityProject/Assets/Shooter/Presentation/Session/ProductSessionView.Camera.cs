@@ -98,7 +98,10 @@ namespace Shooter.Presentation.Session
                 analyticFxPresenter?.Sync(suppressMuzzleFlash: true);
             }
             if (camera != null && !IsAiming())
+            {
                 camera.fieldOfView = settings.HipFovDegrees;
+                Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera, camera.fieldOfView, 0f);
+            }
         }
 
         private bool IsAiming() => input.AimHeld && cursorLocked;
@@ -119,6 +122,8 @@ namespace Shooter.Presentation.Session
                 camera.fieldOfView = hip;
             else
                 camera.fieldOfView = AdsOpticVisual.BlendedFieldOfViewDegrees(hip, ads, adsPresentationBlend);
+            // ADR-142: the view model keeps its own framing at any hip FOV and blends to the camera's at full ADS.
+            Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera, camera.fieldOfView, adsPresentationBlend);
             ApplyScopePip(adsPresentationBlend, profile);
         }
 

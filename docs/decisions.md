@@ -154,6 +154,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-139](#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit) | Accepted | licensed surfaces on Low: packed Lit mask, tier anisotropy and a 512 px Low mip limit | amends ADR-135 import and material; generated settings |
 | [ADR-140](#adr-140--accepted-anti-tiling-for-upward-facing-map-surfaces) | Accepted | anti-tiling for upward-facing map surfaces | presentation only (MapSurface) |
 | [ADR-141](#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab) | Accepted | Harbour water: its own material slot, a code-only water shader and a visible slab | content change (Harbour visual package); no lock refreeze |
+| [ADR-142](#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection) | Accepted | first-person arms: visible support grip, bent arms, slimmer sleeves and a view-model projection | amends ADR-129 first-person composition; presentation only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2543,3 +2544,46 @@ Date 2026-12-02. **Context.** Owner request, the water half of the ADR-136 revie
 Rollback: draw the slab with `DepotBlue` again (keep it above the pad) and drop the accent entry; republish content.
 
 Regression tests: `HarbourWaterTests` (pure: only Harbour has one water slab, 70 m deep, top above the pad), `MapPackageSurfaceTests` and `ArenaVisualDetailTests` (slot range), `EnvironmentArtTests` (slot 8 is the water shader), `ProductSurfaceMaterialTests` (Harbour solids carry the water material). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-141-harbour-water--2026-12-02).
+
+## ADR-142 — Accepted: first-person arms: visible support grip, bent arms, slimmer sleeves and a view-model projection
+
+Date 2026-12-02. **Context.** Owner screenshot of the AK in first person: the support arm was a huge, faceted, pale-green sleeve reaching from the lower-left corner, with no visible hand on the handguard; the gun hand showed as a few fingers under the receiver. The ADR-129 recordings show the same, so it was never fixed rather than a regression. The code explains it:
+- **The support hand was posed out of sight.** It gripped palm-up under the handguard, with the back of the hand straight down (`HandFrame(..., -up, true)`), under a camera above and behind it.
+- **The arm was straight along the view.** The shoulder sat 27 cm left, 32 cm below and 16 cm behind the eye, and the AK support wrist is 55 cm forward. The 80 cm distance exceeded the arm's reach, so the solver pulled the shoulder forward and the arm ran straight along the line of sight, covering its own hand. The drawn piece included most of the upper arm, at the lens.
+- **No separate view-model FOV.** The arms and gun used the world camera's FOV (70–100°), so near parts stretched at wide settings.
+- **Low-poly at the lens.** The licensed third-person body is broad and flat-shaded; sunlit, the team sleeve reads pale.
+
+**Decision (presentation only).**
+- **Support grip.** The ADR-129 palm-up grip is rolled 38° out toward the view: palm on the handguard's lower-left, fingers wrapping under to the far side. The thumb and palm heel show on the near side, with the wrist level with the handguard. A larger roll (tried at 45° and 53°) lifted the wrist above the gun and showed no more.
+- **Arm layout.** First-person shoulders sit at camera-local (0.24, −0.33, −0.12) and (−0.22, −0.40, 0.02). Both arms bend, and the elbows bend toward fixed camera-local poles down and out of view, (0.6, −0.55, −0.05) and (−0.55, −0.6, 0.2), instead of the hidden `fp.hand.v2` elbows. Each forearm crosses the view from a lower corner at an angle. Reload, pin and other reach still move the wrists.
+- **View-model projection (`ShooterViewModel.hlsl`, `ViewModelProjection`).** First-person renderers carry bit 30 of the renderer user value. For those renderers, MapSurface (forward, depth-only and depth-normals passes) and SightGlass draw a view-space dolly zoom:
+  - the view model is pushed 15 cm further away and scaled on screen by k = [tan(world FOV/2) ÷ tan(40°)] × (0.40 + 0.15) ÷ 0.40;
+  - parts at 40 cm keep exactly the default-80° framing at any world FOV, and nearer parts (sleeves, stock) draw about 30 % smaller than plain perspective;
+  - depth is ndc = (near + dz) ÷ (depth + dz). It is linear in clip space, so the near plane clips exactly where the unmoved geometry crosses it, and the view model tests as if close to the lens, so walls in front of the player no longer cut through the gun;
+  - ADS blends k and dz to the identity, so sights and scopes keep their ADS framing.
+
+  `ProductSessionView` applies it each frame after the camera FOV. Effects anchored on the view model are moved with `ViewModelProjection.Apparent` to where it is drawn: the muzzle flash and tracer start (`TryGetMuzzleWorld`) and the knife blade trail. The grenade arc starts at the camera and is unaffected.
+
+  A first attempt that kept each vertex's original depth was rejected: geometry behind the eye was pulled into view (a slab in the sprint pose), and near-plane clipping flared the stock's butt.
+- **Sleeves.** The first-person cut keeps the forearm, hand and outer 60 % of the upper arm, as before. In bind space, arm vertices are drawn 0.8 as thick toward the bone axis, returning to full size over the last 30 % into the cuff. Normals of arm vertices that share a position are averaged within 80°, so the facets smooth. Hands are untouched.
+- **First-person-only materials.** The arm materials are copied for the arms with 0.82 albedo and 60 % smoothness; the third-person body materials are unchanged.
+- **Placement review hook.** `ProductActorPresentation.LongGunHipReviewOffset` (zero in the product) offsets long-gun hip placement for captures. `CaptureHandling` renders options B (5 cm further, 2 cm lower) and C (4 cm further, 3 cm toward the centre) for the owner to choose; the product keeps the current placement until then.
+- **Provenance.** `.hlsl` joins the source-extension allowlist (`Tools/provenance-allowlist.json`), matching its stated scope (C#/HLSL sources).
+
+**Measured (editor, `FirstPersonHandVisibilityTests`).** Visible hand area as a share of a 640 × 360 view, through the real render path. Each hand is collapsed in turn; the arm pixels that disappear are what the player sees of it.
+- **Long-gun support hand:** ADR-129 pose 0.15–0.25 %; ADR-142 pose 0.28–0.36 % (AK 0.34, M4A1 0.31, Mk14 0.28, M870 0.36).
+- **Trigger hands:** 2.5–2.9 % on long guns, 0.7 % on sidearms. Slightly less than before, because the dolly draws near parts smaller.
+- **Sidearm support hands:** 0.47–0.50 % (ADR-129: 0.58–0.60 %), for the same reason.
+
+The test fails below 0.26 % (long-gun support), 0.35 % (sidearm support) or 0.5 % (any trigger hand); every ADR-129 long-gun support hand was under that line.
+
+**Not changed.** The gun geometry and sockets, `nearFieldHipBias` content, ADS alignment, third-person bots and the hand measurement (`AuthoredHandGrip`).
+
+**Consequences.**
+- The support hand shows on the handguard and the forearms enter at an angle. Sleeves are slimmer and smooth.
+- The view model looks the same at hip FOV 70–100. Walls no longer clip the gun.
+- Pending: the owner's choice of long-gun placement (A current, B, C); a real-client recording (`Tools/Record-ViewModel.ps1`); owner review in play.
+
+Rollback: restore the ADR-129 shoulders, the `fp.hand.v2` elbow poles and the palm-up frame; set `_ShooterViewModel` to the identity (or drop the user-value bit); set the arm thickness and tone to 1.
+
+Regression tests: `FirstPersonHandVisibilityTests` (hand visibility per loadout weapon; projection framing, ADS identity and `Apparent`). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-142-first-person-arms--2026-12-02).

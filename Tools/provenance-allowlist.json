@@ -6,7 +6,8 @@
     ".asmdef",
     ".meta",
     ".json",
-    ".shader"
+    ".shader",
+    ".hlsl"
   ],
   "namedNativeSources": [
     {

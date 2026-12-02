@@ -888,6 +888,15 @@ namespace Shooter.Presentation.Rig
         private readonly List<SkinnedMeshRenderer>[] armRenderers = { new List<SkinnedMeshRenderer>(), new List<SkinnedMeshRenderer>() };
         private Vector3 shoulderMidLocal;
         public bool IsFirstPersonArms { get; private set; }
+        /// <summary>Fraction along the upper arm (shoulder 0, elbow 1) from which first-person arms keep its triangles.</summary>
+        public const float FirstPersonUpperArmFrom = .4f;
+        /// <summary>
+        /// ADR-142: first-person sleeves are drawn this thick (the licensed body has broad forearms for a third-person
+        /// read, which fill the view at arm's length); the forearm returns to full size over its last 30 % into the cuff.
+        /// </summary>
+        public const float FirstPersonArmThickness = .8f;
+        /// <summary>ADR-142: first-person arm materials take this albedo (sunlit sleeves read pale at the lens) and 60 % smoothness.</summary>
+        public const float FirstPersonArmTone = .82f;
 
         /// <summary>
         /// Turns this body into camera-only first-person arms: clips and gear go, every skinned mesh keeps only the
@@ -932,6 +941,31 @@ namespace Shooter.Presentation.Rig
             }
             if (armRenderers[0].Count == 0 || armRenderers[1].Count == 0)
                 throw new InvalidOperationException("ADR-129: no arm triangles in " + Shape.Variant.Id + "; no procedural-glove fallback.");
+            // ADR-142: first-person-only material copies with a deeper tone; the body materials stay unchanged.
+            var toned = new Dictionary<Material, Material>();
+            foreach (var r in renderers)
+            {
+                var materials = r.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    var source = materials[m];
+                    if (source == null) continue;
+                    if (!toned.TryGetValue(source, out var copy))
+                    {
+                        copy = new Material(source) { name = source.name + " (FP)" };
+                        if (copy.HasProperty("_BaseColor"))
+                        {
+                            var c = copy.GetColor("_BaseColor");
+                            copy.SetColor("_BaseColor", new Color(c.r * FirstPersonArmTone, c.g * FirstPersonArmTone, c.b * FirstPersonArmTone, c.a));
+                        }
+                        if (copy.HasProperty("_Smoothness")) copy.SetFloat("_Smoothness", copy.GetFloat("_Smoothness") * .6f);
+                        own(copy);
+                        toned[source] = copy;
+                    }
+                    materials[m] = copy;
+                }
+                r.sharedMaterials = materials;
+            }
             foreach (var r in renderers) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             shoulderMidLocal = Instance.transform.InverseTransformPoint((bones[8]!.position + bones[12]!.position) * .5f);
         }
@@ -952,7 +986,7 @@ namespace Shooter.Presentation.Rig
 
         /// <summary>
         /// Copy of <paramref name="smr"/>'s mesh keeping only one arm's triangles: every vertex dominated by the forearm or
-        /// a hand bone, plus upper-arm vertices on the outer 60 % toward the elbow (the shoulder stays out of view). A vertex
+        /// a hand bone, plus upper-arm vertices from <see cref="FirstPersonUpperArmFrom"/> toward the elbow. A vertex
         /// with more than 10 % weight on any other bone is dropped, since the torso bones are not posed in first person.
         /// </summary>
         private Mesh? CutArm(SkinnedMeshRenderer smr, bool left, Action<UnityEngine.Object> own)
@@ -985,10 +1019,14 @@ namespace Shooter.Presentation.Rig
                 if (bone != upperBone) continue;
                 if (elbow.sqrMagnitude < 1e-10f) { keep[i] = true; continue; }
                 var local = binds[dominant].MultiplyPoint3x4(vertices[i]);
-                keep[i] = Vector3.Dot(local, elbow) / elbow.sqrMagnitude > .4f;
+                keep[i] = Vector3.Dot(local, elbow) / elbow.sqrMagnitude > FirstPersonUpperArmFrom;
             }
             var cut = UnityEngine.Object.Instantiate(mesh);
             cut.name = mesh.name + (left ? " (ADR-129 left arm)" : " (ADR-129 right arm)");
+            var handBone = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            int handIndex = handBone != null ? Array.IndexOf(bonesOf, handBone) : -1;
+            if (upperIndex >= 0 && lowerIndex >= 0 && handIndex >= 0)
+                ShapeFirstPersonArm(cut, vertices, weights, binds, bonesOf, keep, upperBone, lowerBone, upperIndex, lowerIndex, handIndex);
             int kept = 0;
             for (int sub = 0; sub < mesh.subMeshCount; sub++)
             {
@@ -1003,6 +1041,78 @@ namespace Shooter.Presentation.Rig
             cut.RecalculateBounds();
             own(cut);
             return cut;
+        }
+
+        /// <summary>
+        /// ADR-142: on the kept arm vertices of a first-person cut, slims the sleeve toward its bone axis
+        /// (<see cref="FirstPersonArmThickness"/>, back to full size into the wrist cuff) and smooths the low-poly facets:
+        /// vertices that share a position average their normals when within 80 degrees. Hand vertices are untouched.
+        /// Bind (mesh) space, so skinning is unchanged.
+        /// </summary>
+        private static void ShapeFirstPersonArm(Mesh cut, Vector3[] vertices, BoneWeight[] weights, Matrix4x4[] binds, Transform[] bonesOf,
+            bool[] keep, Transform upperBone, Transform lowerBone, int upperIndex, int lowerIndex, int handIndex)
+        {
+            Vector3 Joint(int index) => binds[index].inverse.MultiplyPoint3x4(Vector3.zero);
+            Vector3 shoulder = Joint(upperIndex), elbow = Joint(lowerIndex), wrist = Joint(handIndex);
+            var shaped = (Vector3[])vertices.Clone();
+            var normals = cut.normals;
+            bool hasNormals = normals.Length == vertices.Length;
+            var arm = new bool[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (!keep[i]) continue;
+                var w = weights[i];
+                int dominant = w.weight0 >= w.weight1 && w.weight0 >= w.weight2 && w.weight0 >= w.weight3 ? w.boneIndex0
+                    : w.weight1 >= w.weight2 && w.weight1 >= w.weight3 ? w.boneIndex1 : w.weight2 >= w.weight3 ? w.boneIndex2 : w.boneIndex3;
+                var bone = dominant >= 0 && dominant < bonesOf.Length ? bonesOf[dominant] : null;
+                Vector3 a, b; bool forearm;
+                if (bone == lowerBone) { a = elbow; b = wrist; forearm = true; }
+                else if (bone == upperBone) { a = shoulder; b = elbow; forearm = false; }
+                else continue;
+                arm[i] = true;
+                Vector3 axis = b - a; float length = axis.magnitude;
+                if (length < 1e-6f) continue;
+                axis /= length;
+                float t = Vector3.Dot(vertices[i] - a, axis) / length;
+                Vector3 onAxis = a + axis * (t * length);
+                float factor = forearm
+                    ? Mathf.Lerp(FirstPersonArmThickness, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.7f, 1f, t)))
+                    : FirstPersonArmThickness;
+                shaped[i] = onAxis + (vertices[i] - onAxis) * factor;
+            }
+            if (hasNormals)
+            {
+                var groups = new Dictionary<Vector3, List<int>>();
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    if (!arm[i]) continue;
+                    if (!groups.TryGetValue(vertices[i], out var list)) groups[vertices[i]] = list = new List<int>(4);
+                    list.Add(i);
+                }
+                var smoothed = (Vector3[])normals.Clone();
+                foreach (var list in groups.Values)
+                {
+                    if (list.Count < 2) continue;
+                    foreach (int i in list)
+                    {
+                        Vector3 sum = Vector3.zero;
+                        foreach (int j in list) if (Vector3.Dot(normals[i], normals[j]) >= .17f) sum += normals[j];
+                        if (sum.sqrMagnitude > 1e-12f) smoothed[i] = sum.normalized;
+                    }
+                }
+                cut.normals = smoothed;
+            }
+            cut.vertices = shaped;
+        }
+
+        /// <summary>
+        /// ADR-142 review: collapses one first-person hand onto its wrist until the next pose, so a render with and without
+        /// it measures how much of the hand the view actually shows (0 = trigger/right, 1 = support/left).
+        /// </summary>
+        public void CollapseFirstPersonHand(int side)
+        {
+            if (!IsFirstPersonArms) throw new InvalidOperationException("Not first-person arms.");
+            bones[side == 0 ? 14 : 10]!.localScale = Vector3.one * 1e-3f;
         }
 
         /// <summary>Shows or hides one first-person arm (0 = trigger/right, 1 = support/left).</summary>

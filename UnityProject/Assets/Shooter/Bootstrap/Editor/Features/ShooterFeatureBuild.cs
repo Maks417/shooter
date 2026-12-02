@@ -273,6 +273,7 @@ public static class ShooterFeatureBuild
             var camera=new GameObject("Diagnostic camera").AddComponent<Camera>(); camera.transform.SetParent(root.transform,false);
             // The product camera: default hip FOV 80 (vertical), near plane 0.05 (ProductSessionView).
             camera.fieldOfView=80; camera.nearClipPlane=.05f; camera.farClipPlane=10;
+            Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,80f,0f); // ADR-142: the product's view-model projection
             camera.clearFlags=CameraClearFlags.SolidColor; camera.backgroundColor=new Color(.16f,.20f,.25f);
             var key=new GameObject("Diagnostic sun").AddComponent<Light>(); key.transform.SetParent(root.transform,false);
             key.type=LightType.Directional;key.intensity=1.5f;key.color=new Color(1,.94f,.84f);key.transform.rotation=Quaternion.Euler(44,-32,0);
@@ -352,7 +353,23 @@ public static class ShooterFeatureBuild
                     new[]{new Shooter.Game.Contracts.ParticipantState(new Shooter.Game.Contracts.ParticipantId(1),"Diagnostic",1,true,id,new Shooter.Game.Contracts.LifeId(20+(uint)sidearm.Length),true,0,0,0)},0);
                 for(int settle=0;settle<10;settle++) presentation.Sync(snapshot,lifecycle,null,0,id,false,.1f,Array.Empty<CombatEvent>(),(uint)(400+settle));
                 RenderHandPose(camera,Path.Combine(output,sidearm+"-ready.png"));
+                // ADR-142: the same view at the widest hip FOV setting; the view model should look the same.
+                camera.fieldOfView=100; Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,100f,0f);
+                RenderHandPose(camera,Path.Combine(output,sidearm+"-ready-fov100.png"));
+                camera.fieldOfView=80; Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,80f,0f);
                 RenderHandPose(camera,Path.Combine(output,sidearm+"-ready-right.png"),new Vector3(.75f,-.15f,.45f));
+                if(loadoutSlot==0)
+                {
+                    // ADR-142 review: long-gun hip placement options B (further, lower) and C (further, toward the centre).
+                    foreach(var (option,offset) in new[]{("B",new Vector3(0f,-.02f,.05f)),("C",new Vector3(-.03f,-.01f,.04f))})
+                    {
+                        Shooter.Presentation.Rig.ProductActorPresentation.LongGunHipReviewOffset=offset;
+                        for(int settle=0;settle<6;settle++) presentation.Sync(snapshot,lifecycle,null,0,id,false,.1f,Array.Empty<CombatEvent>(),(uint)(415+settle));
+                        RenderHandPose(camera,Path.Combine(output,sidearm+"-placement-"+option+".png"));
+                    }
+                    Shooter.Presentation.Rig.ProductActorPresentation.LongGunHipReviewOffset=Vector3.zero;
+                    for(int settle=0;settle<6;settle++) presentation.Sync(snapshot,lifecycle,null,0,id,false,.1f,Array.Empty<CombatEvent>(),(uint)(425+settle));
+                }
                 foreach(var r in camera.GetComponentsInChildren<Renderer>().Where(r=>r.enabled&&r.gameObject.activeInHierarchy))
                 {
                     var b=r.bounds; var c=camera.transform.InverseTransformPoint(b.center);
@@ -405,6 +422,7 @@ public static class ShooterFeatureBuild
                 var proxy=new GameObject("Baked diagnostic hand");proxy.transform.SetPositionAndRotation(source.transform.position,source.transform.rotation);proxies.Add(proxy);
                 proxy.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var renderer=proxy.AddComponent<MeshRenderer>();renderer.sharedMaterials=source.sharedMaterials;renderer.shadowCastingMode=source.shadowCastingMode;
+                renderer.SetShaderUserValue(source.GetShaderUserValue()); // ADR-142: keeps the view-model flag
                 source.enabled=false;
             }
             if(sideOffset.HasValue)
@@ -416,7 +434,10 @@ public static class ShooterFeatureBuild
                     side.CopyFrom(camera);side.nearClipPlane=.01f;side.fieldOfView=45;
                     var focus=camera.transform.TransformPoint(sideFocus??new Vector3(.05f,-.15f,.3f));
                     side.transform.position=camera.transform.TransformPoint(sideOffset.Value);side.transform.LookAt(focus,camera.transform.up);
-                    Render(side,path);
+                    // ADR-142: review cameras beside the view see the view model's true shape, without its projection.
+                    Shooter.Presentation.Rendering.ViewModelProjection.Disable();
+                    try { Render(side,path); }
+                    finally { Shooter.Presentation.Rendering.ViewModelProjection.Apply(camera,camera.fieldOfView,0f); }
                 }
                 finally{UnityEngine.Object.DestroyImmediate(side.gameObject);}
             }

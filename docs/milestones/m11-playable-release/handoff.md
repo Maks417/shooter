@@ -2,6 +2,47 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-142 first-person arms — 2026-12-02
+
+Owner screenshot (AK, hip): oversized faceted support sleeve, no support hand, the gun hand barely visible. Owner approved all six planned steps. Recorded in [ADR-142](../../decisions.md#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection); source is on top of `7b4e87f` (ADR-141).
+
+**Diagnosis:** the ADR-129 real-client recording (`Artifacts/visual-design/adr-129-fp-hands/rifle5/sheet.png`) shows the same pose. The editor capture's metrics put the AK support wrist at camera-local (0.03, −0.10, 0.55) against a shoulder at (−0.27, −0.32, −0.16): 80 cm apart, beyond reach, so the arm ran straight along the view.
+
+**Iterations** (editor `ShooterFeatureBuild.CaptureHandling`; every set kept under `Artifacts/visual-design/adr-142-fp-hands/`, outside the pruned run folders):
+- `iter1`: side grip, 53° roll. The wrist rose above the handguard and the forearm draped over the gun; trimming the upper arm left an open cuff on screen. Rejected.
+- `iter2`: palm-up grip rolled 25°, lower shoulder, original upper-arm cut. The forearm is angled; the hand is still mostly hidden.
+- `iter3`: rolled 38°, thinned and smoothed sleeves, toned materials. The glove shows on the handguard's lower-left.
+- `iter4`: the first projection kept the world-FOV framing at the pivot, so FOV 100 shrank the view model (`ak47-ready-fov100`). Fixed: the reference-80° framing at the pivot.
+- `iter5`: geometry behind the eye was pulled in front of the lens (a slab in `rifle-sprint`); a near-clip branch was added.
+- `after`: placement options B and C showed a flared stock butt from that branch's wrong near-clip interpolation. Replaced by the linear depth ndc = (near + dz) ÷ (depth + dz). This set is the final review set: `before-after.png`, `placement-options.png`, 134 frames.
+
+**Measured visible hand area** (`FirstPersonHandVisibilityTests`, 640 × 360, through the real render path):
+
+| Weapon | Support, ADR-129 | Support, ADR-142 | Trigger, ADR-129 | Trigger, ADR-142 |
+|---|---|---|---|---|
+| AK-47 | 0.20 % | 0.34 % | 2.85 % | 2.66 % |
+| M4A1 | 0.19 % | 0.31 % | 3.27 % | 2.72 % |
+| Mk14 | 0.15 % | 0.28 % | 3.15 % | 2.51 % |
+| M870 | 0.25 % | 0.36 % | 2.56 % | 2.87 % |
+| G17 | 0.58 % | 0.50 % | 1.01 % | 0.70 % |
+| Golden Eagle | 0.60 % | 0.47 % | 1.12 % | 0.72 % |
+
+The ADR-129 column was measured by temporarily restoring the ADR-129 values in the same source, then restored. A 45° roll measured 0.27–0.35 % and was not kept.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Unity EditMode 138/138 (`tests-editmode-20261202T155342283Z-7526ada4`), including `FirstPersonHandVisibilityTests` (2 tests).
+- PlayMode 39/39 (`tests-playmode-20261202T154400934Z-6bc861a9`).
+- `Test-SourceProvenance.ps1` PASS after allowing `.hlsl`; `test_source_provenance.ps1` 44 cases PASS.
+- IL2CPP client build PASS (`build-client-20261202T154639042Z-6407eb14`).
+- Map-load smoke PASS (`smoke-client-20261202T155024956Z-dd8c3210`).
+- The editor's `m_CurrentQuality` churn from the capture tool was not kept.
+
+**Pending / NotClaimed:**
+- the owner's choice of long-gun placement (A current, B, C);
+- a real-client recording (`Tools/Record-ViewModel.ps1`, which takes over the desktop for about 1.5 minutes) to check the muzzle flash and blade trail on the moved view model, FOV settings and walls;
+- owner review in play;
+- a delivery and installer.
+
 ## ADR-141 Harbour water — 2026-12-02
 
 Owner request: the water half of the ADR-136 backlog item. Recorded in [ADR-141](../../decisions.md#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab); source is on top of `8698587` (ADR-140).

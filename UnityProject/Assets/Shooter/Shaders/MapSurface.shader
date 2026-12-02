@@ -1,5 +1,6 @@
 // ADR-081 map surface: URP Lit (17.3) shading with the baked ambient-occlusion volume applied to indirect light.
-// Shadow, depth, depth-normals (SSAO) and meta passes are URP Lit's own passes. The volume and its transform are
+// Shadow and meta passes are URP Lit's own; depth and depth-normals (SSAO) are Lit's with the ADR-142 view-model
+// projection applied to flagged first-person renderers, like the forward pass. The volume and its transform are
 // global shader properties set by ProductMapView, so the per-material CBUFFER matches Lit (SRP batcher compatible).
 Shader "Shooter/MapSurface"
 {
@@ -100,7 +101,7 @@ Shader "Shooter/MapSurface"
 
             HLSLPROGRAM
             #pragma target 2.0
-            #pragma vertex LitPassVertex
+            #pragma vertex MapPassVertex
             #pragma fragment MapPassFragment
 
             // -------------------------------------
@@ -154,6 +155,15 @@ Shader "Shooter/MapSurface"
             #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "ShooterViewModel.hlsl"
+
+            // ADR-142: first-person renderers take the view-model projection; everything else is Lit's vertex stage.
+            Varyings MapPassVertex(Attributes input)
+            {
+                Varyings output = LitPassVertex(input);
+                output.positionCS = ShooterViewModelClip(output.positionWS, output.positionCS);
+                return output;
+            }
 
             TEXTURE3D(_ShooterAoVolume);
             SAMPLER(sampler_ShooterAoVolume);
@@ -277,8 +287,68 @@ Shader "Shooter/MapSurface"
         }
 
         UsePass "Universal Render Pipeline/Lit/SHADOWCASTER"
-        UsePass "Universal Render Pipeline/Lit/DEPTHONLY"
-        UsePass "Universal Render Pipeline/Lit/DEPTHNORMALS"
+        // Lit's DepthOnly pass with the ADR-142 view-model projection.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull[_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex MapDepthOnlyVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            #include "ShooterViewModel.hlsl"
+            Varyings MapDepthOnlyVertex(Attributes input)
+            {
+                Varyings output = DepthOnlyVertex(input);
+                output.positionCS = ShooterViewModelClip(TransformObjectToWorld(input.position.xyz), output.positionCS);
+                return output;
+            }
+            ENDHLSL
+        }
+
+        // Lit's DepthNormals pass (SSAO on Balanced/High) with the ADR-142 view-model projection.
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull[_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex MapDepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _PARALLAXMAP
+            #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+            #include "ShooterViewModel.hlsl"
+            Varyings MapDepthNormalsVertex(Attributes input)
+            {
+                Varyings output = DepthNormalsVertex(input);
+                output.positionCS = ShooterViewModelClip(TransformObjectToWorld(input.positionOS.xyz), output.positionCS);
+                return output;
+            }
+            ENDHLSL
+        }
         UsePass "Universal Render Pipeline/Lit/META"
     }
 
