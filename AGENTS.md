@@ -38,8 +38,8 @@ Simulation stays the single authority and Presentation stays read-only.
 
 **Art:**
 - Geometry, materials, rigs and motion come from code or numeric recipes, except the licensed art track (ADR-124).
-- Licensed art track: CC0/CC-BY models, textures and clips only, only under `UnityProject/Assets/Shooter/Art/`, each file hash-pinned with author, source URL and license in `Tools/art-sources.json`. Nothing paid or non-redistributable (the repo is public).
-- No painted, photo or AI image textures and no sprites outside that track.
+- Licensed art track: CC0/CC-BY models, textures and clips only, only under `UnityProject/Assets/Shooter/Art/`, each file hash-pinned with author, source URL and license in `Tools/art-sources.json`. Nothing paid or non-redistributable (the repo is public). CC0 photo-sourced PBR surfaces (ambientCG) and HDRI skies (Poly Haven) are allowed inside the track (ADR-135).
+- No painted, photo or AI image textures and no sprites outside that track; no AI image textures inside it either.
 - Generated caches require provenance.
 - Fonts and the audio bank are named, provenance-recorded exceptions (ADR-066, ADR-062/096).
 - No silent external art fallback.

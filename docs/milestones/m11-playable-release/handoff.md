@@ -2,6 +2,45 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-135 licensed CC0 environment art — 2026-12-02
+
+Owner decision, last part of the round: add CC0 environment art now, plus approval to download the CC0 files. Recorded in [ADR-135](../../decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies); source is on top of `ec5571a` (ADR-134).
+
+**Downloads, 2026-12-02:**
+- **ambientCG**, 1K-JPG zips with byte counts equal to the ambientCG API: Concrete042A, Plaster007, Ground109, Asphalt031, PaintedMetal012.
+  - PaintedMetal013 was downloaded and tried first. Its heavy chipping made the tinted roofs and tanks read as camouflage in the captures, so it was replaced and not committed.
+- **Poly Haven**, 2K `.hdr` with MD5 equal to the Poly Haven API: kloofendal_48d_partly_cloudy_puresky, overcast_soil_puresky, belfast_sunset_puresky.
+- Only Color, NormalGL, AmbientOcclusion, Roughness and (metal) Metalness were kept, unchanged. That is 37 pinned files in the `ambientcg` and `polyhaven` packs of `Tools/art-sources.json`, about 38 MB.
+
+**Measured when pinning** (offline):
+- **Mean linear albedo of each colour map:**
+
+| Set | Mean linear albedo (RGB) |
+|---|---|
+| Concrete042A | 0.120 / 0.110 / 0.101 |
+| Plaster007 | 0.522 / 0.516 / 0.472 |
+| PaintedMetal012 | 0.683 / 0.673 / 0.666 |
+| Ground109 | 0.210 / 0.159 / 0.091 |
+| Asphalt031 | 0.189 / 0.189 / 0.189 |
+
+- **HDRI sun position** (brightest texel): U 0.595 at 47.7° (Kloofendal), 0.467 at 34.7° (overcast, diffuse), 0.605 at 2.0° (Belfast).
+- **Sky exposures** to the preset brightness: 0.48, 0.165 and 0.14.
+
+**Sun-layout calibration:** `ShooterMapCapture.SunProbe` rendered 16 headings with the sky dimmed to its sun disc. The Old Town sun crossed the view centre at a 33.6° heading. The first convention (image centre = world +X) predicted 124.2°; the corrected one (centre = +Z, U toward +X) predicts 34.2°. The map captures then show the sun disc and the Oil Depot sunset glow at the centre of the sun views.
+
+**Checks on this source:**
+- Unity EditMode, including `EnvironmentArtTests`, and PlayMode: results in the commit message.
+- `test_source_provenance.ps1` PASS, 44 cases.
+- `Capture-Maps.ps1` PASS, 24 captures, kept with the run.
+- An earlier EditMode run failed on four tests, all fixed:
+  - the procedural-surface tests now pin `UseLicensedSurfaces = false`;
+  - the pinned-art audit accepts `.jpg` and `.hdr`.
+
+**Pending / NotClaimed:**
+- an owner visual review at Low and High: the photographic surfaces and their palette tints, the three skies, Old Town's 47.7° sun (shorter shadows), and accent paint on PaintedMetal012;
+- GPU memory and frame cost on the reference laptop;
+- a client build and installer, which must confirm that the player-build art audit admits the new pinned files.
+
 ## ADR-134 procedural visual uplift — 2026-12-02
 
 Owner request, third part: increase visual art. Recorded in [ADR-134](../../decisions.md#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes); source is on top of `845b333` (ADR-133).

@@ -163,6 +163,16 @@ namespace Shooter.Presentation.Rendering
                 // ADR-116: brighter, warm daylight so surfaces show their colour and cast defined shadows (Harbour was a flat .65).
                 productSun.color=preset=="petroleum"?new Color(1,.78f,.55f):preset=="dusty-yard"?new Color(1,.95f,.88f):new Color(1,.95f,.86f);
                 productSun.intensity=preset=="petroleum"?1.25f:preset=="dusty-yard"?1.25f:1.35f;
+                // ADR-135: with a licensed HDRI the light comes from the image's sun azimuth, so skybox, reflections and
+                // shadows agree. A visible sun disc (clear sky) also sets the elevation; under cloud or at a horizon glow
+                // the preset elevation stays.
+                var licensedSky=sky.LicensedSky;
+                if(licensedSky!=null)
+                {
+                    float elevation=licensedSky.SunVisible?licensedSky.SunElevation:productSun.transform.eulerAngles.x;
+                    var towardSun=EnvironmentArtCatalog.TowardSun(licensedSky.SunU,elevation);
+                    productSun.transform.rotation=Quaternion.LookRotation(-towardSun);
+                }
                 // ADR-134: HDR sun disc and sky-derived directional ambient, after the sun is set for this map.
                 sky.SetSun(productSun);
             }
@@ -198,25 +208,25 @@ namespace Shooter.Presentation.Rendering
                 float surfaceRepeats = 1000f / MapPackageBuilder.MapNoiseTileMm;
                 // Scalar metallic/smoothness only apply when packaged mask planes are absent; T075 masks own response.
                 yield return 0;
-                concrete = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[0], "Numeric concrete",
+                concrete = Surface("concrete", visuals, MapVisualClosure.MapMaterialPaths[0], "Numeric concrete",
                     ProductSurfaceResponse.Concrete, surfaceRepeats);
                 // Trim reuses packaged concrete planes with a warmer plaster response (no extra material path).
                 yield return 0;
-                trim = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[0], "Numeric trim plaster",
+                trim = Surface("trim", visuals, MapVisualClosure.MapMaterialPaths[0], "Numeric trim plaster",
                     ProductSurfaceResponse.TrimPlaster, surfaceRepeats);
                 yield return 0;
-                cover = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[1], "Numeric cover",
+                cover = Surface("cover", visuals, MapVisualClosure.MapMaterialPaths[1], "Numeric cover",
                     ProductSurfaceResponse.CoverMetal, surfaceRepeats);
                 architecturalAccents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, cover, value => owned.Add(value));
                 yield return 0;
-                ground = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[2], "Numeric soil ground",
+                ground = Surface("ground", visuals, MapVisualClosure.MapMaterialPaths[2], "Numeric soil ground",
                     ProductSurfaceResponse.Soil, surfaceRepeats);
                 yield return 0;
-                asphalt = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[3], "Numeric asphalt",
+                asphalt = Surface("asphalt", visuals, MapVisualClosure.MapMaterialPaths[3], "Numeric asphalt",
                     ProductSurfaceResponse.Asphalt, surfaceRepeats);
                 // Apron reuses asphalt albedo/normal/mask planes with a darker BaseColor response.
                 yield return 0;
-                apron = FromPackaged(visuals, MapVisualClosure.MapMaterialPaths[3], "Numeric apron asphalt",
+                apron = Surface("asphalt", visuals, MapVisualClosure.MapMaterialPaths[3], "Numeric apron asphalt",
                     ProductSurfaceResponse.Apron, surfaceRepeats);
                 yield return 0;
                 BindAmbientOcclusion(visuals);
@@ -406,6 +416,24 @@ namespace Shooter.Presentation.Rendering
             item.AddComponent<MeshRenderer>().sharedMaterial = material;
             solids.Add(item);
         }
+
+        /// <summary>
+        /// ADR-135: when <see cref="UseLicensedSurfaces"/> is on, a map role draws its licensed CC0 PBR set, tinted to the
+        /// mean colour of the role's packaged procedural plane (so each map keeps its palette); otherwise the packaged
+        /// procedural triplet. A missing licensed set is a failure, never a silent fallback.
+        /// </summary>
+        private Material Surface(string role, PackagedVisualPayloads visuals, string path, string label, ProductSurfaceResponse response, float tileRepeats)
+        {
+            if (!UseLicensedSurfaces) return FromPackaged(visuals, path, label, response, tileRepeats);
+            var catalog = EnvironmentArtCatalog.Load();
+            if (!catalog.Surfaces.TryGetValue(role, out var set))
+                throw new InvalidOperationException("ADR-135 environment art has no surface for role " + role + "; no procedural fallback.");
+            var palette = ProductSurfaceMaterial.MeanLinearAlbedo(DecodedPlane(visuals, path));
+            return ProductSurfaceMaterial.CreateLicensed(mapShader!, set, label, response, palette, value => owned.Add(value));
+        }
+
+        /// <summary>ADR-135: licensed CC0 surfaces and skies (product). Off: the procedural planes and numeric sky (tests, tools).</summary>
+        public static bool UseLicensedSurfaces { get; set; } = true;
 
         private Material FromPackaged(
             PackagedVisualPayloads visuals,

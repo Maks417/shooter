@@ -35,7 +35,7 @@ Delivery is a **Windows installer**. Running a newer installer updates the insta
 | ID | Requirement | Accepted by |
 |---|---|---|
 | R01 | Unity 6, URP, C# gameplay and generation, HLSL shading on the locked toolchain | Clean Client build |
-| R02 | Generated art by default; authored models, textures and clips only through the licensed art track ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)), never painted, photo or AI image textures or sprites | Provenance scan, art-source manifest and regeneration from source |
+| R02 | Generated art by default; authored models, textures and clips only through the licensed art track ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)); CC0 photo-sourced PBR surfaces and HDRI skies only inside that track ([ADR-135](decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies)); never painted or AI image textures or sprites | Provenance scan, art-source manifest and regeneration from source |
 | R03 | Generated meshes, PBR arrays, LODs, skeletons, skin weights and sampled motion caches are allowed | Cache manifests name generator and inputs |
 | R04 | Reference: Ryzen 5 4600H integrated Radeon, 16 GB DDR4-3200 (two slots), NVMe | Hardware report records adapter, driver, channel mode and power |
 | R05 | Native 1280×720 Low at 30 FPS; 60 FPS is a stretch | [Performance](performance.md) gates on reference hardware |
@@ -72,7 +72,7 @@ Two occupied memory slots do not prove dual-channel operation.
 
 AI coding tools may write generators, but they may not slip authored assets into the output.
 
-**Licensed art track** ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)). Authored models, textures and animation clips are permitted only when they are CC0 or CC-BY, live under `UnityProject/Assets/Shooter/Art/`, and are hash-pinned with author, source URL and license in `Tools/art-sources.json`. Soldiers are the first use: CC0 humanoid bodies and clips, dressed in generated military gear. Everything else in the list above still applies outside that track.
+**Licensed art track** ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)). Authored models, textures and animation clips are permitted only when they are CC0 or CC-BY, live under `UnityProject/Assets/Shooter/Art/`, and are hash-pinned with author, source URL and license in `Tools/art-sources.json`. Soldiers are the first use: CC0 humanoid bodies and clips, dressed in generated military gear. Fire and smoke flipbooks are the second. The third is environment art ([ADR-135](decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies)): CC0 photo-sourced PBR surface sets (ambientCG) for the map material roles and CC0 HDRI skies (Poly Haven), including the photo/PBR library material the list above excludes elsewhere. Everything else in the list above still applies outside that track.
 
 How generated output is treated:
 - **Textures** are algorithmic raster caches.

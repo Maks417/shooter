@@ -25,9 +25,145 @@
       "sourceUrl": "https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks",
       "license": "CC0-1.0",
       "notes": "ADR-126 effect flipbooks from the <Name>-flipbooks.zip downloads (assets01): Explosion01_5x5, Explosion02_5x5, FireBall01_8x8, WispySmoke01_8x8, Flame02_16x4, DiscSmoke01_16x4. The TGA sheets were re-saved as PNG losslessly (pixels identical). The zips ship no license file; CC0 is stated on the post."
+    },
+    {
+      "id": "ambientcg",
+      "title": "ambientCG PBR materials (1K JPG)",
+      "author": "Lennart Demes (ambientCG)",
+      "sourceUrl": "https://ambientcg.com/",
+      "license": "CC0-1.0",
+      "notes": "ADR-135 map surfaces: Concrete042A (https://ambientcg.com/view?id=Concrete042A), Plaster007 (https://ambientcg.com/view?id=Plaster007), PaintedMetal012 (https://ambientcg.com/view?id=PaintedMetal012), Ground109 (https://ambientcg.com/view?id=Ground109), Asphalt031 (https://ambientcg.com/view?id=Asphalt031), each from its <Id>_1K-JPG.zip download (2026-12-02). Kept unchanged: _Color, _NormalGL, _AmbientOcclusion, _Roughness and, for PaintedMetal012, _Metalness; the zips' displacement, DirectX normal and scene files were not imported. ambientCG states CC0 1.0 for every asset (https://docs.ambientcg.com/license/)."
+    },
+    {
+      "id": "polyhaven",
+      "title": "Poly Haven pure-sky HDRIs (2K)",
+      "author": "Greg Zaal, Jarod Guest, Sergej Majboroda, Dimitrios Savva (Poly Haven)",
+      "sourceUrl": "https://polyhaven.com/hdris",
+      "license": "CC0-1.0",
+      "notes": "ADR-135 skies, unchanged 2K .hdr files (2026-12-02): kloofendal_48d_partly_cloudy_puresky (Greg Zaal original, Jarod Guest sky edits; https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), overcast_soil_puresky (Sergej Majboroda original, Jarod Guest sky edits; https://polyhaven.com/a/overcast_soil_puresky), belfast_sunset_puresky (Dimitrios Savva photography, Greg Zaal processing, Jarod Guest sky edits; https://polyhaven.com/a/belfast_sunset_puresky). MD5 matches the Poly Haven API. Poly Haven states CC0 for all assets (https://polyhaven.com/license)."
     }
   ],
   "files": [
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Asphalt031/Asphalt031_1K-JPG_AmbientOcclusion.jpg",
+      "sha256": "bf8ac1621f095bc99e6456edc7f846ba4ee82f81292d2c74bdd19e3af29cd40b",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Asphalt031/Asphalt031_1K-JPG_Color.jpg",
+      "sha256": "d8301ee35f486ba073bdd5fda3ea9ed7e40f768aa1def75c420bcc5c055e3534",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Asphalt031/Asphalt031_1K-JPG_NormalGL.jpg",
+      "sha256": "8afb3f4090793dc9055b861220f5ada95fce232c02e3b3095e2bb10e8fc69775",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Asphalt031/Asphalt031_1K-JPG_Roughness.jpg",
+      "sha256": "b6211415277cad253d6d41330ac1b4b8b3edf631ac56561f7193670935e3d200",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_AmbientOcclusion.jpg",
+      "sha256": "8c941072f216dbb16e992e48589c9fab3d6767f7b6ef266841745765410a0ed2",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_Color.jpg",
+      "sha256": "22986233ff2b78703bc6808a351cafea0da80bfb76a932675034722a356f691c",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_NormalGL.jpg",
+      "sha256": "404bc2653f47bfde272792048091431998baa879599cc682b01903eecd18414f",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Concrete042A/Concrete042A_1K-JPG_Roughness.jpg",
+      "sha256": "1385698b5563f81492a66cc5d81e5f8f4f774b8b4dafc0906881d72f2e03a3f9",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Ground109/Ground109_1K-JPG_AmbientOcclusion.jpg",
+      "sha256": "181dc12f1204d195c469425ae6471b5888314384c67d5864cc8c8c160a604039",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Ground109/Ground109_1K-JPG_Color.jpg",
+      "sha256": "b4449b688a772f033383b049b2be69fda9b4eede0cd9cde823c1be8cdc73ce05",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Ground109/Ground109_1K-JPG_NormalGL.jpg",
+      "sha256": "ec7977ca1296b0767ed9883f2819e3f3880aebff098f7401a230f8b3c73b1c82",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Ground109/Ground109_1K-JPG_Roughness.jpg",
+      "sha256": "a5e99cf99751817b832e39223277d18aa4b147d92304ee24d827eda13be0d1d2",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/PaintedMetal012/PaintedMetal012_1K-JPG_AmbientOcclusion.jpg",
+      "sha256": "235a3e6f69f785cee91c600ff82579534c124ffb7347a9c81e4f31e5cd822dfa",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/PaintedMetal012/PaintedMetal012_1K-JPG_Color.jpg",
+      "sha256": "5bbf442ed1e1d9f825ed7794102f37d5a5a6e81c7cefd58c4300770c2b18339a",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/PaintedMetal012/PaintedMetal012_1K-JPG_Metalness.jpg",
+      "sha256": "1999944e5624d062bd7020136e23afd6c16e2b9892ba4fa9a5d4d829e3f19e3c",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/PaintedMetal012/PaintedMetal012_1K-JPG_NormalGL.jpg",
+      "sha256": "c10fdf2ff3f34d0bb67eebf83f38c981178364cb70529f0354d3fc33997b0dea",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/PaintedMetal012/PaintedMetal012_1K-JPG_Roughness.jpg",
+      "sha256": "4474096e77d3cb223cdaf7d7b4b4164ac193818ef74fd79dcceeb4ce3ee190e9",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Plaster007/Plaster007_1K-JPG_AmbientOcclusion.jpg",
+      "sha256": "25e7a8f1bf929fd356a38bc5c8540b5bde17c4dd9db4c9b0d2d66e98d60ca55c",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Plaster007/Plaster007_1K-JPG_Color.jpg",
+      "sha256": "bef928e219791fc7b5df99b9896b526375f999bb6358b9a008f1e4b2abce844f",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Plaster007/Plaster007_1K-JPG_NormalGL.jpg",
+      "sha256": "dad06a54a13b75de7876cc24dd48eb85d34b98565f2819feb8be4cc9438ecf78",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/ambientcg/Resources/EnvArt/Plaster007/Plaster007_1K-JPG_Roughness.jpg",
+      "sha256": "7bc92fc916b9b0876595acf5f7db582f50508b62a70cac3d659d1833178be218",
+      "pack": "ambientcg"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven/Resources/EnvArt/Sky/belfast_sunset_puresky_2k.hdr",
+      "sha256": "273003109ca1cfb798ce6b96e09ac8440f763d0ef0c376bbe77492613540b4a3",
+      "pack": "polyhaven"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven/Resources/EnvArt/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+      "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+      "pack": "polyhaven"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven/Resources/EnvArt/Sky/overcast_soil_puresky_2k.hdr",
+      "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc",
+      "pack": "polyhaven"
+    },
     {
       "path": "UnityProject/Assets/Shooter/Art/Fx/unity-labs-vfx/Resources/FxArt/DiscSmoke01_16x4.png",
       "sha256": "f7125ab848736885ec3caad0318bfb6e981da851232586ad166ade04ec588e98",

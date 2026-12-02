@@ -147,6 +147,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-132](#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution) | Accepted | frame cost round two: frustum pose culling, batched soldiers, avatar pool, one-quad minimap and play-log attribution | amends ADR-131 culling and ADR-103 High shadows |
 | [ADR-133](#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar) | Accepted | pre-built content: prebuilt NavMesh install data, block-compressed map surfaces and a presentation-features sidecar | amends ADR-035 (derived NavMesh cache) and the content format (block planes) |
 | [ADR-134](#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes) | Accepted | procedural visual uplift: lit fogged decals and particles, HDR sun disc, sky ambient and quadrant reflection probes | presentation only; Balanced/High probe blending |
+| [ADR-135](#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies) | Accepted | licensed CC0 environment surfaces and HDRI skies | third ADR-124 art-track application; amends vision R02 |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2283,3 +2284,64 @@ Rollback:
 - Skip `ApplyQuadrants` and clear the two pipeline flags.
 
 Regression tests: `VisualUpliftTests` (sky ambient level and directionality; the edited shaders compile without errors). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-134-procedural-visual-uplift--2026-12-02).
+
+## ADR-135 — Accepted: licensed CC0 environment surfaces and HDRI skies
+
+Date 2026-12-02. **Context.** Owner decision (this session): add CC0 environment art now, as the third application of the ADR-124 licensed art track, and approval to download the CC0 files. Four procedural texture sets (256/512 px noise) cover all eight map material roles. The owner has reported maps that read grey and flat (ADR-116) and textures that look over-sharpened (ADR-106). The sky is a 64 px numeric cube.
+
+**Decision.**
+- **Policy.** The licensed track (AGENTS.md, vision R02 and the art boundary) now admits CC0 photo-sourced PBR surface sets (ambientCG) and CC0 HDRI skies (Poly Haven):
+  - files only under `UnityProject/Assets/Shooter/Art/Environment/<pack>/`;
+  - each file hash-pinned in `Tools/art-sources.json` with author, source URL and license;
+  - no AI image textures, inside or outside the track.
+- **Packs.**
+  - **`ambientcg`** (Lennart Demes, CC0-1.0), 1K JPG sets used unchanged (Color, NormalGL, AmbientOcclusion, Roughness, plus Metalness for the metal):
+    - Concrete042A: structure concrete;
+    - Plaster007: trim plaster;
+    - PaintedMetal012: covers, containers and accent paint;
+    - Ground109: soil ground;
+    - Asphalt031: asphalt and apron.
+  - **`polyhaven`** (CC0-1.0), 2K pure-sky HDRIs used unchanged:
+    - kloofendal_48d_partly_cloudy: Old Town / compound;
+    - overcast_soil: Harbour / dusty-yard;
+    - belfast_sunset: Oil Depot / petroleum.
+  - Authors per file are in the pack notes. The zips' displacement, DirectX normal and scene files were not imported. The release `LICENSES.txt` lists both packs from `art-sources.json`.
+- **Tooling.** `Update-ArtSources.ps1` and `Test-SourceProvenance.ps1` accept `.jpg` and `.hdr` art. The player audit already treats both as art, and `FoundationEditorTests` exempts them only when pinned.
+- **Import settings in code** (`EnvironmentArtPostprocessor`):
+  - colour: sRGB, high-quality compressed, 1024 px, trilinear, aniso 8;
+  - OpenGL normals: normal-map import;
+  - occlusion, roughness and metalness: linear;
+  - HDRIs: cylindrical cubemaps, 512 px faces, BC6H, specular convolution in the mips.
+- **Catalog.** `Art/Environment/Resources/EnvArt/env-art.json` (`EnvironmentArtCatalog`, schema 1) records:
+  - for each role: its set, tile size (2–4 m), smoothness scale and mean linear albedo (measured when pinned);
+  - for each preset: its sky, the sun's image U and elevation (located in the HDRI), an exposure that brings the sky to the preset's reviewed brightness (0.48 / 0.165 / 0.14), and whether a sun disc is visible.
+
+  A missing entry or file throws: there is no procedural fallback in the product.
+- **Surfaces.** `ProductMapView` draws each role from its licensed set (`ProductSurfaceMaterial.CreateLicensed`), with the same Lit keyword set as the packaged triplets, so no new shader variant is needed.
+  - The base colour is a tint that maps the set's mean albedo onto the mean of that role's packaged procedural plane times its response colour. Each map keeps its ADR-116 colour balance and gains the photographic detail.
+  - Accent paints still derive from the cover and concrete materials.
+  - Roughness rides in Lit's unused `_SpecGlossMap` slot, switched by the unused `_ClearCoatMask`. `MapSurface` reads it in a uniform branch, so the Lit per-material CBUFFER and the SRP Batcher are unchanged.
+  - Sets without metalness bind a shared non-metal 4×4 map.
+  - `ProductMapView.UseLicensedSurfaces` (default on) lets tests and tools pin the procedural path.
+- **Skies.**
+  - `GeneratedSky.ApplyMap` installs the preset's HDRI as the skybox at its exposure, and as the custom reflection environment (reflection intensity = 2 × exposure, capped at 1). The analytic sun disc is off, because the image has its own sun or none.
+  - The map's light takes the image's sun azimuth (`EnvironmentArtCatalog.TowardSun`), so skybox, reflections and shadows agree.
+  - A visible disc also sets the elevation: Old Town's light rises from 28° to 47.7°, which shortens its shadows. Harbour (overcast) and Oil Depot (horizon glow) keep their preset elevations.
+  - The ADR-134 sky ambient still follows the light.
+
+**Consequences.**
+- **Size.** Repository and player grow by about 38 MB of source art. In GPU memory the five surface sets are about 3–4 MB each and the three skies about 2 MB each, compressed.
+- **Look.** Map surfaces become photographic at every tier.
+- **Old Town shadows** are shorter (47.7° sun). This needs owner review, as does the whole licensed look at Low and High.
+- **Gameplay** content, packages and locks are unchanged. The procedural planes still ship, because they drive the palette tint and the tools.
+
+Rollback:
+- Set `ProductMapView.UseLicensedSurfaces` to false (procedural planes and the numeric sky).
+- Delete the two packs, their catalog and their `art-sources.json` entries.
+
+Regression tests:
+- `EnvironmentArtTests`: catalog completeness, code-owned import settings, tint, keyword set and roughness switch, lat-long sun direction.
+- `ProductSurfaceMaterialTests`, which pins the procedural path.
+- `FoundationEditorTests`: pinned-only art.
+
+Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-135-licensed-cc0-environment-art--2026-12-02).

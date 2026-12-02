@@ -12,7 +12,7 @@ foreach ($pack in @($manifest.packs)) { $packs[[string]$pack.id] = $true }
 $artRoot = Join-Path $repoRoot 'UnityProject/Assets/Shooter/Art'
 $files = [Collections.Generic.List[object]]::new()
 if (Test-Path -LiteralPath $artRoot) {
-    foreach ($item in Get-ChildItem -LiteralPath $artRoot -Recurse -File | Where-Object { $_.Extension -in @('.fbx', '.png', '.tga') } | Sort-Object FullName) {
+    foreach ($item in Get-ChildItem -LiteralPath $artRoot -Recurse -File | Where-Object { $_.Extension -in @('.fbx', '.png', '.tga', '.jpg', '.hdr') } | Sort-Object FullName) {
         $relative = $item.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
         $parts = $relative.Split('/')
         # UnityProject/Assets/Shooter/Art/<Category>/<pack-id>/...

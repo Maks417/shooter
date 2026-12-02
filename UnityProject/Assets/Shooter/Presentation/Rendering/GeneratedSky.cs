@@ -264,6 +264,19 @@ namespace Shooter.Presentation
             DestroyOwned(skybox);
             skybox=new Material(Shader.Find("Shooter/AnalyticSky")??throw new InvalidOperationException("Required analytic sky shader missing.")){name="Numeric map atmosphere"};
             skybox.SetTexture("_Environment",cube);RenderSettings.skybox=skybox;
+            // ADR-135: a licensed CC0 HDRI replaces the numeric cube as the skybox and the reflection environment.
+            LicensedSky=null;
+            if(Shooter.Presentation.Rendering.ProductMapView.UseLicensedSurfaces)
+            {
+                var catalog=Shooter.Presentation.Rendering.EnvironmentArtCatalog.Load();
+                if(!catalog.Skies.TryGetValue(definition.SkyPreset,out var licensed))
+                    throw new InvalidOperationException("ADR-135 environment art has no sky for preset "+definition.SkyPreset+"; no numeric fallback.");
+                LicensedSky=licensed;
+                skybox.SetTexture("_Environment",licensed.Cubemap);
+                skybox.SetFloat("_Exposure",licensed.Exposure);
+                RenderSettings.customReflectionTexture=licensed.Cubemap;
+                RenderSettings.reflectionIntensity=Mathf.Clamp01(licensed.Exposure*2f);
+            }
             baseHeightFog=new Vector4(.009f,definition.SkyPreset=="petroleum"?.08f:.15f,1,0);
             ApplyFogScale(Shooter.Presentation.Rendering.ProductPostProcessing.CurrentTier.FogDistanceScale);
             Shader.SetGlobalColor("_ShooterFogTint",Horizon);
@@ -275,11 +288,15 @@ namespace Shooter.Presentation
         /// circumsolar glow toward the sun. Its mean luminance is scaled to the Trilight level it replaces, so exposure is
         /// unchanged; surfaces facing the sun's side of the sky get a little more fill than the shaded side.
         /// </summary>
+        /// <summary>ADR-135: the licensed HDRI sky installed by <see cref="ApplyMap"/>, or null for the numeric sky.</summary>
+        public Shooter.Presentation.Rendering.EnvironmentArtCatalog.Sky? LicensedSky { get; private set; }
+
         public void SetSun(Light? sun)
         {
             if (sun == null) return;
             Vector3 towardSun = -sun.transform.forward;
-            Color sunColor = sun.color * sun.intensity;
+            // A licensed HDRI carries its own sun (or none, under cloud), so the analytic disc is off.
+            Color sunColor = LicensedSky != null ? Color.clear : sun.color * sun.intensity;
             if (skybox != null && skybox.HasProperty("_SunDirection"))
             {
                 skybox.SetVector("_SunDirection", towardSun);
@@ -363,6 +380,9 @@ namespace Shooter.Presentation
                 RenderSettings.customReflectionTexture = priorReflection;
                 RenderSettings.defaultReflectionMode = priorReflectionMode;
             }
+            if (RenderSettings.customReflectionTexture == LicensedSky?.Cubemap) RenderSettings.customReflectionTexture = priorReflection;
+            RenderSettings.reflectionIntensity = 1f;
+            LicensedSky = null;
             DestroyOwned(environment); environment=null;
             DestroyOwned(skybox);
             DestroyOwned(gradient);

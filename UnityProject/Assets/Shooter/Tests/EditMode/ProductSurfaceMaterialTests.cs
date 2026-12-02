@@ -13,6 +13,10 @@ namespace Shooter.Tests
 {
     public sealed class ProductSurfaceMaterialTests
     {
+        // These tests pin the packaged procedural surfaces; the ADR-135 licensed path has EnvironmentArtTests.
+        [NUnit.Framework.SetUp] public void ProceduralSurfaces() => Shooter.Presentation.Rendering.ProductMapView.UseLicensedSurfaces = false;
+        [NUnit.Framework.TearDown] public void RestoreLicensedSurfaces() => Shooter.Presentation.Rendering.ProductMapView.UseLicensedSurfaces = true;
+
         [Test]
         public void NonuniformBoxRetainsTwoMetreTexelScaleOnEveryFaceWithoutChangingSource()
         {

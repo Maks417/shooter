@@ -193,6 +193,64 @@ namespace Shooter.Presentation.Rendering
             return material;
         }
 
+        /// <summary>
+        /// ADR-135: a map surface from a licensed CC0 PBR set. The base colour is a tint that maps the set's mean albedo onto
+        /// <paramref name="paletteMeanLinear"/> times the role's response colour, so each map keeps the reviewed colour balance
+        /// of its procedural plane while gaining the photographic detail. Normal, occlusion, metalness (or none) and the
+        /// roughness map (MapSurface's licensed-roughness switch) come from the set; texture scale follows the set's tile size.
+        /// </summary>
+        public static Material CreateLicensed(Shader shader, EnvironmentArtCatalog.Surface set, string label, ProductSurfaceResponse response,
+            Color paletteMeanLinear, Action<UnityEngine.Object> own)
+        {
+            if (shader == null) throw new ArgumentNullException(nameof(shader));
+            if (set == null) throw new ArgumentNullException(nameof(set));
+            ValidateResponse(response);
+            var material = new Material(shader) { name = label + " (" + set.Set + ")" };
+            own(material);
+            material.SetColor("_BaseColor", LicensedTint(set.MeanLinear, paletteMeanLinear, response.BaseColor));
+            meanAlbedo.AddOrUpdate(material, new System.Runtime.CompilerServices.StrongBox<Color>(set.MeanLinear));
+            float repeats = 1f / set.TileMeters;
+            material.SetTexture("_BaseMap", set.Color);
+            material.SetTextureScale("_BaseMap", new Vector2(repeats, repeats));
+            material.SetTexture("_BumpMap", set.Normal);
+            material.SetFloat("_BumpScale", response.BumpScale);
+            material.EnableKeyword("_NORMALMAP");
+            material.SetTexture("_OcclusionMap", set.Occlusion);
+            material.SetFloat("_OcclusionStrength", response.OcclusionStrength);
+            material.EnableKeyword("_OCCLUSIONMAP");
+            // Same keyword set as the packaged triplets, so no new shader variant is needed in the player.
+            material.SetTexture("_MetallicGlossMap", set.Metalness != null ? set.Metalness : NonMetal());
+            material.SetFloat("_Metallic", 1f);
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            material.SetFloat("_Smoothness", set.Smoothness);
+            material.SetTexture("_SpecGlossMap", set.Roughness);
+            material.SetFloat("_ClearCoatMask", 1f);
+            return material;
+        }
+
+        /// <summary>sRGB base colour whose linear value scales <paramref name="setMean"/> onto palette mean x response colour, clamped 0..8.</summary>
+        public static Color LicensedTint(Color setMean, Color paletteMeanLinear, Color responseColor)
+        {
+            Color response = responseColor.linear;
+            float Channel(float palette, float tint, float mean) => Mathf.Clamp(palette * tint / Mathf.Max(mean, .02f), 0f, 8f);
+            var linear = new Color(Channel(paletteMeanLinear.r, response.r, setMean.r), Channel(paletteMeanLinear.g, response.g, setMean.g),
+                Channel(paletteMeanLinear.b, response.b, setMean.b), 1f);
+            return linear.gamma;
+        }
+
+        private static Texture2D? nonMetal;
+        /// <summary>Metallic 0, smoothness alpha 1: licensed sets without a metalness map keep the packaged keyword set.</summary>
+        private static Texture2D NonMetal()
+        {
+            if (nonMetal != null) return nonMetal;
+            nonMetal = new Texture2D(4, 4, TextureFormat.RGBA32, false, true) { name = "Licensed non-metal", hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color32[16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 255);
+            nonMetal.SetPixels32(pixels);
+            nonMetal.Apply(false, true);
+            return nonMetal;
+        }
+
         /// <summary>SGAF R=metallic/G=occlusion/B=roughness becomes Lit R=metallic/G=occlusion/A=smoothness.</summary>
         public static byte[] ConvertMaskMip(IReadOnlyList<byte> source)
         {

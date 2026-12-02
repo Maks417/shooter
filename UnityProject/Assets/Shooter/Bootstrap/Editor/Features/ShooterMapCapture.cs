@@ -97,5 +97,50 @@ public static class ShooterMapCapture
         Debug.Log("SHOOTER_MAP_CAPTURE files=" + captures.Count);
     });
 
+    /// <summary>
+    /// Calibration diagnostic for the licensed sky layout: renders 8 headings at the catalog sun elevation from above the
+    /// centre of each map and logs where the brightest pixel falls, so the sun azimuth convention can be checked.
+    /// </summary>
+    public static void SunProbe() => Guard(() =>
+    {
+        ShooterBuild.CheckToolchain();
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var camera = new GameObject("Sun probe camera").AddComponent<Camera>();
+        camera.fieldOfView = 60f; camera.nearClipPlane = .05f; camera.farClipPlane = 400f; camera.clearFlags = CameraClearFlags.Skybox;
+        var sun = new GameObject("Product sun").AddComponent<Light>(); sun.type = LightType.Directional; RenderSettings.sun = sun;
+        ProductPostProcessing.Attach(camera);
+        QualitySettings.SetQualityLevel(0, true); ProductPostProcessing.Apply(0);
+        var hash = ContentIdentity.Hash(Encoding.ASCII.GetBytes("sun-probe"));
+        var catalog = EnvironmentArtCatalog.Load();
+        string mapId = "training-compound";
+        var package = MapPackageBuilder.Build(mapId, "low", hash);
+        var boxes = new List<CollisionBox>(); foreach (var box in package.Plan.CollisionBoxes) if (box.Gameplay) boxes.Add(box);
+        var view = ProductMapView.Create(null);
+        try
+        {
+            view.Install(boxes, package.MetadataBytes, mapId, PackagedVisualPayloads.FromBuild(package));
+            var sky = catalog.Skies["compound"];
+            // Only the sun disc (tens of thousands times the sky) stays visible at this exposure.
+            RenderSettings.skybox.SetFloat("_Exposure", .0004f);
+            var target = new RenderTexture(320, 320, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); target.Create();
+            var pixels = new Texture2D(320, 320, TextureFormat.RGB24, false);
+            Vector3 expected = EnvironmentArtCatalog.TowardSun(sky.SunU, sky.SunElevation);
+            float expectedYaw = Mathf.Atan2(expected.x, expected.z) * Mathf.Rad2Deg;
+            for (int step = 0; step < 16; step++)
+            {
+                float yaw = step * 22.5f;
+                camera.transform.position = new Vector3(0f, 60f, 0f);
+                camera.transform.rotation = Quaternion.Euler(-sky.SunElevation, yaw, 0f);
+                var request = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, 320, 320), 0, 0); pixels.Apply(); RenderTexture.active = null;
+                var c = pixels.GetPixels32(); int best = 0, bx = 0, by = 0; long sum = 0;
+                for (int i = 0; i < c.Length; i++) { int l = c[i].r + c[i].g + c[i].b; sum += l; if (l > best) { best = l; bx = i % 320; by = i / 320; } }
+                Debug.Log($"SHOOTER_SUN_PROBE yaw={yaw} brightest={best} at={bx},{by} mean={sum / c.Length} expectedYaw={expectedYaw:0.0}");
+            }
+        }
+        finally { UnityEngine.Object.DestroyImmediate(view.gameObject); }
+    });
+
     private static void Guard(Action body) { try { body(); } catch (Exception error) { Debug.LogError("SHOOTER_FAILURE: " + error); EditorApplication.Exit(1); } }
 }

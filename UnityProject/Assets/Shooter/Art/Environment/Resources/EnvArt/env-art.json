@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "surfaces": [
+    {
+      "role": "concrete",
+      "set": "Concrete042A",
+      "tileMeters": 3.0,
+      "smoothness": 0.8,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.1199,
+        0.1097,
+        0.1006
+      ]
+    },
+    {
+      "role": "trim",
+      "set": "Plaster007",
+      "tileMeters": 2.5,
+      "smoothness": 0.75,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.522,
+        0.5161,
+        0.4721
+      ]
+    },
+    {
+      "role": "cover",
+      "set": "PaintedMetal012",
+      "tileMeters": 2.0,
+      "smoothness": 0.85,
+      "metalnessMap": true,
+      "meanLinear": [
+        0.6825,
+        0.6731,
+        0.6664
+      ]
+    },
+    {
+      "role": "ground",
+      "set": "Ground109",
+      "tileMeters": 3.5,
+      "smoothness": 0.6,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.2098,
+        0.1592,
+        0.0911
+      ]
+    },
+    {
+      "role": "asphalt",
+      "set": "Asphalt031",
+      "tileMeters": 4.0,
+      "smoothness": 0.7,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.1889,
+        0.1889,
+        0.1888
+      ]
+    }
+  ],
+  "skies": [
+    {
+      "preset": "compound",
+      "file": "kloofendal_48d_partly_cloudy_puresky_2k",
+      "sunU": 0.595,
+      "sunElevation": 47.7,
+      "exposure": 0.48,
+      "sunVisible": true
+    },
+    {
+      "preset": "dusty-yard",
+      "file": "overcast_soil_puresky_2k",
+      "sunU": 0.467,
+      "sunElevation": 34.7,
+      "exposure": 0.165,
+      "sunVisible": false
+    },
+    {
+      "preset": "petroleum",
+      "file": "belfast_sunset_puresky_2k",
+      "sunU": 0.6047,
+      "sunElevation": 2.0,
+      "exposure": 0.14,
+      "sunVisible": false
+    }
+  ]
+}

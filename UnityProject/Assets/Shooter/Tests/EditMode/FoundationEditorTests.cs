@@ -86,7 +86,7 @@ namespace Shooter.Tests
             Assert.That(LayerMask.NameToLayer("WorldSolid"), Is.EqualTo(8)); Assert.That(LayerMask.NameToLayer("ActorHit"), Is.EqualTo(10));
             Assert.That(EditorSettings.serializationMode, Is.EqualTo(SerializationMode.ForceText));
             Assert.That(EditorBuildSettings.scenes.Length, Is.EqualTo(1)); Assert.That(EditorBuildSettings.scenes[0].path, Is.EqualTo("Assets/Shooter/Bootstrap/Scenes/Bootstrap.unity"));
-            string[] prohibited = { ".png", ".jpg", ".fbx", ".obj", ".anim", ".wav", ".mp3", ".blend", ".prefab" };
+            string[] prohibited = { ".png", ".jpg", ".hdr", ".exr", ".fbx", ".obj", ".anim", ".wav", ".mp3", ".blend", ".prefab" };
             // ADR-124: only the hash-pinned licensed art in Tools/art-sources.json is exempt, and only under Shooter/Art.
             string artSources = Path.Combine(Application.dataPath, "../../Tools/art-sources.json");
             var licensed = new HashSet<string>(File.Exists(artSources)
@@ -96,7 +96,7 @@ namespace Shooter.Tests
             string[] unapproved = Directory.GetFiles(Application.dataPath, "*", SearchOption.AllDirectories)
                 .Where(p => prohibited.Contains(Path.GetExtension(p).ToLowerInvariant()))
                 .Select(p => Path.GetFullPath(p).Replace(Path.DirectorySeparatorChar, '/').Substring(root.Length))
-                .Where(p => !(p.StartsWith("Assets/Shooter/Art/", StringComparison.Ordinal) && licensed.Contains(p) && Path.GetExtension(p).ToLowerInvariant() is ".fbx" or ".png")).ToArray();
+                .Where(p => !(p.StartsWith("Assets/Shooter/Art/", StringComparison.Ordinal) && licensed.Contains(p) && Path.GetExtension(p).ToLowerInvariant() is ".fbx" or ".png" or ".jpg" or ".hdr")).ToArray(); // ADR-135 adds .jpg/.hdr
             Assert.That(unapproved, Is.Empty);
         }
     }
