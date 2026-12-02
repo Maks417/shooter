@@ -413,6 +413,9 @@ namespace Shooter.Tests
                     float tips = arms.SupportFingertipGap(held.forward), palm = arms.SupportPalmGap(held.forward);
                     Assert.That(tips, Is.LessThan(.02f), $"{name}: fingertips {tips:F3} m off the handguard (r {arms.SupportGripRadius:F3})");
                     Assert.That(palm, Is.InRange(-.01f, .01f), $"{name}: palm {palm:F3} m off the handguard");
+                    // ADR-144: the drawn glove's padded palm and cuff may sink a little into the handguard, never float.
+                    float skinPalm = arms.SupportSkinPalmGap(held.forward);
+                    Assert.That(skinPalm, Is.InRange(-.025f, .01f), $"{name}: glove palm {skinPalm:F3} m off the handguard");
                     // The fallback cylinder (25 mm at the near-field scale) means the handguard was not found.
                     Assert.That(Math.Abs(arms.SupportGripRadius - AuthoredHandGrip.DefaultRadius * held.lossyScale.x), Is.GreaterThan(.0005f),
                         name + ": handguard not measured (fallback radius)");

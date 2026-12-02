@@ -29,10 +29,10 @@ namespace Shooter.Tests
         private const int Width = 640, Height = 360;
         /// <summary>
         /// Minimum visible hand area, as a fraction of the 640 x 360 view. The ADR-129 long-gun support hand showed
-        /// 0.15-0.25 %, the ADR-142 pose 0.28-0.36 % and the ADR-143 overhand grip 0.43-0.60 %; pistols' cupping support
-        /// hands and every trigger hand show far more.
+        /// 0.15-0.25 %, the ADR-142 pose 0.28-0.36 %, the ADR-143 overhand grip 0.43-0.60 % and the ADR-144 licensed glove
+        /// 1.5-2.3 % (sidearm support 1.1 %, trigger hands 2.0-6.6 %).
         /// </summary>
-        public const float MinLongGunSupport = .0038f, MinPistolSupport = .0035f, MinTrigger = .005f;
+        public const float MinLongGunSupport = .012f, MinPistolSupport = .008f, MinTrigger = .015f;
         /// <summary>ADR-143: cosine between a long gun's support-hand back and the direction to the eye.</summary>
         public const float MinSupportBackFacing = .1f;
 
@@ -113,6 +113,7 @@ namespace Shooter.Tests
                     for (int settle = 0; settle < 10; settle++)
                         presentation.Sync(snapshot, lifecycle, null, 0, id, false, .1f, Array.Empty<CombatEvent>(), (uint)(400 + settle));
                     var arms = presentation.FirstPersonArms ?? throw new AssertionException("No first-person arms for " + weapon);
+                    Assert.That(arms.HasFirstPersonSkin, "ADR-144: the licensed glove-and-sleeve arms draw the first-person view");
                     if (slot == 0)
                     {
                         // ADR-143: the overhand support grip turns the back of the hand toward the eye (ADR-142's palm-up

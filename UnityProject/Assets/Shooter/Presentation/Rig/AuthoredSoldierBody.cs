@@ -22,7 +22,7 @@ namespace Shooter.Presentation.Rig
     /// <summary>How the hands hold the current item: both on a long gun, the trigger hand on a pistol, or free (knife, grenade).</summary>
     public enum SoldierGrip : byte { Rifle = 0, Pistol = 1, None = 2 }
 
-    public sealed class AuthoredSoldierBody : IDisposable
+    public sealed partial class AuthoredSoldierBody : IDisposable
     {
         /// <summary>Per-variant data shared by every actor that wears it.</summary>
         public sealed class Prototype
@@ -742,10 +742,23 @@ namespace Shooter.Presentation.Rig
         public float SupportPalmGap(Vector3 weaponForward)
         {
             if (!SupportGripSocket.HasValue) return float.NaN;
-            var handBone = bones[10]!; var axis = weaponForward.normalized; float nearest = float.MaxValue;
-            foreach (var smr in skinned)
+            return PalmGap(weaponForward, false);
+        }
+
+        /// <summary>
+        /// ADR-144: <see cref="SupportPalmGap"/> of the drawn licensed glove (its padded palm and cuff), or NaN without
+        /// a first-person skin. The grip itself is solved and measured on the driver hand.
+        /// </summary>
+        public float SupportSkinPalmGap(Vector3 weaponForward) => fpSkin == null ? float.NaN : PalmGap(weaponForward, true);
+
+        private float PalmGap(Vector3 weaponForward, bool skin)
+        {
+            if (!SupportGripSocket.HasValue) return float.NaN;
+            var handBone = skin ? fpSkinHand[1]! : bones[10]!; var axis = weaponForward.normalized; float nearest = float.MaxValue;
+            // With a licensed skin the body's own arm cut is hidden but still holds the driver hand's surface.
+            foreach (var smr in skin || fpSkin == null ? skinned : fpDriverRenderers)
             {
-                if (!smr.enabled || smr.sharedMesh == null) continue;
+                if ((!smr.enabled && !(fpSkin != null && !skin)) || smr.sharedMesh == null) continue;
                 int index = Array.IndexOf(smr.bones, handBone);
                 if (index < 0) continue;
                 // Unscaled bake: in the renderer's rotated frame (imported bodies carry an FBX local scale of 100).
@@ -1113,6 +1126,7 @@ namespace Shooter.Presentation.Rig
         {
             if (!IsFirstPersonArms) throw new InvalidOperationException("Not first-person arms.");
             bones[side == 0 ? 14 : 10]!.localScale = Vector3.one * 1e-3f;
+            SyncFirstPersonSkin(side);
         }
 
         /// <summary>Shows or hides one first-person arm (0 = trigger/right, 1 = support/left).</summary>
@@ -1129,7 +1143,8 @@ namespace Shooter.Presentation.Rig
         /// finger's curl is scaled by <paramref name="indexScale"/> (trigger finger along the guard).
         /// </summary>
         public void PoseFirstPersonArm(int side, Quaternion view, Vector3 shoulder, Vector3 wrist, Vector3 pole, Quaternion handFrame,
-            float[]? curls, float indexScale = 1f, float handScale = AuthoredHandGrip.FirstPersonHandScale)
+            float[]? curls, float indexScale = 1f, float handScale = AuthoredHandGrip.FirstPersonHandScale,
+            float supportThumbOpenDegrees = 135f)
         {
             if (!IsFirstPersonArms) throw new InvalidOperationException("Not first-person arms.");
             bool left = side == 1;
@@ -1151,10 +1166,13 @@ namespace Shooter.Presentation.Rig
                 int segment = index % 3, digit = index / 3;
                 // Trigger hand: the thumb wraps round the grip; support hand: it lies along the handguard.
                 float curl = digit == 0 ? (curls == null ? ThumbCurl : left ? SupportThumbCurl : GripThumbCurl)[segment] : curls != null ? curls[(digit - 1) * 3 + segment] : RelaxedCurl[segment];
+                // ADR-144: the authored support-thumb opening scales the support thumb's spread (135 = SupportThumbCurl).
+                if (digit == 0 && left && curls != null) curl *= supportThumbOpenDegrees / 135f;
                 if (digit == 1) curl *= indexScale;
                 bone.rotation = HandPose(left, handFrame * Curl(left, digit == 0, curl), bind);
             }
             ArmWristError[side] = Vector3.Distance(bones[hand]!.position, wrist);
+            SyncFirstPersonSkin(side); // ADR-144
         }
 
         private static readonly float[] RelaxedCurl = { 20f, 45f, 60f };

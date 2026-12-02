@@ -28,7 +28,7 @@ namespace Shooter.Presentation.View
         public static readonly Float3 DefaultSupportShoulder = new Float3(-.22f, -.4f, .02f);
         public static readonly Float3 DefaultTriggerElbowPole = new Float3(.6f, -.55f, -.05f);
         public static readonly Float3 DefaultSupportElbowPole = new Float3(-.55f, -.6f, .2f);
-        public const float DefaultSupportRollDegrees = 31f, DefaultSupportLeanDegrees = 25f;
+        public const float DefaultSupportRollDegrees = 31f, DefaultSupportLeanDegrees = 25f, DefaultSupportThumbOpenDegrees = 135f;
 
         public FirstPersonSupportWrap SupportWrap { get; }
         public float SupportRollDegrees { get; }
@@ -40,6 +40,11 @@ namespace Shooter.Presentation.View
         /// the mesh. Some meshes measure wide at the grip point (the AK-102's gas block), which floats an overhand grip.
         /// </summary>
         public float SupportRadiusMeters { get; }
+        /// <summary>
+        /// ADR-144: how far the support thumb opens away from the palm, in degrees over its three joints. 135 (the default)
+        /// lays it along the handguard in the palm-up grip; an overhand grip needs less so it does not stand up.
+        /// </summary>
+        public float SupportThumbOpenDegrees { get; }
         public Float3 SupportShoulder { get; }
         public Float3 SupportElbowPole { get; }
         public Float3 TriggerShoulder { get; }
@@ -51,6 +56,7 @@ namespace Shooter.Presentation.View
             float supportLeanDegrees = DefaultSupportLeanDegrees,
             float supportSlideMeters = 0f,
             float supportRadiusMeters = 0f,
+            float supportThumbOpenDegrees = DefaultSupportThumbOpenDegrees,
             Float3? supportShoulder = null,
             Float3? supportElbowPole = null,
             Float3? triggerShoulder = null,
@@ -61,11 +67,13 @@ namespace Shooter.Presentation.View
             if (!float.IsFinite(supportLeanDegrees) || Math.Abs(supportLeanDegrees) > 80f) throw new ArgumentOutOfRangeException(nameof(supportLeanDegrees));
             if (!float.IsFinite(supportSlideMeters) || Math.Abs(supportSlideMeters) > .3f) throw new ArgumentOutOfRangeException(nameof(supportSlideMeters));
             if (!float.IsFinite(supportRadiusMeters) || supportRadiusMeters < 0f || supportRadiusMeters > .08f) throw new ArgumentOutOfRangeException(nameof(supportRadiusMeters));
+            if (!float.IsFinite(supportThumbOpenDegrees) || supportThumbOpenDegrees < -45f || supportThumbOpenDegrees > 180f) throw new ArgumentOutOfRangeException(nameof(supportThumbOpenDegrees));
             SupportWrap = supportWrap;
             SupportRollDegrees = supportRollDegrees;
             SupportLeanDegrees = supportLeanDegrees;
             SupportSlideMeters = supportSlideMeters;
             SupportRadiusMeters = supportRadiusMeters;
+            SupportThumbOpenDegrees = supportThumbOpenDegrees;
             SupportShoulder = supportShoulder ?? DefaultSupportShoulder;
             SupportElbowPole = supportElbowPole ?? DefaultSupportElbowPole;
             TriggerShoulder = triggerShoulder ?? DefaultTriggerShoulder;
@@ -95,7 +103,7 @@ namespace Shooter.Presentation.View
         public bool Equals(FirstPersonViewPose other) =>
             SupportWrap == other.SupportWrap && SupportRollDegrees.Equals(other.SupportRollDegrees)
             && SupportLeanDegrees.Equals(other.SupportLeanDegrees) && SupportSlideMeters.Equals(other.SupportSlideMeters)
-            && SupportRadiusMeters.Equals(other.SupportRadiusMeters)
+            && SupportRadiusMeters.Equals(other.SupportRadiusMeters) && SupportThumbOpenDegrees.Equals(other.SupportThumbOpenDegrees)
             && SupportShoulder.Equals(other.SupportShoulder) && SupportElbowPole.Equals(other.SupportElbowPole)
             && TriggerShoulder.Equals(other.TriggerShoulder) && TriggerElbowPole.Equals(other.TriggerElbowPole);
 

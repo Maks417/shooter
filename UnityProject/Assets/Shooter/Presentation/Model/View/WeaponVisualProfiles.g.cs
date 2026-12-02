@@ -67,7 +67,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.5f, recoilYawHalfDegrees: 0.18f,
                 equipTicks: 26, fireIntervalTicks: 6, reloadTicks: 150, fuseTicks: 0, adsSeconds: 0.22f,
                 handlingStyle: WeaponHandlingStyle.Ak, adsFovDegrees: 0f, muzzleFlashScale: 1.15f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.07f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.07f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/ak102.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/ak102"), WeaponVisualFamily.PrimaryGun, "ak102",
@@ -77,7 +77,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.42f, recoilYawHalfDegrees: 0.16f,
                 equipTicks: 22, fireIntervalTicks: 5, reloadTicks: 132, fuseTicks: 0, adsSeconds: 0.18f,
                 handlingStyle: WeaponHandlingStyle.Ak, adsFovDegrees: 0f, muzzleFlashScale: 1.3f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: 0.02f, supportRadiusMeters: 0.03f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: 0.02f, supportRadiusMeters: 0.03f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/m16.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/m16"), WeaponVisualFamily.PrimaryGun, "m16",
@@ -87,7 +87,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.3f, recoilYawHalfDegrees: 0.08f,
                 equipTicks: 24, fireIntervalTicks: 18, reloadTicks: 144, fuseTicks: 0, adsSeconds: 0.2f,
                 handlingStyle: WeaponHandlingStyle.Rifle, adsFovDegrees: 40f, muzzleFlashScale: 0.85f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/mk14.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/mk14"), WeaponVisualFamily.PrimaryGun, "mk14",
@@ -97,7 +97,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.9f, recoilYawHalfDegrees: 0.2f,
                 equipTicks: 28, fireIntervalTicks: 9, reloadTicks: 168, fuseTicks: 0, adsSeconds: 0.26f,
                 handlingStyle: WeaponHandlingStyle.Rifle, adsFovDegrees: 20f, muzzleFlashScale: 1.0f, muzzleFlashSideJets: true,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/mtac338.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/mtac338"), WeaponVisualFamily.PrimaryGun, "mtac338",
@@ -107,7 +107,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 2.5f, recoilYawHalfDegrees: 0.4f,
                 equipTicks: 34, fireIntervalTicks: 72, reloadTicks: 210, fuseTicks: 0, adsSeconds: 0.34f,
                 handlingStyle: WeaponHandlingStyle.Bolt, adsFovDegrees: 10f, muzzleFlashScale: 1.4f, muzzleFlashSideJets: true,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/g17.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/g17"), WeaponVisualFamily.Sidearm, "g17",
@@ -137,7 +137,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.36f, recoilYawHalfDegrees: 0.12f,
                 equipTicks: 22, fireIntervalTicks: 5, reloadTicks: 138, fuseTicks: 0, adsSeconds: 0.17f,
                 handlingStyle: WeaponHandlingStyle.Rifle, adsFovDegrees: 0f, muzzleFlashScale: 0.9f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/m24.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/m24"), WeaponVisualFamily.PrimaryGun, "m24",
@@ -147,7 +147,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 2.1f, recoilYawHalfDegrees: 0.35f,
                 equipTicks: 32, fireIntervalTicks: 60, reloadTicks: 190, fuseTicks: 0, adsSeconds: 0.32f,
                 handlingStyle: WeaponHandlingStyle.Bolt, adsFovDegrees: 10f, muzzleFlashScale: 1.1f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/mk16.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/mk16"), WeaponVisualFamily.PrimaryGun, "mk16",
@@ -157,7 +157,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 0.4f, recoilYawHalfDegrees: 0.13f,
                 equipTicks: 24, fireIntervalTicks: 6, reloadTicks: 150, fuseTicks: 0, adsSeconds: 0.19f,
                 handlingStyle: WeaponHandlingStyle.Rifle, adsFovDegrees: 0f, muzzleFlashScale: 0.95f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: -0.04f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f))),
             // Content/Weapons/m870.weapon.json
             new WeaponVisualProfile(
                 new DefinitionId("weapons/m870"), WeaponVisualFamily.PrimaryGun, "m870",
@@ -167,7 +167,7 @@ namespace Shooter.Presentation.View
                 recoilPitchDegrees: 2.4f, recoilYawHalfDegrees: 0.5f,
                 equipTicks: 26, fireIntervalTicks: 36, reloadTicks: 28, fuseTicks: 0, adsSeconds: 0.2f,
                 handlingStyle: WeaponHandlingStyle.Pump, adsFovDegrees: 0f, muzzleFlashScale: 1.5f, muzzleFlashSideJets: false,
-                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f)))
+                viewPose: new FirstPersonViewPose(supportWrap: FirstPersonSupportWrap.Over, supportRollDegrees: 145f, supportLeanDegrees: 15f, supportSlideMeters: 0f, supportThumbOpenDegrees: 0f, supportShoulder: new Float3(-0.32f, -0.44f, -0.01f), supportElbowPole: new Float3(-0.7f, -0.55f, 0.15f), triggerShoulder: new Float3(0.36f, -0.5f, -0.05f), triggerElbowPole: new Float3(0.7f, -0.7f, 0f)))
         };
     }
 }

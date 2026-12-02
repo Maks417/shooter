@@ -61,7 +61,7 @@ if ($null -ne $artManifestProperty -and $null -ne $artManifestProperty.Value) {
                 $packs[$pack.id] = $pack
             }
             foreach ($file in $art.files) {
-                if ($file.path -isnot [string] -or $file.path -cnotmatch '^UnityProject/Assets/Shooter/Art/[A-Za-z0-9_./-]+\.(fbx|png|tga|jpg|hdr)$' -or $file.path.Contains('..') -or
+                if ($file.path -isnot [string] -or $file.path -cnotmatch '^UnityProject/Assets/Shooter/Art/[A-Za-z0-9_./-]+\.(fbx|glb|png|tga|jpg|hdr)$' -or $file.path.Contains('..') -or
                     $file.sha256 -isnot [string] -or $file.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $file.pack -isnot [string] -or !$packs.ContainsKey($file.pack)) { $failures.Add("Malformed art file entry: $($file.path)"); continue }
                 $namedArt[[IO.Path]::GetFullPath((Join-Path $repoRoot $file.path))] = $file.sha256
             }

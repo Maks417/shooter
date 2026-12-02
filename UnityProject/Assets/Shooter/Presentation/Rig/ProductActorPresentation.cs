@@ -1005,6 +1005,10 @@ namespace Shooter.Presentation.Rig
             fpArms = new AuthoredSoldierBody(skinCatalog!, shape, fpArmsRoot.transform, human.EntityId.Value, m => RestyleAuthored(m, team, variant),
                 (team == 1 ? team1Gear : team2Gear)!, (team == 1 ? team1Paint : team2Paint)!);
             fpArms.ConvertToFirstPersonArms(value => owned.Add(value));
+            // ADR-144: the licensed glove-and-sleeve model draws the arms; the body's rig still drives them.
+            var skin = Resources.Load<GameObject>(AuthoredSoldierBody.FirstPersonSkinResource)
+                ?? throw new InvalidOperationException("ADR-144: first-person arms art missing: " + AuthoredSoldierBody.FirstPersonSkinResource);
+            fpArms.AdoptFirstPersonSkin(skin, value => owned.Add(value));
             fpArmsKey = key;
             return true;
         }
@@ -1111,7 +1115,8 @@ namespace Shooter.Presentation.Rig
             var wrap = AuthoredHandGrip.WrapCurls(shape.LeftHand!, supportRadius / handScale);
             float closed = 1f - .8f * Mathf.Clamp01(open);
             for (int i = 0; i < fpSupportCurls.Length; i++) fpSupportCurls[i] = wrap[i] * closed;
-            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(V(viewPose.SupportElbowPole)), supportFrame, fpSupportCurls);
+            arms.PoseFirstPersonArm(1, view, leftShoulder, supportWrist, camera.TransformPoint(V(viewPose.SupportElbowPole)), supportFrame, fpSupportCurls,
+                supportThumbOpenDegrees: viewPose.SupportThumbOpenDegrees);
             arms.SetArmVisible(1, supportVisible);
         }
 

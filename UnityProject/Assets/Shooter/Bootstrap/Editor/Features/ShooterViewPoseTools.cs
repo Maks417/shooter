@@ -112,7 +112,7 @@ internal sealed class ViewPoseDraft
     public string Weapon = "ak47";
     public Vector3 HipBias, HipRotation;
     public FirstPersonSupportWrap Wrap;
-    public float Roll, Lean, Slide, Radius;
+    public float Roll, Lean, Slide, Radius, Thumb = FirstPersonViewPose.DefaultSupportThumbOpenDegrees;
     public Vector3 SupportShoulder, SupportPole, TriggerShoulder, TriggerPole;
 
     public static ViewPoseDraft From(string weapon)
@@ -122,13 +122,13 @@ internal sealed class ViewPoseDraft
         return new ViewPoseDraft
         {
             Weapon = weapon, HipBias = V(profile.NearFieldHipBias), HipRotation = V(profile.HipRotationDegrees),
-            Wrap = pose.SupportWrap, Roll = pose.SupportRollDegrees, Lean = pose.SupportLeanDegrees, Slide = pose.SupportSlideMeters, Radius = pose.SupportRadiusMeters,
+            Wrap = pose.SupportWrap, Roll = pose.SupportRollDegrees, Lean = pose.SupportLeanDegrees, Slide = pose.SupportSlideMeters, Radius = pose.SupportRadiusMeters, Thumb = pose.SupportThumbOpenDegrees,
             SupportShoulder = V(pose.SupportShoulder), SupportPole = V(pose.SupportElbowPole),
             TriggerShoulder = V(pose.TriggerShoulder), TriggerPole = V(pose.TriggerElbowPole),
         };
     }
 
-    public FirstPersonViewPose Pose => new FirstPersonViewPose(Wrap, Roll, Lean, Slide, Radius, F(SupportShoulder), F(SupportPole), F(TriggerShoulder), F(TriggerPole));
+    public FirstPersonViewPose Pose => new FirstPersonViewPose(Wrap, Roll, Lean, Slide, Radius, Thumb, F(SupportShoulder), F(SupportPole), F(TriggerShoulder), F(TriggerPole));
     public ProductActorPresentation.ViewTuning Tuning => new ProductActorPresentation.ViewTuning(F(HipBias), F(HipRotation), Pose);
 
     /// <summary>Applies "key=value" overrides of the sweep format (vectors as x,y,z).</summary>
@@ -143,6 +143,7 @@ internal sealed class ViewPoseDraft
             case "lean": Lean = Num(value); break;
             case "slide": Slide = Num(value); break;
             case "radius": Radius = Num(value); break;
+            case "thumb": Thumb = Num(value); break;
             case "sShoulder": SupportShoulder = Vec(value); break;
             case "sPole": SupportPole = Vec(value); break;
             case "tShoulder": TriggerShoulder = Vec(value); break;
@@ -161,6 +162,7 @@ internal sealed class ViewPoseDraft
         if (!Mathf.Approximately(Lean, d.SupportLeanDegrees)) parts.Add("\"supportLeanDegrees\":" + Num(Lean));
         if (!Mathf.Approximately(Slide, d.SupportSlideMeters)) parts.Add("\"supportSlideMeters\":" + Num(Slide));
         if (Radius > 0f) parts.Add("\"supportRadiusMeters\":" + Num(Radius));
+        if (!Mathf.Approximately(Thumb, d.SupportThumbOpenDegrees)) parts.Add("\"supportThumbOpenDegrees\":" + Num(Thumb));
         void Vector(string name, Vector3 v, Float3 def) { if ((v - V(def)).sqrMagnitude > 1e-8f) parts.Add("\"" + name + "\":[" + Num(v.x) + "," + Num(v.y) + "," + Num(v.z) + "]"); }
         Vector("supportShoulder", SupportShoulder, d.SupportShoulder);
         Vector("supportElbowPole", SupportPole, d.SupportElbowPole);
@@ -294,6 +296,7 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         draft.Lean = EditorGUILayout.Slider("Finger lean", draft.Lean, -80, 80);
         draft.Slide = EditorGUILayout.Slider("Slide along bore (m)", draft.Slide, -.3f, .3f);
         draft.Radius = EditorGUILayout.Slider("Handguard radius (0 = measured)", draft.Radius, 0f, .08f);
+        draft.Thumb = EditorGUILayout.Slider("Thumb opening", draft.Thumb, -45f, 180f);
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("Arms (camera local, m)", EditorStyles.boldLabel);
         draft.SupportShoulder = EditorGUILayout.Vector3Field("Support shoulder", draft.SupportShoulder);
@@ -339,7 +342,7 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         "candidate " + draft.Weapon + " bias=" + draft.Triple(draft.HipBias) + " rot=" + draft.Triple(draft.HipRotation)
         + " wrap=" + draft.Wrap + " roll=" + draft.Roll.ToString("0.##", CultureInfo.InvariantCulture)
         + " lean=" + draft.Lean.ToString("0.##", CultureInfo.InvariantCulture) + " slide=" + draft.Slide.ToString("0.###", CultureInfo.InvariantCulture)
-        + " radius=" + draft.Radius.ToString("0.###", CultureInfo.InvariantCulture)
+        + " radius=" + draft.Radius.ToString("0.###", CultureInfo.InvariantCulture) + " thumb=" + draft.Thumb.ToString("0.#", CultureInfo.InvariantCulture)
         + " sShoulder=" + draft.Triple(draft.SupportShoulder) + " sPole=" + draft.Triple(draft.SupportPole)
         + " tShoulder=" + draft.Triple(draft.TriggerShoulder) + " tPole=" + draft.Triple(draft.TriggerPole);
 

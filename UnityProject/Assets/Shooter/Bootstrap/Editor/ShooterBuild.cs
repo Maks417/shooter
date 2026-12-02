@@ -482,7 +482,7 @@ public static class ShooterBuild
                 target = BuildTarget.StandaloneWindows64, subtarget = (int)(server ? StandaloneBuildSubtarget.Server : StandaloneBuildSubtarget.Player), options = BuildOptions.None
             });
             string[] sourceAssets = report.packedAssets.SelectMany(p => p.contents).Select(p => p.sourceAssetPath).Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray();
-            string[] artExtensions = { ".png", ".jpg", ".jpeg", ".tga", ".exr", ".hdr", ".psd", ".fbx", ".obj", ".blend", ".anim", ".spriteatlas", ".wav", ".mp3", ".ogg" };
+            string[] artExtensions = { ".png", ".jpg", ".jpeg", ".tga", ".exr", ".hdr", ".psd", ".fbx", ".glb", ".gltf", ".obj", ".blend", ".anim", ".spriteatlas", ".wav", ".mp3", ".ogg" };
             // ADR-124: only hash-pinned licensed art from Tools/art-sources.json may reach the player.
             var licensedArt = new HashSet<string>(LicensedArtAssetPaths(), StringComparer.Ordinal);
             string[] packedArt = sourceAssets.Where(p => artExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())).ToArray();

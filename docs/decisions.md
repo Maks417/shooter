@@ -156,6 +156,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-141](#adr-141--accepted-harbour-water-its-own-material-slot-a-code-only-water-shader-and-a-visible-slab) | Accepted | Harbour water: its own material slot, a code-only water shader and a visible slab | content change (Harbour visual package); no lock refreeze |
 | [ADR-142](#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection) | Accepted | first-person arms: visible support grip, bent arms, slimmer sleeves and a view-model projection | amends ADR-129 first-person composition; presentation only |
 | [ADR-143](#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers) | Accepted | authored first-person view poses, a pose editor and the first motion layers | amends ADR-142 first-person composition; presentation and weapon content only |
+| [ADR-144](#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer) | Accepted | licensed first-person arms (glove and sleeve) through a code-owned GLB importer | extends ADR-124 (`.glb`); first-person arms only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2667,3 +2668,71 @@ The test now fails below 0.38 % (long-gun support) or below a facing of 0.1. The
 Rollback: remove the `viewPose` blocks and restore `hipRotationDegrees` (0, −12, −5) on the long guns and the sidearm placement (0.05, −0.04, 0.11) / (−3, −6, −4); revert the strafe and wall terms and the ADS ease.
 
 Regression tests: `FirstPersonViewPoseTests`, `FirstPersonChoreographyTests.BoltAndPumpCycleOnTheProductEventPath`, `FirstPersonHandVisibilityTests` (support back facing), `Tools/test_set_weapon_view_pose.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-143-authored-first-person-poses--2026-12-02).
+
+## ADR-144 — Accepted: licensed first-person arms (glove and sleeve) through a code-owned GLB importer
+
+Date 2026-12-02. **Context.** ADR-143 closed part of the composition gap to the owner's AAA reference. The larger gap remained the art: the first-person arms were cut from the third-person Quaternius soldier, low-poly and flat-shaded. The owner chose licensed first-person arms, with CC-BY allowed.
+
+Eight Sketchfab candidates were reviewed:
+- "FREE [FPS Arms] GameReady – RIGGED" (BAMEN, CC-BY, FBX): bare forearms and fingerless gloves, no sleeves.
+- "Hand With Gloves" (JUST, CC-BY 4.0): a tactical sleeve and a full hard-knuckle glove with a rigged arm skeleton, closer to the reference. It is offered only as .blend (the original) or as Sketchfab's converted glTF/GLB.
+
+There is no Blender in the toolchain and no glTF package (pinned toolchain), and ADR-124 accepted only FBX/PNG/JPG/HDR. The owner chose JUST's arms through our own GLB import.
+
+**Decision (presentation and the art track).**
+- **Pack.** `just-hand-with-gloves`: the unchanged 2K GLB from Sketchfab (`hand_with_gloves.glb`, sha256 `77042c51…`, 8.6 MB), pinned in `Tools/art-sources.json` with its CC-BY attribution. It sits under `Art/Soldiers/just-hand-with-gloves/Resources/SoldierArt/FirstPersonArms/`. The release `LICENSES.txt` lists it from the manifest.
+- **The art track accepts `.glb`.** These now include `.glb`:
+  - `Update-ArtSources.ps1`;
+  - the `Test-SourceProvenance.ps1` file pattern;
+  - the player build's art guard (`ShooterBuild`, which also names `.gltf`);
+  - `FoundationEditorTests`.
+
+  Only pinned files pass.
+- **`GlbArtImporter` (Editor `ScriptedImporter`, version 2).** It reads the binary glTF as data, only under `Assets/Shooter/Art/`:
+  - the node tree becomes GameObjects;
+  - skinned meshes become `SkinnedMeshRenderer`s with their joints, inverse bind matrices and normalised weights sorted heaviest first;
+  - materials become `Shooter/MapSurface`: base colour and normal maps, metallic and roughness factors (scaled by the mean of the flat metallic-roughness image), double-sided;
+  - embedded images become BC7 textures in the `EnvironmentArt` mipmap limit group, so Low streams 512 px.
+
+  glTF is right-handed: X is mirrored (positions, normals, rotations, bind matrices as S·M·S), the winding is reversed, V is flipped and tangents are recomputed. Camera nodes and unskinned meshes (the pack's preview crosshair) are skipped. Sparse accessors, required extensions and external buffers are refused.
+- **The licensed skin rides the existing rig (`AuthoredSoldierBody.AdoptFirstPersonSkin`).** The body's first-person rig (ADR-129/142/143) stays the driver, so grips, IK, finger curls, the hand measurement and the review metrics are unchanged.
+  - **Matching:** the skin is instanced under the body and scaled to the driver's arm length. Its upper arm, forearm, hand and each digit's joints are matched by name.
+  - **Offsets:** both skeletons are put in one semantic T-pose (arms along ±X, palm down by the little-to-index knuckle line, fingers straight, thumb forward and out) to record a rotation offset per bone.
+  - **Each pose:** every skin bone takes the driver's position and the driver's rotation times its offset. The skin hand takes the driver's hand scale and the palm-depth offset measured in that T-pose, so the padded glove palm rests where the driver palm was solved.
+  - **Mesh cut:** the meshes are cut per side: forearm, hand and the whole upper arm, so the sleeve runs on past the lens. Anything over 10 % weighted to the shoulders or body is dropped.
+  - **What it replaces:** the body's own arm cut is hidden but kept for the driver's grip measurement. `ProductActorPresentation` loads the skin from Resources and fails loudly if it is missing (no fallback).
+- **Support thumb (`viewPose.supportThumbOpenDegrees`).** The support thumb's opening is authored, default 135, the ADR-129 spread for the palm-up grip. Loadout long guns author 0: in the ADR-143 overhand grip the old spread stood the thumb up, and 0 lays it forward along the handguard.
+
+**Measured (editor, 640 × 360, `FirstPersonHandVisibilityTests`).**
+- **Visible support hand:** 1.5–2.3 % of the view on long guns (ADR-143: 0.43–0.60 %) and 1.1 % on sidearms.
+- **Trigger hands:** 6.1–6.6 % on long guns, 2.0–2.4 % on sidearms.
+- **Test floors:** raised to 1.2 % (long-gun support), 0.8 % (sidearm support) and 1.5 % (trigger).
+- **Support-hand back facing the eye:** unchanged (0.14–0.19).
+- **Driver palm on the handguard:** within ±1 cm, as before.
+- **Drawn glove palm:** sinks up to about 2 cm at the padded palm and cuff (test bound −2.5 to +1 cm).
+
+**Tests.**
+- `GlbArtImporterTests`:
+  - glove and sleeve imported, preview meshes and camera skipped;
+  - 61 joints, normalised weights, `MapSurface` with normal maps, BC7 in the mipmap limit group;
+  - bind-pose bone lengths equal the scene-pose lengths;
+  - JSON parsing and refusals;
+  - the X mirror.
+- `FirstPersonHandVisibilityTests` requires the skin.
+- `FirstPersonHandlingTests` bounds the glove palm.
+
+**Not changed.** Third-person soldiers, weapons and their sockets, ADS alignment and the view-model projection. The sleeve keeps the pack's charcoal cloth: there is no team tint in first person.
+
+**Consequences.**
+- The first-person hands are a detailed hard-knuckle glove with a cloth sleeve, with PBR normals at 2K (glove) and 1K (sleeve).
+- About 19.7k triangles for both arms, against roughly 6k for the old cut.
+- About 1.4 MB more VRAM on Low, after the 512 px mip limit (four BC7 maps).
+- Pending:
+  - a GPU-time check on the reference laptop at Low;
+  - a real-client recording;
+  - owner review in play;
+  - the AK pilot (licensed first-person gun), which is the next phase.
+
+Rollback: remove the `AdoptFirstPersonSkin` call. The body's own arm cut draws again.
+
+Regression tests: `GlbArtImporterTests`, `FirstPersonHandVisibilityTests`, `FirstPersonHandlingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-144-licensed-first-person-arms--2026-12-02).

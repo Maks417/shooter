@@ -2,6 +2,54 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-144 licensed first-person arms — 2026-12-02
+
+The owner chose JUST's CC-BY "Hand With Gloves" (tactical sleeve and hard-knuckle glove) over BAMEN's bare-forearm arms, imported through our own GLB importer because no Blender or glTF package is available. Recorded in [ADR-144](../../decisions.md#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer); the source is on top of `5c17b43` (ADR-143).
+
+**Intake.**
+- The owner downloaded the pack (Sketchfab's converted 2K GLB: `hand_with_gloves.glb`, 8.6 MB, sha256 `77042c51…`).
+- It was read as data only: the asset block records the author, CC-BY-4.0 and the source; there are 61 joints, the glove and sleeve meshes, and preview camera and crosshair nodes.
+- The textures carry no logos; the label patch is blank.
+- BAMEN's FBX was inspected too (bare forearms, fingerless glove) and not used. Both intakes are kept in the ignored `.local/art-intake/`.
+
+**Review sets** (`Artifacts/visual-design/adr-144-arms/`):
+- `s1`–`s5`, iterations:
+  - the open sleeve cut at the lower-left;
+  - the support thumb standing up (now `supportThumbOpenDegrees` 0 on long guns);
+  - the glove's padded palm sinking into the handguard (now a palm-depth offset);
+  - the open shoulder end (the shoulder now rides with the upper arm).
+- `s4-final`: every loadout gun.
+- `after/`: `CaptureHandling`, 125 frames.
+- `before-after.png`: ADR-143 against ADR-144.
+
+**Measured visible hand area** (`FirstPersonHandVisibilityTests`, 640 × 360):
+
+| Weapon | Support, ADR-143 | Support, ADR-144 | Trigger, ADR-143 | Trigger, ADR-144 |
+|---|---|---|---|---|
+| AK-47 | 0.60 % | 2.25 % | 2.56 % | 6.56 % |
+| M4A1 | 0.49 % | 1.76 % | 2.61 % | 6.62 % |
+| Mk14 | 0.43 % | 1.51 % | 2.66 % | 6.12 % |
+| M870 | 0.51 % | 1.64 % | 2.82 % | 6.59 % |
+| G17 | 0.53 % | 1.07 % | 0.73 % | 2.02 % |
+| Golden Eagle | 0.51 % | 1.14 % | 0.75 % | 2.38 % |
+
+The floors are raised to 1.2 % (long-gun support), 0.8 % (sidearm support) and 1.5 % (trigger).
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Unity EditMode 141/141 with the raised floors (`tests-editmode-20261202T175508805Z-7588295d`), including `GlbArtImporterTests` (3).
+- PlayMode 39/39 (`tests-playmode-20261202T174739970Z-bf613220`).
+- Settings provenance regenerated through `ShooterBuild.InitializeFoundation` (the player art guard changed). `Test-SourceProvenance.ps1` PASS; `test_source_provenance.ps1` 44 cases PASS.
+- Pure view tests 157/157; weapon catalog `--check` and both catalog tool tests PASS.
+- IL2CPP client build PASS (`build-client-20261202T175035627Z-dfaf4dea`); map-load smoke PASS (`smoke-client-20261202T175422347Z-7c189d32`).
+- The editor's `QualitySettings` churn was not kept.
+
+**Pending / NotClaimed:**
+- the owner's note that the support elbow looks too long and unnatural (next change);
+- GPU time on the reference laptop at Low;
+- a real-client recording;
+- owner review in play;
+- a delivery and installer.
+
 ## ADR-143 authored first-person poses — 2026-12-02
 
 The owner rejected the ADR-142 placement options A, B and C against a AAA reference frame and chose a full rework: authored poses and motion first, then licensed first-person arms, then licensed first-person guns (AK pilot), with CC-BY art allowed. This is the first phase, recorded in [ADR-143](../../decisions.md#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers). The source is on top of `2fe7ce3` (ADR-142).

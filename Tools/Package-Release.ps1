@@ -418,7 +418,7 @@ Diagnostic smoke remains a separate tool path and is not this package's acceptan
 Shooter local offline package — license / provenance summary
 ===========================================================
 - Game content is generated from numeric recipes under the repository procedural provenance policy, except the licensed authored art track (ADR-124).
-- Licensed authored art (soldier bodies and animation clips):$artCredits
+- Licensed authored art (soldier bodies, animation clips, first-person arms, map surfaces, skies and effects):$artCredits
 - UI typeface bank (ADR-066): Barlow Condensed Regular/SemiBold/Bold under the SIL Open Font License 1.1 (ui-typeface-bank-v1). Full OFL text: Content/Fonts/OFL-BarlowCondensed.txt in the source tree; engine IMGUI font remains the load fallback.
 - Unity player/runtime redistribution remains under Unity's own terms for the pinned editor $($build.editorVersion) ($($build.editorRevision)).
 - This archive does not include PresentMon, Unity Editor, Library/Temp caches, or developer absolute path dependencies.

@@ -41,6 +41,15 @@
       "sourceUrl": "https://polyhaven.com/hdris",
       "license": "CC0-1.0",
       "notes": "ADR-135 skies, unchanged 2K .hdr files (2026-12-02): kloofendal_48d_partly_cloudy_puresky (Greg Zaal original, Jarod Guest sky edits; https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), overcast_soil_puresky (Sergej Majboroda original, Jarod Guest sky edits; https://polyhaven.com/a/overcast_soil_puresky), belfast_sunset_puresky (Dimitrios Savva photography, Greg Zaal processing, Jarod Guest sky edits; https://polyhaven.com/a/belfast_sunset_puresky). MD5 matches the Poly Haven API. Poly Haven states CC0 for all assets (https://polyhaven.com/license)."
+    },
+    {
+      "id": "just-hand-with-gloves",
+      "title": "Hand With Gloves",
+      "author": "JUST (Sketchfab @teenjust500)",
+      "sourceUrl": "https://sketchfab.com/3d-models/hand-with-gloves-5a6a434b8ec943ffacc581358781eecb",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Hand With Gloves\" by JUST (https://sketchfab.com/teenjust500), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-144 first-person arms: tactical hard-knuckle glove and sleeve with a rigged arm skeleton. Sketchfab's converted GLB download (2K textures), 2026-12-02, kept unchanged; its asset block names the author, CC-BY-4.0 and this source. The author's .blend original was not used (no Blender in the toolchain). The importer (GlbArtImporter) skips the pack's preview camera and crosshair meshes."
     }
   ],
   "files": [
@@ -193,6 +202,11 @@
       "path": "UnityProject/Assets/Shooter/Art/Fx/unity-labs-vfx/Resources/FxArt/WispySmoke01_8x8.png",
       "sha256": "846cbeabaa346f2ab4ee3e5b694d0208c27b9828844f969220f9f8fd7fbd07a3",
       "pack": "unity-labs-vfx"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/just-hand-with-gloves/Resources/SoldierArt/FirstPersonArms/hand_with_gloves.glb",
+      "sha256": "77042c5112bbbbabbc365aaa93b3b6a09a07af93b4544608bf70cd3cfc202d1a",
+      "pack": "just-hand-with-gloves"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-ual/Resources/SoldierArt/ual1/UAL1_Standard.fbx",

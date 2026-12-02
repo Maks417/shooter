@@ -46,6 +46,7 @@
       "supportRollDegrees": 145,
       "supportLeanDegrees": 15,
       "supportSlideMeters": 0,
+      "supportThumbOpenDegrees": 0,
       "supportShoulder": [
         -0.32,
         -0.44,
