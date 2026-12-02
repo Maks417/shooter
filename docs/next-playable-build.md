@@ -4,14 +4,13 @@ This is the only page that tracks current status: the build, open findings, open
 
 ## Current build
 
-**Latest installer: 0.3.30 (2026-11-28).**
-- Installer: `Artifacts/deliveries/Shooter-Setup-0.3.30.exe`, from clean source `19dd462` ([delivery evidence](milestones/m11-playable-release/handoff.md#delivery-0330--2026-11-28)). Published as the GitHub pre-release `v0.3.30`.
-- Contents beyond 0.3.29 (`83b381b`), all first-person and grip work under [ADR-129](decisions.md#adr-129--accepted-licensed-first-person-arms-wrapped-support-grips-strafe-clip-facing-and-grenade-start-contact), checked in recordings of the real client:
-  - support hands on the real handguard of every long gun, for the player and the bots ([handoff](milestones/m11-playable-release/handoff.md#adr-129-follow-up-rifle-hands-on-the-real-handguard-and-grip--2026-11-28));
-  - the gun hand on each gun's measured, raked pistol grip;
-  - forearms from the lower screen corners, and reloads lifted into view with a magazine-grab and overhand support hand ([handoff](milestones/m11-playable-release/handoff.md#adr-129-follow-up-first-person-arms-in-the-real-client--2026-11-27));
-  - a higher, inward sidearm hip pose ([handoff](milestones/m11-playable-release/handoff.md#adr-129-follow-up-sidearm-hip-view--2026-11-27)).
-- Passed: native packages, IL2CPP Client, smoke, package and installer builders. On the delivered source: Unity EditMode 114/114, PlayMode 35/35, pure lanes.
+**Latest installer: 0.3.31 (2026-12-02).**
+- Installer: `Artifacts/deliveries/Shooter-Setup-0.3.31.exe`, from clean source `4d4ab9f` ([delivery evidence](milestones/m11-playable-release/handoff.md#delivery-0331--2026-12-02)). Published as the GitHub pre-release `v0.3.31`.
+- Contents beyond 0.3.30 (`19dd462`), ADR-131 to ADR-149:
+  - frame-cost work (ADR-131, ADR-132) and pre-built content (ADR-133);
+  - the visual uplift (ADR-134), licensed CC0 surfaces and HDRI skies (ADR-135 to ADR-140), and Harbour water (ADR-141);
+  - the first-person rework: the view-model projection, authored poses, licensed CC-BY arms, and licensed animated AK-47, M4A1, G17 and knife (ADR-142 to ADR-149).
+- Passed: native packages, IL2CPP Client, smoke, package and installer builders. On the delivered source: Unity EditMode 145/145, PlayMode 39/39, pure lanes.
 - Still Pending: an actual install and upgrade over 0.3.29, a playtest of this build (owner review of the first-person hands on every weapon, sidearm balance, and the 0.3.28 items), the TDM-5v5 Low benchmark, and all acceptance.
 
 ## Product and scope
@@ -87,7 +86,7 @@ C01 (native NavMesh publication) and C03 (truthful path outcomes) are resolved.
 | ADR-148 licensed G17 (owner request 2026-12-02, [ADR-148](decisions.md#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack)) | **Landed in source:**<br>• first-person G17 is DuqueCD7's CC-BY pistol pack (idle, walk, run, aimed, fire, reload, equip) with JUST's arms<br>• the pack's head joint is its eye; reload and draw step back so they stay off the lens<br>• Golden Eagle stays procedural (the offered pack was a ripped game asset); JUST's knife pack was rejected for the same reason, and the knife is ADR-149<br><br>EditMode 144/144, PlayMode 39/39, client build and map-load smoke PASS ([record](milestones/m11-playable-release/handoff.md#adr-148-licensed-g17--2026-12-02)).<br><br>**Pending:** pistol mesh upstream credit; real-client recording; owner review in play; GPU time at Low; not in an installer. |
 | ADR-149 licensed knife (owner request 2026-12-02, [ADR-149](decisions.md#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife)) | **Landed in source:**<br>• first-person knife is DJMaesen's CC-BY animated knife (idle, two alternating cuts, draw) with JUST's arms<br>• its one take is split at import by a measured motion trace; aiming keeps the hold; the blade trail follows the licensed blade<br><br>EditMode 145/145, PlayMode 39/39, client build and map-load smoke PASS ([record](milestones/m11-playable-release/handoff.md#adr-149-licensed-knife--2026-12-02)).<br><br>Recorded in the real client with the G17; the G17 now keeps the procedural sprint carry (its run clip dropped the pistol out of view).<br><br>**Pending:** recording of the G17 sprint fix; owner review in play; GPU time at Low; not in an installer. |
 
-Every feature from ADR-096 to ADR-130 is in the installer (ADR-131 onward is in source only). Each still needs owner review in play:
+Every feature from ADR-096 to ADR-149 is in the installer. Each still needs owner review in play:
 
 | ADR | Feature |
 |---|---|
@@ -103,7 +102,7 @@ Every feature from ADR-096 to ADR-130 is in the installer (ADR-131 onward is in 
 
 ## Order of remaining work
 
-1. **Deliver and install a new installer** of the ADR-131–136 source as a real upgrade over 0.3.30, and record a reference-laptop Old Town 10v10 play log at Low and High.
+1. **Install 0.3.31** as a real upgrade over 0.3.30, and record a reference-laptop Old Town 10v10 play log at Low and High.
 2. **T071 formal playtest on that installer.** Follow the [playtest guide](playtest-guide.md):
    - every map at 5v5, 8v8, 10v10 and 15v15;
    - at least one complete normal match per map;

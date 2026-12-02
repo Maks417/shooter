@@ -2,6 +2,31 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## Delivery 0.3.31 — 2026-12-02
+
+`Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.31` on clean `4d4ab9f` PASS (`m11-playable-release/4d4ab9f…/deliver-20261202T220531858Z-bc7c01b4`). It carries ADR-131 to ADR-149 on top of 0.3.30.
+
+**Steps:**
+- Native content and IL2CPP Client: `m8-runtime-composition/4d4ab9f…/compile-gamecontent-20261202T220532104Z-c85e6c78`, `m0-foundation/4d4ab9f…/build-client-20261202T220607626Z-48646b1f`.
+- Smoke PASS (`smoke-client-20261202T220930691Z-567c6af3`).
+- Package PASS (`package-20261202T221016377Z-f9dddaff`). Its `LICENSES.txt` lists every pinned pack, including the five CC-BY first-person packs.
+- Installer `Shooter-Setup-0.3.31.exe`: 166,227,439 bytes, SHA-256 `646103ec4b2e356612c8f58e21094e2196ab162e7c5b764028410e4221219bbd`, workspace clean (`installer-20261202T221024972Z-9771966a`). It is copied with its report to `Artifacts/deliveries/`. The installer grew from 98 MB to 166 MB with the licensed surfaces, skies and first-person packs.
+
+**Published:** GitHub pre-release `v0.3.31` (tag on `4d4ab9f`) with the installer and its `.sha256`; the site and README point at it, and their art descriptions now name the CC0 surfaces and skies and the CC-BY first-person packs.
+
+**Owner decision:** DuqueCD7's AK and pistol packs credit unnamed "free elements" from Sketchfab, and neither Sketchfab page names them. The owner chose to publish with DuqueCD7 credited and the unresolved upstream credit listed under the release's known issues.
+
+**Tests on the delivered source:**
+- Unity EditMode 145/145 (`tests-editmode-20261202T214358679Z-40304118`), PlayMode 39/39 (`tests-playmode-20261202T214910042Z-864cd806`), on the same runtime source as `4d4ab9f`.
+- Pure `Test-All.ps1` PASS (`test-all-20261202T220005283Z-be56a784`); fixtures, docs, contract lock and asmdef graph PASS.
+
+**Pending / NotClaimed:**
+- an install and upgrade over 0.3.30;
+- a playtest of the first-person rework and the visual uplift;
+- the upstream credit of the DuqueCD7 gun meshes;
+- the TDM-5v5 Low benchmark;
+- REL01–REL06.
+
 ## ADR-149 licensed knife — 2026-12-02
 
 The owner offered `knife-animated.zip` after JUST's knife pack was rejected. Recorded in [ADR-149](../../decisions.md#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife); the source is on top of `af4cb99` (ADR-148).
