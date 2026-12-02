@@ -2,6 +2,42 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-145 licensed AK pilot — 2026-12-02
+
+The owner asked for the AK pilot and supplied three CC-BY animated first-person packs, choosing DuqueCD7's "FPS Character Animation Pack Ak-47" (11 clips, Rigify rig). Recorded in [ADR-145](../../decisions.md#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model); the source is on top of `c8f316d` (ADR-144).
+
+**Intake** (`.local/art-intake/`, ignored).
+- **Packs reviewed:** all three were read as data:
+  - AKM reload (Vlasov Daniil): one clip, no credits;
+  - M4 FPS pack (BarcodeGames): six clips, clean provenance;
+  - DuqueCD7 AK-47: Rigify, not Epic's mannequin.
+
+  Sources and licenses were confirmed through the Sketchfab API (all CC-BY 4.0).
+- **Pinned:** the rig FBX, the 11 clip FBX files and the two 4K gun texture sets, unchanged from the pack's inner `AK_firsp.zip`.
+- **Open:** the upstream credit of the pack's gun mesh (the author names "free elements" of the platform). It must be traced before release.
+
+**Review sets** (`Artifacts/visual-design/adr-145-ak-pilot/`):
+- `clips/` and `clips-sheet.png`: every clip from the pack's own eye at FOV 80.
+- `handling1`, `p1`–`p4`: framing iterations. They cover the pack's low hip idle, the sleeve beside the eye, near-plane cuts when brought closer, the sights below the pack camera (now the measured ADS correction) and the 62° view-model framing FOV.
+- `after/`: `CaptureHandling`.
+- `before-after.png`: ADR-144 against ADR-145 for the AK.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- Unity EditMode 142/142 (`tests-editmode-20261202T182102671Z-956038c3`), including `LicensedViewModelTests`. The IK-path tests run with the pilot off.
+- PlayMode 39/39 (`tests-playmode-20261202T182625738Z-fc7b8021`).
+- `Test-SourceProvenance.ps1` PASS with the new pack pinned.
+- IL2CPP client build PASS, with only pinned art in the player (`build-client-20261202T182925041Z-ad4e432c`).
+- Map-load smoke PASS (`smoke-client-20261202T183237883Z-ac47069a`).
+
+**Pending / NotClaimed:**
+- the gun mesh's upstream credit;
+- a real-client recording (fire, reload, equip, sprint and walk in play);
+- owner review in play;
+- GPU time on the reference laptop at Low;
+- the support thumb standing up (the pack's pose);
+- the M4 pack, the other guns and IK elbow retuning;
+- not in an installer.
+
 ## ADR-144 licensed first-person arms — 2026-12-02
 
 The owner chose JUST's CC-BY "Hand With Gloves" (tactical sleeve and hard-knuckle glove) over BAMEN's bare-forearm arms, imported through our own GLB importer because no Blender or glTF package is available. Recorded in [ADR-144](../../decisions.md#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer); the source is on top of `5c17b43` (ADR-143).

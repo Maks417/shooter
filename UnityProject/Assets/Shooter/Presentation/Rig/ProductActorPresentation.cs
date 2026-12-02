@@ -230,6 +230,16 @@ namespace Shooter.Presentation.Rig
         /// (cant) and authored pose replace the definition's. Null in the product.
         /// </summary>
         public static Func<DefinitionId, ViewTuning?>? ViewTuningOverride { get; set; }
+        /// <summary>
+        /// ADR-145: licensed first-person view models (the AK pilot) replace the procedural gun and the IK arms for the
+        /// weapons they support. Tests of the IK path turn this off.
+        /// </summary>
+        public static bool UseLicensedViewModels { get; set; } = true;
+        private LicensedViewModel? licensedView;
+        private bool localShotPulse;
+        /// <summary>True while a licensed view model draws the local first-person weapon (ADR-145).</summary>
+        public bool LicensedViewModelActive => licensedView != null && licensedView.Rig.Root.activeInHierarchy;
+        public LicensedViewModel? LicensedView => licensedView;
         private const float GrenadeGripRadius = .03f;
         /// <summary>The licensed first-person arms, when the authored bodies drive the view model (review and tests).</summary>
         public AuthoredSoldierBody? FirstPersonArms => fpArms;
@@ -596,6 +606,7 @@ namespace Shooter.Presentation.Rig
             avatars.Clear();
             ClearParkedAvatars();
             DisposeFirstPersonArms();
+            licensedView?.Dispose(); licensedView = null;
             ClearDroppedWeapons();
             if (localWeapon != null) localWeapon.gameObject.SetActive(false);
             aggregateMinArmClearance = float.MaxValue;
@@ -684,6 +695,7 @@ namespace Shooter.Presentation.Rig
         {
             if (!ready || !visualsBound) return;
             localHuman = humanEntity;
+            localShotPulse = false;
             livingScratch.Clear();
             corpseScratch.Clear();
 
@@ -696,6 +708,7 @@ namespace Shooter.Presentation.Rig
                     if (ev.Kind == CombatEventKind.ProjectileSpawned && avatars.TryGetValue(ev.Instigator.Value, out var thrower))
                         thrower.ThrowSeconds = 0f;
                     if (ev.Kind != CombatEventKind.ShotAccepted) continue;
+                    if (ev.Instigator.Equals(humanEntity)) localShotPulse = true; // ADR-145 fire clip
                     if (!avatars.TryGetValue(ev.Instigator.Value, out var shooter)) continue;
                     if (ProductAuthorityActionView.IsKnifeSlot(shooter.WeaponSlot)) { shooter.MeleeSeconds = 0f; shooter.MeleeSwings++; }
                     if (FirstPersonWeaponMechanics.HasCyclePart(shooter.WeaponSlot))
@@ -969,6 +982,35 @@ namespace Shooter.Presentation.Rig
                     localLitHierarchyCount = localWeapon.hierarchyCount;
                     localLitRenderers = localWeapon.GetComponentsInChildren<Renderer>(true);
                 }
+                // ADR-145: a licensed view model (the AK pilot) draws the gun and plays its own clips; JUST's arms ride its
+                // arm bones. The procedural gun and the IK arms keep running underneath (sockets, metrics) but are hidden.
+                bool licensedPilot = licensedArms && UseLicensedViewModels && fpsCamera != null && LicensedViewModel.Supports(profile.DefinitionId)
+                    && localWeapon.gameObject.activeSelf;
+                if (licensedPilot)
+                {
+                    licensedView ??= new LicensedViewModel(fpsCamera!.transform,
+                        Resources.Load<GameObject>(FirstPersonSkinFollower.SkinResource) ?? throw new InvalidOperationException("ADR-145: arms art missing."),
+                        value => owned.Add(value));
+                    licensedView.SetActive(true);
+                    float sprintBlend = localLocomotion.SprintBlend, hipShare = 1f - Mathf.Clamp01(adsPresent);
+                    // The pack has its own run: the procedural sprint carry is taken back out of the locomotion layer.
+                    var carryPosition = FirstPersonLocomotionPose.SprintCarryPosition(shown);
+                    var carryRotation = FirstPersonLocomotionPose.SprintCarryRotation(shown);
+                    var layerOffset = V(kick) + V(moveOffset) - V(carryPosition) * sprintBlend;
+                    var layerRotation = Quaternion.Euler(
+                        moveRotation.X - carryRotation.X * sprintBlend * hipShare + pose.RecoilPitch * Mathf.Rad2Deg * rotKick,
+                        moveRotation.Y - carryRotation.Y * sprintBlend * hipShare + pose.RecoilYaw * Mathf.Rad2Deg * rotKick,
+                        moveRotation.Z - carryRotation.Z * sprintBlend * hipShare);
+                    licensedView.Step(new LicensedViewInput(dtSeconds, adsPresent, locomotionInput.HorizontalSpeed, sprintBlend,
+                        localHandling.IsSwitching ? -1f : reload, localHandling.EquipBlend, localHandling.IsSwitching, localShotPulse),
+                        fpsCamera!.transform, layerOffset, layerRotation);
+                    var licensedRenderers = licensedView.Renderers;
+                    for (int r = 0; r < licensedRenderers.Count; r++) ApplyAmbient(licensedRenderers[r], visibility, true);
+                    fpArms?.SetArmVisible(0, false); fpArms?.SetArmVisible(1, false);
+                    foreach (var renderer in localLitRenderers) renderer.enabled = false;
+                }
+                else licensedView?.SetActive(false);
+                Shooter.Presentation.Rendering.ViewModelProjection.SetModelFieldOfView(licensedPilot ? LicensedViewModel.ViewModelFieldOfView : (float?)null);
             }
             else if (localViewHuman.IsValid)
             {
@@ -1740,6 +1782,13 @@ namespace Shooter.Presentation.Rig
         public bool TryGetMuzzleWorld(EntityId instigator, out Float3 muzzle)
         {
             muzzle = default;
+            if (instigator.Equals(localHuman) && LicensedViewModelActive)
+            {
+                // ADR-145: the licensed gun's own muzzle, where the view-model projection draws it.
+                var licensedSeen = Shooter.Presentation.Rendering.ViewModelProjection.Apparent(licensedView!.MuzzleWorld);
+                muzzle = new Float3(licensedSeen.x, licensedSeen.y, licensedSeen.z);
+                return true;
+            }
             if (instigator.Equals(localHuman) && localWeapon != null && (localWeapon.gameObject.activeInHierarchy || localWeaponScopeHidden))
             {
                 // ADR-142: the flash sits where the view-model projection draws the muzzle.

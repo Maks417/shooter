@@ -16,6 +16,11 @@ namespace Shooter.Tests
 {
     public sealed class FirstPersonHandlingTests
     {
+        // ADR-145: these tests measure the IK first-person path; the licensed AK pilot is tested on its own.
+        private bool licensedViewModels;
+        [SetUp] public void UseIkPath() { licensedViewModels = ProductActorPresentation.UseLicensedViewModels; ProductActorPresentation.UseLicensedViewModels = false; }
+        [TearDown] public void RestoreLicensedViewModels() => ProductActorPresentation.UseLicensedViewModels = licensedViewModels;
+
         private static CombatEvent Shot(EntityId entity) => new CombatEvent(
             new EventId(1, 1, entity, 1), CombatEventKind.ShotAccepted, entity, default,
             new ShotPayload(new DefinitionId("weapons/rifle"), 1, default, new Float3(0, 0, 1), 1, 1));

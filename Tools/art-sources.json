@@ -50,6 +50,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"Hand With Gloves\" by JUST (https://sketchfab.com/teenjust500), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-144 first-person arms: tactical hard-knuckle glove and sleeve with a rigged arm skeleton. Sketchfab's converted GLB download (2K textures), 2026-12-02, kept unchanged; its asset block names the author, CC-BY-4.0 and this source. The author's .blend original was not used (no Blender in the toolchain). The importer (GlbArtImporter) skips the pack's preview camera and crosshair meshes."
+    },
+    {
+      "id": "duquecd7-fps-ak47",
+      "title": "FPS Character Animation Pack Ak-47",
+      "author": "Cristian David Duque Camacho (Sketchfab @DuqueCD7)",
+      "sourceUrl": "https://sketchfab.com/3d-models/fps-character-animation-pack-ak-47-b95778a564094fc3a49d1d6a3b6a30ab",
+      "license": "CC-BY-4.0",
+      "attribution": "\"FPS Character Animation Pack Ak-47\" by Cristian David Duque Camacho (https://sketchfab.com/DuqueCD7), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-145 AK pilot: the rig FBX (RIG_UE5_Comando.fbx, a Blender Rigify first-person character holding an AK-47), its 11 clip FBX files and the gun's two 4K texture sets (Material.000, Material.007), unchanged from the source zip AK_firsp.zip inside the Sketchfab download (2026-12-02). The pack's own body, shirt and glove textures were not imported; the game strips those material slots and draws JUST's arms instead. The author states the pack uses free elements from Sketchfab without naming them: upstream credits for the gun mesh are unresolved before any release (ADR-145)."
     }
   ],
   "files": [
@@ -242,6 +251,106 @@
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Swat.fbx",
       "sha256": "3c5eda6fe78350350363cb1e2ff8be0c7d8a02d58fc60584992b471c04357fa0",
       "pack": "quaternius-umm"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK__Run.fbx",
+      "sha256": "c7b448708c9094209bd8ffed40cf435858ce3311db44d9f979e3c8d60e40910e",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Aim_Fire.fbx",
+      "sha256": "9ab3d3c68f24acf3098c93d39948486a98e318295c689cfecc663d1a52879dd9",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Equip.fbx",
+      "sha256": "77042e59f78f1f23831f5ab721b50a12f8bdaaddc6b6592ec0e139f74e5f6d09",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Fire.fbx",
+      "sha256": "8357c6c4eddc12275e9e6f34c6d4c4b6d7f22bb7bb87aede03c1b05535f54687",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Hold.fbx",
+      "sha256": "04e25a9be84da095cab3ebca88814e14a8ce92a312e4554f12223eb163ebc918",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Idle_Aim.fbx",
+      "sha256": "a577f2671f5959d84a9dc05be38a2f63f2f6725d5bd19b487436d11e1db764bf",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Idle.fbx",
+      "sha256": "64c39ed42c320931d9ef2e571bef464452049728ca3099a71f0a26cf27426c47",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Reload.fbx",
+      "sha256": "b46a50d2d9e3bb7075e6823e651226a89cb1f7522067775fa82bad8851ff0533",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Walk_Aim.fbx",
+      "sha256": "7679067719afe919372f331a40d6a25b8b6d1e80e166f21851013217f54641be",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK_Walk.fbx",
+      "sha256": "83aa3eb31f320249993149591da1b784218cb13ea862aea7a15796da0fc24992",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_Natural_pose.fbx",
+      "sha256": "6c69c0eedf1f44f6d1bc04e6915b5ee8c6886d55ea1361d73d8cddfdb40ef05a",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.000_albedo.jpg",
+      "sha256": "2c713be3b939013f472d8fae0a56dc2f8670e67c48e7a182fc61da82f59556bc",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.000_metallic.jpg",
+      "sha256": "c25c38004216d86420413e0bc259d98d41729ab5f2182c203b5c18751f267a67",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.000_normal.jpg",
+      "sha256": "4cc10b4b3df4aa53a4cb14f3c8ff8c060cf016d6eae532823d5c5cc827a75bc6",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.000_roughness.jpg",
+      "sha256": "7b53221fd1d19ebc467a0aa769fb005e2863083de253704c6fd163532ddcacba",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.007_albedo.jpg",
+      "sha256": "0378adf96836d399c7234d128b42251b385566f3578689072ed580bb8088f632",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.007_metallic.jpg",
+      "sha256": "66a01b8304f78a395195400ce01716a2c2704fb3e91c56832adb520162e4b226",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.007_normal.jpg",
+      "sha256": "788b5ff2869de856b8ae37513236367c0c9c5b2bfc6d8c7ca0e3e00c77e36741",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/Material.007_roughness.jpg",
+      "sha256": "83f160aeac5bfbe4c093941e450ca7ef4e831d522b3e995e699597bba706a07a",
+      "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/RIG_UE5_Comando.fbx",
+      "sha256": "192f547aff1aef83c7540e05a220459650a434ff9d720fbb519e3ef66163cf8e",
+      "pack": "duquecd7-fps-ak47"
     }
   ]
 }

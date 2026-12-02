@@ -754,7 +754,7 @@ namespace Shooter.Presentation.Rig
         private float PalmGap(Vector3 weaponForward, bool skin)
         {
             if (!SupportGripSocket.HasValue) return float.NaN;
-            var handBone = skin ? fpSkinHand[1]! : bones[10]!; var axis = weaponForward.normalized; float nearest = float.MaxValue;
+            var handBone = skin ? fpSkin!.Hand(1) : bones[10]!; var axis = weaponForward.normalized; float nearest = float.MaxValue;
             // With a licensed skin the body's own arm cut is hidden but still holds the driver hand's surface.
             foreach (var smr in skin || fpSkin == null ? skinned : fpDriverRenderers)
             {

@@ -26,6 +26,11 @@ namespace Shooter.Tests
     /// </summary>
     public sealed class FirstPersonHandVisibilityTests
     {
+        // ADR-145: these tests measure the IK first-person path; the licensed AK pilot is tested on its own.
+        private bool licensedViewModels;
+        [SetUp] public void UseIkPath() { licensedViewModels = ProductActorPresentation.UseLicensedViewModels; ProductActorPresentation.UseLicensedViewModels = false; }
+        [TearDown] public void RestoreLicensedViewModels() => ProductActorPresentation.UseLicensedViewModels = licensedViewModels;
+
         private const int Width = 640, Height = 360;
         /// <summary>
         /// Minimum visible hand area, as a fraction of the 640 x 360 view. The ADR-129 long-gun support hand showed

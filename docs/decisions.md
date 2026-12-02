@@ -157,6 +157,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-142](#adr-142--accepted-first-person-arms-visible-support-grip-bent-arms-slimmer-sleeves-and-a-view-model-projection) | Accepted | first-person arms: visible support grip, bent arms, slimmer sleeves and a view-model projection | amends ADR-129 first-person composition; presentation only |
 | [ADR-143](#adr-143--accepted-authored-first-person-view-poses-a-pose-editor-and-the-first-motion-layers) | Accepted | authored first-person view poses, a pose editor and the first motion layers | amends ADR-142 first-person composition; presentation and weapon content only |
 | [ADR-144](#adr-144--accepted-licensed-first-person-arms-glove-and-sleeve-through-a-code-owned-glb-importer) | Accepted | licensed first-person arms (glove and sleeve) through a code-owned GLB importer | extends ADR-124 (`.glb`); first-person arms only |
+| [ADR-145](#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model) | Accepted | licensed first-person AK pilot: an animated weapon pack drives the view model | first-person AK only; extends ADR-124 (`Art/Weapons`) and ADR-142 (view-model framing FOV) |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2736,3 +2737,71 @@ There is no Blender in the toolchain and no glTF package (pinned toolchain), and
 Rollback: remove the `AdoptFirstPersonSkin` call. The body's own arm cut draws again.
 
 Regression tests: `GlbArtImporterTests`, `FirstPersonHandVisibilityTests`, `FirstPersonHandlingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-144-licensed-first-person-arms--2026-12-02).
+
+## ADR-145 — Accepted: licensed first-person AK pilot: an animated weapon pack drives the view model
+
+Date 2026-12-02. **Context.** With ADR-143 poses and ADR-144 licensed arms, the owner still judged our first-person view "puppet-like". The motion is procedural key tables and IK, and the guns are procedural meshes. The owner pointed out that the support elbow reads too long and unnatural, and downloaded three CC-BY animated first-person packs to reuse for hands and weapons. All three were reviewed as data:
+- **"AKM reload animation"** (Vlasov Daniil): only a reload clip, and no credits for its parts.
+- **"M4 – FPS Weapon Animations Pack (v.1)"** (BarcodeGames): draw, fire, holster, idle, reload and empty reload, with clean provenance.
+- **"FPS Character Animation Pack Ak-47"** (Cristian David Duque Camacho, DuqueCD7): a Blender Rigify first-person character holding an AK-47, with 11 clips (idle, aimed idle, fire, aimed fire, equip, hold, reload, walk, aimed walk, run, neutral pose). The rig is Rigify, not Epic's UE5 mannequin, despite its "RIG_UE5" name.
+
+The owner chose the DuqueCD7 pack for the AK pilot.
+
+**Decision (first person only; presentation and the art track).**
+- **Pack.** `duquecd7-fps-ak47`, unchanged files from the source zip inside the Sketchfab download, pinned in `Tools/art-sources.json` with the CC-BY attribution:
+  - the rig FBX;
+  - the 11 clip FBX files;
+  - the gun's two 4K texture sets.
+
+  The pack's body, shirt and glove textures are not imported. **Provenance gap:** the author says the pack uses free Sketchfab elements without naming them, so the gun mesh's upstream credit is unresolved and must be traced before any release.
+- **`WeaponArtPostprocessor`** (code-owned import under `Art/Weapons/`):
+  - Generic rigs, readable, no cameras or lights;
+  - each clip named after its file, held states looping;
+  - textures at most 2048 px in the `EnvironmentArt` mipmap limit group;
+  - each roughness map becomes the packed Lit mask (metal from the set's metallic map, resampled), as ADR-139 does.
+- **`LicensedWeaponRig`** instances the pack and draws only the gun: material slots without a pinned texture set (the pack's body) are stripped from the meshes, and kept slots get `MapSurface` materials.
+- **`LicensedViewModel`** plays the pack's clips through a hand-evaluated Playables mixer:
+  - idle, walk and run by speed;
+  - hip or aimed by the ADS blend;
+  - reload and equip time-scaled to the game's own progress (the 150-tick AK reload plays the 4.6 s clip);
+  - the fire clip restarted on each local shot.
+  - **Camera lock:** the pack's camera bone is locked to the game camera every frame, so authored camera motion becomes gun motion against a steady eye.
+  - **Cosmetic layers on top:** look lag, wall lowering, landing and the recoil spring are applied, with the procedural sprint carry removed because the pack has its own run.
+  - **Hip framing:** a small hip offset (2 cm right, 5 cm up, 5 cm closer; −3° pitch, −9° yaw, −6° cant).
+  - **ADS correction:** the pack's camera bone is not on the sight line. At load, the bore and the front-sight post are measured from the gun mesh in the aimed clip, and a camera-local turn and shift lay the bore along the view with the post on it, applied by the ADS blend.
+  - **Muzzle:** measured from the gun mesh too; muzzle effects use it.
+- **Arms.** JUST's glove and sleeve (ADR-144) ride the pack's Rigify arm bones through `FirstPersonSkinFollower`, now shared with the IK path. The pack's authored arms replace IK for this gun, so the elbows are the animator's. The skin's upper arm is drawn from halfway out: the pack's shoulders sit beside the eye.
+- **View-model framing FOV.** The pack was authored for a narrower first-person view, so while it shows the view-model projection frames it at 62° instead of 80° (`ViewModelProjection.SetModelFieldOfView`). The gun reads larger, the sleeves leave the frame, and the world FOV and ADS are unchanged.
+- **Scope.** Only `weapons/ak47` in first person (`ProductActorPresentation.UseLicensedViewModels`, on in the product). The procedural AK and the IK arms keep running underneath, hidden, so sockets, metrics and the third-person, Low-LOD, icon and dropped-weapon paths are unchanged.
+
+**Tests.**
+- `LicensedViewModelTests` covers:
+  - the pilot drawing with the view-model flag;
+  - the IK arms and procedural gun hidden;
+  - the framing FOV set and restored;
+  - the muzzle ahead of the eye;
+  - the aimed muzzle within 6° of the view axis;
+  - the reload clip moving the magazine more than 5 cm off the gun;
+  - another gun handing back to the IK path;
+  - teardown releasing the pilot.
+- The IK-path tests (`FirstPersonHandVisibilityTests`, `FirstPersonHandlingTests`) turn the pilot off.
+
+**Not done here.**
+- **Brass, bolt and magazine part split:** not needed; the pack animates its own bolt and magazine.
+- **Grip measurement:** the support-hand metrics do not apply to the pilot, whose hands are authored.
+- **Thumb:** the support thumb stands up over the handguard. That is the pack's pose, not yet adjusted.
+- **Other weapons:** the M4 pack and the other guns are the next steps; IK elbow retuning for the remaining guns is pending.
+
+**Consequences.**
+- The AK reads like an authored first-person weapon: PBR gun, natural elbows, real reload, draw and run.
+- The pack adds about 23 MB of pinned source.
+- Pending:
+  - the upstream credit of the pack's gun mesh;
+  - a real-client recording;
+  - owner review in play;
+  - GPU time on the reference laptop at Low;
+  - not in an installer.
+
+Rollback: `ProductActorPresentation.UseLicensedViewModels = false` (the AK returns to the procedural gun and IK arms).
+
+Regression tests: `LicensedViewModelTests`, `FirstPersonHandVisibilityTests`, `FirstPersonHandlingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-145-licensed-ak-pilot--2026-12-02).

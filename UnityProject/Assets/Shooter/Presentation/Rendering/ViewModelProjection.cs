@@ -31,11 +31,27 @@ namespace Shooter.Presentation.Rendering
         /// <summary>Current push (metres).</summary>
         public static float Push { get; private set; }
         private static Transform? eye;
+        private static float lastWorld = FieldOfViewDegrees, lastAds;
+        /// <summary>
+        /// ADR-145: the framing FOV of the view model now shown, when it is not <see cref="FieldOfViewDegrees"/>: a
+        /// licensed view model authored for a narrower first-person view (set by the presentation while it shows).
+        /// </summary>
+        public static float? ModelFieldOfViewOverride { get; private set; }
+
+        /// <summary>Sets or clears the model framing FOV and re-applies the projection to the last view camera.</summary>
+        public static void SetModelFieldOfView(float? degrees)
+        {
+            if (ModelFieldOfViewOverride == degrees) return;
+            ModelFieldOfViewOverride = degrees;
+            if (eye != null) Shader.SetGlobalVector(GlobalId, Store(Parameters(lastWorld, lastAds)));
+        }
+
+        private static Vector4 Store(Vector2 p) { Scale = p.x; Push = p.y; return new Vector4(Scale, Push, 0f, 0f); }
 
         /// <summary>The (k, dz) pair for a world FOV and an ADS blend (0 hip, 1 full ADS).</summary>
         public static Vector2 Parameters(float worldFovDegrees, float adsBlend)
         {
-            float world = Mathf.Clamp(worldFovDegrees, 1f, 179f) * .5f * Mathf.Deg2Rad, model = FieldOfViewDegrees * .5f * Mathf.Deg2Rad;
+            float world = Mathf.Clamp(worldFovDegrees, 1f, 179f) * .5f * Mathf.Deg2Rad, model = (ModelFieldOfViewOverride ?? FieldOfViewDegrees) * .5f * Mathf.Deg2Rad;
             float ads = Mathf.Clamp01(adsBlend);
             float hipScale = Mathf.Tan(world) / Mathf.Tan(model) * (PivotMeters + DollyMeters) / PivotMeters;
             return new Vector2(Mathf.Lerp(hipScale, 1f, ads), Mathf.Lerp(DollyMeters, 0f, ads));
@@ -44,9 +60,9 @@ namespace Shooter.Presentation.Rendering
         /// <summary>Sets the projection for this frame's view camera (call after its field of view is set).</summary>
         public static void Apply(Camera camera, float worldFovDegrees, float adsBlend)
         {
-            var p = Parameters(worldFovDegrees, adsBlend);
-            Scale = p.x; Push = p.y; eye = camera != null ? camera.transform : null;
-            Shader.SetGlobalVector(GlobalId, new Vector4(Scale, Push, 0f, 0f));
+            lastWorld = worldFovDegrees; lastAds = adsBlend;
+            eye = camera != null ? camera.transform : null;
+            Shader.SetGlobalVector(GlobalId, Store(Parameters(worldFovDegrees, adsBlend)));
         }
 
         /// <summary>Turns the projection off (identity), for tools and cameras other than the view camera.</summary>

@@ -1,0 +1,139 @@
+#nullable enable
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Shooter.Build
+{
+    /// <summary>
+    /// ADR-145: import settings for licensed first-person weapon art under <see cref="Root"/> are code, so the .meta
+    /// files are reproducible. Each pack is a rigged FBX (arms, gun and their bones) plus one FBX per animation clip,
+    /// with PBR texture sets named <c>&lt;material&gt;_albedo|normal|metallic|roughness</c>:
+    /// <list type="bullet">
+    /// <item>models import as Generic rigs, readable, without cameras or lights, with materials kept for their slot names;</item>
+    /// <item>each clip takes its file's name (minus the rig prefix) and loops when the name says it is a held state;</item>
+    /// <item>textures import at most 2048 px in the <see cref="EnvironmentArtPostprocessor.MipmapLimitGroup"/> mipmap limit group;</item>
+    /// <item>each roughness file becomes the packed Lit mask (R metallic from the set's metallic file, G occlusion 1, A smoothness), as ADR-139 does for surfaces;</item>
+    /// <item>the metallic file itself is only read by that packer.</item>
+    /// </list>
+    /// </summary>
+    public sealed class WeaponArtPostprocessor : AssetPostprocessor
+    {
+        public const string Root = "Assets/Shooter/Art/Weapons/";
+        public const int MaxSize = 2048, PackedSourcePlaceholderSize = 32;
+        public override uint GetVersion() => 1;
+
+        private static bool Owned(string path) => path.Replace('\\', '/').StartsWith(Root, StringComparison.Ordinal);
+
+        /// <summary>Clip name for an animation file: "RIG_UE5_Comando_AK_Reload" → "AK_Reload".</summary>
+        public static string ClipName(string assetPath)
+        {
+            string name = Path.GetFileNameWithoutExtension(assetPath);
+            int rig = name.IndexOf("_AK_", StringComparison.Ordinal);
+            if (rig >= 0) return name.Substring(rig + 1).Replace("__", "_");
+            int natural = name.IndexOf("_Natural", StringComparison.Ordinal);
+            return natural >= 0 ? name.Substring(natural + 1) : name;
+        }
+
+        /// <summary>Held states loop (idle, hold, walk, run, the neutral pose); actions play once.</summary>
+        public static bool Loops(string clipName)
+        {
+            string n = clipName.ToLowerInvariant();
+            return n.Contains("idle") || n.Contains("hold") || n.Contains("walk") || n.Contains("run") || n.Contains("natural");
+        }
+
+        private void OnPreprocessModel()
+        {
+            if (!Owned(assetPath) || assetImporter is not ModelImporter importer) return;
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+            importer.optimizeGameObjects = false;
+            importer.importBlendShapes = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.importVisibility = false;
+            importer.isReadable = true;
+            importer.meshCompression = ModelImporterMeshCompression.Off;
+            importer.importNormals = ModelImporterNormals.Import;
+            importer.importTangents = ModelImporterTangents.CalculateMikk;
+            // Materials are imported only to keep their slot names; the runtime builds MapSurface materials per slot.
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            importer.importAnimation = true;
+            importer.resampleCurves = true;
+            importer.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
+        }
+
+        private void OnPreprocessAnimation()
+        {
+            if (!Owned(assetPath) || assetImporter is not ModelImporter importer) return;
+            var clips = importer.defaultClipAnimations;
+            string name = ClipName(assetPath);
+            for (int i = 0; i < clips.Length; i++)
+            {
+                clips[i].name = clips.Length == 1 ? name : name + "_" + i;
+                bool loop = Loops(name);
+                clips[i].loopTime = loop;
+                clips[i].loopPose = false;
+            }
+            importer.clipAnimations = clips;
+        }
+
+        private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal);
+        private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal);
+
+        private void OnPreprocessTexture()
+        {
+            if (!Owned(assetPath) || assetImporter is not TextureImporter importer) return;
+            string path = assetPath.Replace('\\', '/');
+            bool normal = path.EndsWith("_normal.jpg", StringComparison.Ordinal);
+            importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            importer.sRGBTexture = path.EndsWith("_albedo.jpg", StringComparison.Ordinal);
+            importer.mipmapEnabled = true;
+            importer.isReadable = false;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 4;
+            importer.maxTextureSize = IsMetal(path) ? PackedSourcePlaceholderSize : MaxSize;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.alphaSource = IsMask(path) ? TextureImporterAlphaSource.FromGrayScale : TextureImporterAlphaSource.None;
+            importer.ignoreMipmapLimit = false;
+            importer.mipmapLimitGroupName = EnvironmentArtPostprocessor.MipmapLimitGroup;
+            var platform = importer.GetDefaultPlatformTextureSettings();
+            platform.maxTextureSize = importer.maxTextureSize;
+            platform.format = IsMask(path) ? TextureImporterFormat.BC7 : TextureImporterFormat.Automatic;
+            importer.SetPlatformTextureSettings(platform);
+        }
+
+        private void OnPostprocessTexture(Texture2D texture)
+        {
+            if (!Owned(assetPath)) return;
+            string path = assetPath.Replace('\\', '/');
+            if (!IsMask(path)) return;
+            string metalPath = path.Substring(0, path.Length - "roughness.jpg".Length) + "metallic.jpg";
+            context.DependsOnSourceAsset(metalPath);
+            byte[]? metal = File.Exists(metalPath) ? ReadGrey(metalPath, texture.width, texture.height) : null;
+            var occlusion = new byte[texture.width * texture.height];
+            for (int i = 0; i < occlusion.Length; i++) occlusion[i] = 255;
+            EnvironmentArtPostprocessor.PackMask(texture, occlusion, metal);
+        }
+
+        /// <summary>Green channel of a pinned greyscale JPG decoded from disk and resampled (bilinear) to the mask size.</summary>
+        private static byte[] ReadGrey(string assetPath, int width, int height)
+        {
+            var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            try
+            {
+                if (!decoded.LoadImage(File.ReadAllBytes(assetPath), false))
+                    throw new InvalidOperationException("Cannot decode licensed mask source " + assetPath);
+                var grey = new byte[width * height];
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                        grey[y * width + x] = (byte)Mathf.RoundToInt(decoded.GetPixelBilinear((x + .5f) / width, (y + .5f) / height).g * 255f);
+                return grey;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(decoded); }
+        }
+    }
+}
