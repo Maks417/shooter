@@ -63,6 +63,8 @@ Architectural accents divide their target colour by the plane's mean albedo, so 
 
 To change post-processing, edit `PostProcessingTier` or `ShooterPostProcessingBuild`. Then run `ShooterPostProcessingBuild.Configure` in the locked editor, which regenerates settings provenance.
 
+**Sky, ambient and probes ([ADR-134](../decisions.md#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes)).** The analytic sky draws an HDR sun disc along the map's light. Ambient is a spherical-harmonics probe of the preset sky (gradient, ground bounce, circumsolar glow) at the old Trilight level. Balanced and High add four box-projected quadrant probes, rendered once at install and blended. Decals are lit (sun, shadow, sky) and fogged; particles are fogged. `Tools/Capture-Maps.ps1` renders review sheets.
+
 **Reflections and lights.** The product reflection probe is 256 px. On Balanced and High, four pooled point lights light muzzle flashes and explosions.
 
 ## Decals and effects

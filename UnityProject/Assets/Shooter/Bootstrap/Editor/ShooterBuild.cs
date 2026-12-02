@@ -210,6 +210,9 @@ public static class ShooterBuild
             if (softQuality != null) softQuality.intValue = i == 2 ? 3 : i == 1 ? 2 : 1; // SoftShadowQuality.High / Medium / Low
             serializedPipeline.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)LightRenderingMode.PerPixel;
             serializedPipeline.FindProperty("m_AdditionalLightShadowsSupported").boolValue = false;
+            // ADR-134: Balanced/High blend the box-projected quadrant probes; Low keeps one unblended probe.
+            serializedPipeline.FindProperty("m_ReflectionProbeBlending").boolValue = i > 0;
+            serializedPipeline.FindProperty("m_ReflectionProbeBoxProjection").boolValue = i > 0;
             serializedPipeline.ApplyModifiedPropertiesWithoutUndo();
             pipeline.supportsCameraDepthTexture = false; pipeline.supportsCameraOpaqueTexture = false;
             EditorUtility.SetDirty(pipeline); pipelines[i] = pipeline;

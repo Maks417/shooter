@@ -88,6 +88,63 @@ namespace Shooter.Presentation
             BakeId = -1;
         }
 
+        /// <summary>
+        /// ADR-134 (Balanced/High): four box-projected probes, one per quadrant of the playable frame, rendered once at
+        /// map install and blended by the pipeline. Reflections then come from the nearby walls instead of one capture
+        /// at the map centre or the sky. They take precedence over the central probe inside their boxes.
+        /// </summary>
+        public static GeneratedReflectionProbe[] ApplyQuadrants(Transform parent, Vector2 halfExtent, float heightMeters, float intensity, int resolution)
+        {
+            Validate(Mathf.Min(64f, Mathf.Max(halfExtent.x, halfExtent.y)), intensity, resolution);
+            var probes = new GeneratedReflectionProbe[4];
+            try
+            {
+                for (int q = 0; q < 4; q++)
+                {
+                    float sx = (q & 1) == 0 ? -1f : 1f, sz = (q & 2) == 0 ? -1f : 1f;
+                    // Each box covers its quadrant plus 15 % overlap toward the centre, so the blend has a seam band.
+                    var size = new Vector3(halfExtent.x * 1.15f, heightMeters, halfExtent.y * 1.15f);
+                    var centre = new Vector3(sx * halfExtent.x * .5f, 1.5f, sz * halfExtent.y * .5f);
+                    var owned = new GeneratedReflectionProbe();
+                    probes[q] = owned;
+                    owned.InitializeBox(parent, "Quadrant reflection probe " + q, centre, size, intensity, resolution);
+                }
+                return probes;
+            }
+            catch
+            {
+                foreach (var p in probes) p?.Dispose();
+                throw;
+            }
+        }
+
+        private void InitializeBox(Transform parent, string name, Vector3 position, Vector3 size, float intensity, int resolution)
+        {
+            root = new GameObject(name);
+            if (parent != null) root.transform.SetParent(parent, false);
+            root.transform.localPosition = position;
+            probe = root.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.importance = 2;
+            probe.intensity = intensity;
+            probe.boxProjection = true;
+            probe.size = size;
+            // Box centre at mid-height of the capture volume, the capture point at eye height.
+            probe.center = new Vector3(0f, size.y * .5f - 1.5f, 0f);
+            probe.blendDistance = 3f;
+            probe.nearClipPlane = .1f;
+            probe.farClipPlane = Mathf.Max(size.x, size.z) * 1.5f;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.cullingMask = ~0;
+            probe.resolution = resolution;
+            probe.hdr = false;
+            probe.shadowDistance = 0f;
+            BakeId = probe.RenderProbe();
+            BakeRan = BakeId >= 0;
+        }
+
         public static void Validate(float boxSizeMeters, float intensity, int resolution)
         {
             if (!Finite(boxSizeMeters) || boxSizeMeters < 1f || boxSizeMeters > 64f)

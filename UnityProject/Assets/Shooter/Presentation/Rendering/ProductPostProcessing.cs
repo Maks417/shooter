@@ -108,7 +108,7 @@ namespace Shooter.Presentation.Rendering
             if (damageVolume == null)
             {
                 var host = new GameObject("Product damage volume");
-                Object.DontDestroyOnLoad(host);
+                if (Application.isPlaying) Object.DontDestroyOnLoad(host); // edit-mode tools (map capture) keep it in the scene
                 host.hideFlags = HideFlags.DontSave;
                 damageVolume = host.AddComponent<Volume>();
                 damageVolume.isGlobal = true;
@@ -151,7 +151,7 @@ namespace Shooter.Presentation.Rendering
         {
             if (volume != null && profile != null) return;
             var host = new GameObject("Product post-processing volume");
-            Object.DontDestroyOnLoad(host);
+            if (Application.isPlaying) Object.DontDestroyOnLoad(host); // edit-mode tools (map capture) keep it in the scene
             host.hideFlags = HideFlags.DontSave;
             volume = host.AddComponent<Volume>();
             volume.isGlobal = true;

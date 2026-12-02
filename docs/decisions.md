@@ -146,6 +146,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-131](#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation) | Accepted | fight frame cost: native floor path goals and culled hidden presentation | amends ADR-114 runtime path sampling; presentation only otherwise |
 | [ADR-132](#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution) | Accepted | frame cost round two: frustum pose culling, batched soldiers, avatar pool, one-quad minimap and play-log attribution | amends ADR-131 culling and ADR-103 High shadows |
 | [ADR-133](#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar) | Accepted | pre-built content: prebuilt NavMesh install data, block-compressed map surfaces and a presentation-features sidecar | amends ADR-035 (derived NavMesh cache) and the content format (block planes) |
+| [ADR-134](#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes) | Accepted | procedural visual uplift: lit fogged decals and particles, HDR sun disc, sky ambient and quadrant reflection probes | presentation only; Balanced/High probe blending |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2237,3 +2238,48 @@ Regression tests:
 - the schema cases in `verify_content_schemas.py`
 
 Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-133-pre-built-content--2026-12-02).
+
+## ADR-134 — Accepted: procedural visual uplift: lit fogged decals and particles, HDR sun disc, sky ambient and quadrant reflection probes
+
+Date 2026-12-02. **Context.** Owner request: increase the visual art alongside the performance work. Code review found:
+- Map decals output their atlas colour unlit on both paths, so painted lines and scorch marks glowed in shade and stayed crisp through the distance fog.
+- Combat particles ignored fog.
+- The 64 px sky cube cannot hold a sun, so High's bloom never saw one.
+- The ambient was three flat Trilight colours.
+- Every map surface outside the 48 m centre probe reflected only the sky.
+
+**Decision (presentation only; no gameplay, content or lock change).**
+- **Lit, fogged decals.** `Shooter/ProceduralDecal` lights the atlas like the surface under it: sun with its cascade shadow (main-light shadow and soft-shadow keywords) plus sky SH. The paint normal is turned toward the camera, because the decal's Y axis is its projection axis. Distance fog is applied on both the screen-space projector and the Low quad paths.
+- **Fogged particles.** `Shooter/CombatParticle` applies distance fog: additive glow (destination One) fades out and blended smoke takes the fog colour. `_DstBlend` joins the per-material CBUFFER, so the SRP Batcher holds.
+- **HDR sun disc.** `Shooter/AnalyticSky` draws an analytic sun per pixel: a disc at 14× the sun colour plus a two-lobe glow, hidden below the horizon. `GeneratedSky.SetSun` points it along the map's light after `ProductMapView` sets the light. On Balanced and High the disc is HDR, so bloom picks it up; Low's LDR target clamps it to white.
+- **Sky ambient.**
+  - `GeneratedSky.SkyAmbient` replaces Trilight with a spherical-harmonics probe of the preset sky: the zenith-horizon gradient above, the ground bounce below and a circumsolar glow toward the sun, projected from 1,024 directions.
+  - The probe's mean luminance is scaled to the Trilight mean it replaces, so exposure is unchanged. Surfaces facing the sun's side of the sky get more fill than the shaded side.
+  - It uses `RenderSettings.ambientMode = Skybox` with an assigned `ambientProbe`; the colours are linearised first.
+- **Quadrant reflection probes (Balanced/High).**
+  - Four box-projected 128 px probes, one per quadrant of the 64 × 80 m playable frame (15 % overlap, 3 m blend distance, importance 2), are rendered once at map install.
+  - The generator turns on `m_ReflectionProbeBlending` and `m_ReflectionProbeBoxProjection` for Balanced and High (`ShooterBuild.InitializeFoundation`; provenance refreshed). Low keeps the single central probe.
+- **Review tool.** `Tools/Capture-Maps.ps1` (`ShooterMapCapture.Capture`) installs each map's visuals through the real `ProductMapView` with the product post-processing. It renders, at Low and High:
+  - the first spawn of each team looking at the centre;
+  - a view along the sun from above the centre;
+  - an overview.
+
+  It is editor review evidence only. `ProductPostProcessing` calls `DontDestroyOnLoad` only in play mode, so edit-mode tools can attach it.
+
+**Not changed.**
+- Harbour water remains the DepotBlue box: a water surface needs its own material slot in the map mesh, which is a content change.
+- No lens flare, tonemapper change or SSR.
+- The sky cube stays 64 px; ADR-135's licensed skies replace it.
+
+**Consequences.**
+- **Cost.** Decals and particles cost a little more per pixel (one shadow sample and SH per decal pixel). Balanced/High map loads render four extra 128 px probes once.
+- **Shaders.** The decal shader gains main-light-shadow, soft-shadow and fog variants.
+- **Look.** Decals in shade darken to match the ground around them; sunlit paint is lit at the surface's own level.
+- **Pending.** An owner visual review at Low and High, and the reference-laptop GPU cost.
+
+Rollback:
+- Restore the unlit decal and particle shaders.
+- Remove `SetSun` (Trilight returns).
+- Skip `ApplyQuadrants` and clear the two pipeline flags.
+
+Regression tests: `VisualUpliftTests` (sky ambient level and directionality; the edited shaders compile without errors). Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-134-procedural-visual-uplift--2026-12-02).

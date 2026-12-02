@@ -2,6 +2,32 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-134 procedural visual uplift — 2026-12-02
+
+Owner request, third part: increase visual art. Recorded in [ADR-134](../../decisions.md#adr-134--accepted-procedural-visual-uplift-lit-fogged-decals-and-particles-hdr-sun-disc-sky-ambient-and-quadrant-reflection-probes); source is on top of `845b333` (ADR-133).
+
+**Changed:**
+- lit, fogged decals;
+- fogged particles;
+- an HDR sun disc in the analytic sky;
+- sky-derived SH ambient at the Trilight level;
+- four box-projected quadrant reflection probes on Balanced/High, with probe blending and box projection enabled in those pipeline assets (`InitializeFoundation`: only `Balanced.asset`, `High.asset` and `provenance.json` changed; the editor's unrelated `QualitySettings.asset` churn was not kept);
+- the new `Tools/Capture-Maps.ps1` review tool.
+
+**Checks on this source:**
+- Pure lanes PASS.
+- Unity EditMode 123/123, including `VisualUpliftTests`: the sky ambient keeps the Trilight mean within 5 %, is brighter above and on the sun's side, and the four edited shaders compile without errors.
+- PlayMode 39/39.
+- `Capture-Maps.ps1` PASS: 24 captures (3 maps × 4 views × Low/High), kept with the run under `Artifacts/m0-foundation/845b333…/capture-maps-…/captures/`.
+  - The first run failed: `ProductPostProcessing` called `DontDestroyOnLoad` in edit mode, now guarded.
+  - The first viewpoint set faced walls and was replaced by spawn-slot views.
+
+**Pending / NotClaimed:**
+- an owner visual review at Low and High (decal brightness in sun and shade, the sun disc and bloom, ambient direction, probe seams);
+- the reference-laptop GPU cost;
+- a client build and installer;
+- Harbour water.
+
 ## ADR-133 pre-built content — 2026-12-02
 
 Owner request, second part: pre-build what the player builds at runtime. Recorded in [ADR-133](../../decisions.md#adr-133--accepted-pre-built-content-prebuilt-navmesh-install-data-block-compressed-map-surfaces-and-a-presentation-features-sidecar); source is on top of `f504732` (ADR-132).

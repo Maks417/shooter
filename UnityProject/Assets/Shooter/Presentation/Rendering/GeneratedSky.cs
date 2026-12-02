@@ -269,6 +269,68 @@ namespace Shooter.Presentation
             Shader.SetGlobalColor("_ShooterFogTint",Horizon);
         }
 
+        /// <summary>
+        /// ADR-134: points the sky's HDR sun disc at the map's sun and replaces the flat three-colour Trilight ambient with
+        /// a spherical-harmonics probe of the same sky: the zenith-horizon gradient above, the ground bounce below, and a
+        /// circumsolar glow toward the sun. Its mean luminance is scaled to the Trilight level it replaces, so exposure is
+        /// unchanged; surfaces facing the sun's side of the sky get a little more fill than the shaded side.
+        /// </summary>
+        public void SetSun(Light? sun)
+        {
+            if (sun == null) return;
+            Vector3 towardSun = -sun.transform.forward;
+            Color sunColor = sun.color * sun.intensity;
+            if (skybox != null && skybox.HasProperty("_SunDirection"))
+            {
+                skybox.SetVector("_SunDirection", towardSun);
+                skybox.SetColor("_SunColor", sunColor);
+            }
+            // Trilight colours are sRGB and Unity linearises them before lighting; the probe holds linear values.
+            RenderSettings.ambientProbe = SkyAmbient(Zenith.linear, Horizon.linear, Ground.linear, towardSun, sun.color.linear, RenderSettings.ambientIntensity);
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+        }
+
+        /// <summary>The ADR-134 ambient probe (see <see cref="SetSun"/>); pure function of the preset colours and the sun.</summary>
+        public static SphericalHarmonicsL2 SkyAmbient(Color zenith, Color horizon, Color ground, Vector3 towardSun, Color sunTint, float intensity)
+        {
+            towardSun = towardSun.sqrMagnitude > 1e-8f ? towardSun.normalized : Vector3.up;
+            const int samples = 1024;
+            var sh = new SphericalHarmonicsL2();
+            float golden = Mathf.PI * (3f - Mathf.Sqrt(5f));
+            for (int i = 0; i < samples; i++)
+            {
+                float y = 1f - 2f * (i + .5f) / samples, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), phi = golden * i;
+                var direction = new Vector3(Mathf.Cos(phi) * r, y, Mathf.Sin(phi) * r);
+                sh.AddDirectionalLight(direction, Environment(direction), 1f / samples);
+            }
+            // Scale so the mean irradiance luminance equals the Trilight mean it replaces.
+            float target = Luminance(zenith) * .25f + Luminance(horizon) * .5f + Luminance(ground) * .25f;
+            float mean = 0f;
+            var probeDirections = new Vector3[64];
+            var probeColors = new Color[64];
+            for (int i = 0; i < probeDirections.Length; i++)
+            {
+                float y = 1f - 2f * (i + .5f) / probeDirections.Length, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), phi = golden * i;
+                probeDirections[i] = new Vector3(Mathf.Cos(phi) * r, y, Mathf.Sin(phi) * r);
+            }
+            sh.Evaluate(probeDirections, probeColors);
+            for (int i = 0; i < probeColors.Length; i++) mean += Luminance(probeColors[i]);
+            mean /= probeColors.Length;
+            if (mean > 1e-6f) sh *= target * Mathf.Max(0f, intensity) / mean;
+            return sh;
+
+            Color Environment(Vector3 direction)
+            {
+                Color sky = direction.y >= 0f
+                    ? Color.Lerp(horizon, zenith, Mathf.Pow(direction.y, .6f))
+                    : Color.Lerp(horizon, ground, Mathf.Clamp01(-direction.y * 4f));
+                float circumsolar = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(direction, towardSun)), 4f) * (direction.y >= -.05f ? 1f : 0f);
+                return sky + horizon * sunTint * (.6f * circumsolar);
+            }
+        }
+
+        private static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
+
         private static float baseFogStart = GeneratedSkyMath.DefaultFogStartMeters, baseFogEnd = GeneratedSkyMath.DefaultFogEndMeters;
         private static Vector4 baseHeightFog;
 

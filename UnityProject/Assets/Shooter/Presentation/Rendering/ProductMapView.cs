@@ -47,6 +47,12 @@ namespace Shooter.Presentation.Rendering
         private GeneratedSky? sky;
         private Light? productSun;private Quaternion priorSunRotation;private Color priorSunColor;private float priorSunIntensity;
         private GeneratedReflectionProbe? probe;
+        private GeneratedReflectionProbe[] quadrantProbes = Array.Empty<GeneratedReflectionProbe>();
+        /// <summary>ADR-134: half extent (X, Z) of the playable frame the quadrant probes cover.</summary>
+        public static readonly Vector2 PlayableHalfExtent = new Vector2(32f, 40f);
+        public const float QuadrantProbeHeightMeters = 14f;
+        public const int QuadrantProbeResolution = 128;
+        public int QuadrantProbeCount => quadrantProbes.Length;
         private string mapId = "";
         private int solidCount;
         private int coverCount;
@@ -157,6 +163,8 @@ namespace Shooter.Presentation.Rendering
                 // ADR-116: brighter, warm daylight so surfaces show their colour and cast defined shadows (Harbour was a flat .65).
                 productSun.color=preset=="petroleum"?new Color(1,.78f,.55f):preset=="dusty-yard"?new Color(1,.95f,.88f):new Color(1,.95f,.86f);
                 productSun.intensity=preset=="petroleum"?1.25f:preset=="dusty-yard"?1.25f:1.35f;
+                // ADR-134: HDR sun disc and sky-derived directional ambient, after the sun is set for this map.
+                sky.SetSun(productSun);
             }
             ProductPostProcessing.SetMapGrade(mapId);
             probe = GeneratedReflectionProbe.Apply(
@@ -164,6 +172,9 @@ namespace Shooter.Presentation.Rendering
                 GeneratedReflectionProbe.ProductMapBoxSizeMeters,
                 GeneratedReflectionProbe.ProductMapIntensity,
                 GeneratedReflectionProbe.ProductMapResolution);
+            if (QualitySettings.GetQualityLevel() > 0)
+                quadrantProbes = GeneratedReflectionProbe.ApplyQuadrants(transform, PlayableHalfExtent, QuadrantProbeHeightMeters,
+                    GeneratedReflectionProbe.ProductMapIntensity, QuadrantProbeResolution);
             Debug.Log("SHOOTER_PRODUCT_MAP_VIEW map=" + mapId + " solids=" + solidCount + " covers=" + coverCount + " packaged=1");
         }
 
@@ -253,6 +264,8 @@ namespace Shooter.Presentation.Rendering
             mapId = "";
             probe?.Dispose();
             probe = null;
+            foreach (var quadrant in quadrantProbes) quadrant.Dispose();
+            quadrantProbes = Array.Empty<GeneratedReflectionProbe>();
             sky?.Dispose();
             sky = null;
             if(productSun!=null){productSun.transform.rotation=priorSunRotation;productSun.color=priorSunColor;productSun.intensity=priorSunIntensity;}
