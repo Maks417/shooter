@@ -35,8 +35,15 @@ namespace Shooter.Presentation.Rendering
         private static readonly int AoVolumeMinId = Shader.PropertyToID("_ShooterAoVolumeMin");
         private static readonly int AoVolumeInvSizeId = Shader.PropertyToID("_ShooterAoVolumeInvSize");
         private Mesh? unitBox;
-        private Mesh? mapSolids;
-        private MeshData? solidsMeshData;
+        // ADR-138: the packaged solids mesh, split into its four probe quadrants on tiers with quadrant probes
+        // (null where a quadrant is empty), or whole on Low.
+        private Mesh?[] mapSolids = Array.Empty<Mesh?>();
+        private MeshData?[] solidsMeshData = Array.Empty<MeshData?>();
+        private string[] solidsNames = Array.Empty<string>();
+        /// <summary>ADR-138: renderers drawing the packaged solids (four quadrants on Balanced/High, one on Low).</summary>
+        public int SolidsRendererCount { get; private set; }
+        /// <summary>ADR-134/138: tiers with the four quadrant probes, which also split the solids into probe quadrants.</summary>
+        public static bool UsesQuadrantProbes(int qualityLevel) => qualityLevel > 0;
         private Material? concrete;
         private Material? trim;
         private Material? cover;
@@ -116,18 +123,29 @@ namespace Shooter.Presentation.Rendering
             float full = half * 2f;
             // Outer apron ring (darker asphalt response) + inner yard pad for lane readability.
             // Presentation-only unit boxes; no colliders.
-            Place("Product apron", new Vector3(0f, ApronTopMeters - 0.05f, 0f), new Vector3(full, 0.1f, full), apron!, unitBox!);
+            // ADR-138: the flat apron and yard pad receive shadows but cast none (they occlude nothing), so they no longer
+            // fill every shadow cascade with a map-sized quad.
+            Place("Product apron", new Vector3(0f, ApronTopMeters - 0.05f, 0f), new Vector3(full, 0.1f, full), apron!, unitBox!, castShadows: false);
             float inner = full * InnerYardExtentFraction;
             Material yardSurface = UsesAsphaltYard(mapId) ? asphalt! : ground!;
-            Place("Product ground", new Vector3(0f, -0.02f, 0f), new Vector3(inner, 0.1f, inner), yardSurface, unitBox!);
+            Place("Product ground", new Vector3(0f, -0.02f, 0f), new Vector3(inner, 0.1f, inner), yardSurface, unitBox!, castShadows: false);
 
             // Packaged combined solids mesh encodes gameplay + visual boxes with MaterialSlot roles
             // (concrete / metal cover / plaster trim). Discrete metal overlays still inset cover props.
+            // ADR-138: on Balanced/High one renderer per probe quadrant (children of one root), so each blends its own
+            // quadrant probes and culls on its own; Low has one probe and keeps one renderer (fewer draws).
             var solidsGo = new GameObject("Product map solids") { layer = 11 };
             solidsGo.transform.SetParent(transform, false);
-            solidsGo.AddComponent<MeshFilter>().sharedMesh = mapSolids;
-            var solidsRenderer = solidsGo.AddComponent<MeshRenderer>();
-            AssignSolidsMaterials(solidsRenderer, solidsMeshData!, concrete!, cover!, trim!, architecturalAccents);
+            SolidsRendererCount = 0;
+            for (int q = 0; q < mapSolids.Length; q++)
+            {
+                if (mapSolids[q] == null) continue;
+                var chunk = new GameObject("Product map solids " + solidsNames[q]) { layer = 11 };
+                chunk.transform.SetParent(solidsGo.transform, false);
+                chunk.AddComponent<MeshFilter>().sharedMesh = mapSolids[q];
+                AssignSolidsMaterials(chunk.AddComponent<MeshRenderer>(), solidsMeshData[q]!, concrete!, cover!, trim!, architecturalAccents);
+                SolidsRendererCount++;
+            }
             solids.Add(solidsGo);
             solidCount = boxes.Count;
             for (int i = 0; i < boxes.Count; i++)
@@ -182,10 +200,10 @@ namespace Shooter.Presentation.Rendering
                 GeneratedReflectionProbe.ProductMapBoxSizeMeters,
                 GeneratedReflectionProbe.ProductMapIntensity,
                 GeneratedReflectionProbe.ProductMapResolution);
-            if (QualitySettings.GetQualityLevel() > 0)
+            if (UsesQuadrantProbes(QualitySettings.GetQualityLevel()))
                 quadrantProbes = GeneratedReflectionProbe.ApplyQuadrants(transform, PlayableHalfExtent, QuadrantProbeHeightMeters,
                     GeneratedReflectionProbe.ProductMapIntensity, QuadrantProbeResolution);
-            Debug.Log("SHOOTER_PRODUCT_MAP_VIEW map=" + mapId + " solids=" + solidCount + " covers=" + coverCount + " packaged=1");
+            Debug.Log("SHOOTER_PRODUCT_MAP_VIEW map=" + mapId + " solids=" + solidCount + " covers=" + coverCount + " solidsRenderers=" + SolidsRendererCount + " packaged=1");
             // ADR-136: release smoke reads this line; probes need realtime probes on (they otherwise never render).
             Debug.Log("SHOOTER_MAP_ENVIRONMENT map=" + mapId + " sky=" + (sky.LicensedSky != null ? "licensed" : "numeric")
                 + " surfaces=" + (UseLicensedSurfaces ? "licensed" : "procedural") + " probes=" + (1 + quadrantProbes.Length)
@@ -205,8 +223,13 @@ namespace Shooter.Presentation.Rendering
                     shaderRoot["shaderException"].String != "procedural-urp-lit-v1")
                     throw new InvalidOperationException("Packaged shader provenance rejected.");
 
-                solidsMeshData = MapVisualClosure.DecodeMapMesh(visuals, MapVisualClosure.MapSolidsMeshPath);
-                mapSolids = Own(UploadMesh(solidsMeshData, "Product map solids"));
+                var wholeSolids = MapVisualClosure.DecodeMapMesh(visuals, MapVisualClosure.MapSolidsMeshPath);
+                bool split = UsesQuadrantProbes(QualitySettings.GetQualityLevel());
+                solidsMeshData = split ? Shooter.Presentation.View.MapSolidsQuadrants.Split(wholeSolids) : new MeshData?[] { wholeSolids };
+                solidsNames = split ? Shooter.Presentation.View.MapSolidsQuadrants.Names : new[] { "all" };
+                mapSolids = new Mesh?[solidsMeshData.Length];
+                for (int q = 0; q < solidsMeshData.Length; q++)
+                    mapSolids[q] = solidsMeshData[q] is MeshData part ? Own(UploadMesh(part, "Product map solids " + solidsNames[q])) : null;
                 yield return 0;
                 unitBox = Own(UploadMesh(MapVisualClosure.DecodeMapMesh(visuals, MapVisualClosure.UnitBoxMeshPath), "Product unit box", true));
                 // Combined map solids and scaled unit boxes carry metric UVs; ADR-106 surfaces repeat every four metres.
@@ -411,14 +434,16 @@ namespace Shooter.Presentation.Rendering
             throw new InvalidOperationException("Packaged architectural material role is unsupported: " + slot);
         }
 
-        private void Place(string label, Vector3 center, Vector3 size, Material material, Mesh mesh)
+        private void Place(string label, Vector3 center, Vector3 size, Material material, Mesh mesh, bool castShadows = true)
         {
             var item = new GameObject(label) { layer = 11 };
             item.transform.SetParent(transform, false);
             item.transform.position = center;
             item.transform.localScale = size;
             item.AddComponent<MeshFilter>().sharedMesh = ProductSurfaceMaterial.MetricBoxUv(mesh, size, value => owned.Add(value));
-            item.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var renderer = item.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            if (!castShadows) renderer.shadowCastingMode = ShadowCastingMode.Off;
             solids.Add(item);
         }
 
@@ -512,8 +537,10 @@ namespace Shooter.Presentation.Rendering
             boundUploads.Clear(); // the textures are in owned and released with it
             if (ProductPostProcessing.AoVolumeBound) ProductPostProcessing.AoVolumeBound = false;
             visualsBound = false;
-            mapSolids = null;
-            solidsMeshData = null;
+            mapSolids = Array.Empty<Mesh?>();
+            solidsMeshData = Array.Empty<MeshData?>();
+            solidsNames = Array.Empty<string>();
+            SolidsRendererCount = 0;
             unitBox = null;
             concrete = null;
             trim = null;

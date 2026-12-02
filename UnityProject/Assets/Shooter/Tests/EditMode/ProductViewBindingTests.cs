@@ -92,6 +92,59 @@ namespace Shooter.Tests
         }
 
         [Test]
+        public void ProductMapView_SplitsSolidsIntoProbeQuadrantsOnlyWhereTheTierHasQuadrantProbes()
+        {
+            // ADR-138: Balanced/High draw the solids as four quadrant renderers, each inside its quadrant and blending its
+            // own quadrant probe first; Low (one central probe) keeps one renderer. The flat apron and yard cast no shadow.
+            var toolchain = ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("product-view-quadrants"));
+            var visuals = PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "high", toolchain));
+            var boxes = new List<CollisionBox> { new CollisionBox(1001, 2001, 1, new Float3(0, 1, 0), new Float3(2, 2, 2), true) };
+            int previous = QualitySettings.GetQualityLevel();
+            var root = new GameObject("ProductViewQuadrants");
+            try
+            {
+                foreach (int level in new[] { 0, 2 })
+                {
+                    QualitySettings.SetQualityLevel(level, false);
+                    var view = ProductMapView.Create(root.transform);
+                    view.Install(boxes, null, "training-compound", visuals);
+                    var renderers = view.transform.Find("Product map solids").GetComponentsInChildren<MeshRenderer>();
+                    if (level == 0)
+                    {
+                        Assert.That(renderers.Length, Is.EqualTo(1));
+                        Assert.That(view.QuadrantProbeCount, Is.Zero);
+                    }
+                    else
+                    {
+                        Assert.That(renderers.Length, Is.EqualTo(4));
+                        Assert.That(view.QuadrantProbeCount, Is.EqualTo(4));
+                        var blend = new List<UnityEngine.Rendering.ReflectionProbeBlendInfo>();
+                        foreach (var renderer in renderers)
+                        {
+                            Bounds b = renderer.bounds;
+                            bool east = renderer.name.EndsWith("E", System.StringComparison.Ordinal), north = renderer.name.Contains(" N");
+                            Assert.That(east ? b.min.x >= -1e-3f : b.max.x <= 1e-3f, Is.True, renderer.name + " stays on its X side");
+                            Assert.That(north ? b.min.z >= -1e-3f : b.max.z <= 1e-3f, Is.True, renderer.name + " stays on its Z side");
+                            renderer.GetClosestReflectionProbes(blend);
+                            Assert.That(blend.Count, Is.GreaterThan(0), renderer.name);
+                            Vector3 first = blend[0].probe.transform.position;
+                            Assert.That(first.x > 0f, Is.EqualTo(east), renderer.name + " blends its own quadrant probe first");
+                            Assert.That(first.z > 0f, Is.EqualTo(north), renderer.name + " blends its own quadrant probe first");
+                            Assert.That(blend[0].weight, Is.GreaterThan(.75f), renderer.name);
+                        }
+                    }
+                    Assert.That(view.transform.Find("Product ground").GetComponent<MeshRenderer>().shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+                    Object.DestroyImmediate(view.gameObject);
+                }
+            }
+            finally
+            {
+                QualitySettings.SetQualityLevel(previous, false);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void ProductMapView_RejectsEmptyPackageSolids()
         {
             var toolchain = ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("product-view-binding-empty"));

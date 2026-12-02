@@ -150,21 +150,36 @@ namespace Shooter.Tests
                     Is.EqualTo(ProductSurfaceResponse.CoverMetal.BumpScale).Within(0.0001f));
                 Assert.That(root.GetComponentsInChildren<Collider>().Length, Is.Zero,
                     "Apron/cover overlays must stay presentation-only.");
-                MeshRenderer solidsRenderer = view.transform.Find("Product map solids").GetComponent<MeshRenderer>();
-                Material[] solidsMats = solidsRenderer.sharedMaterials;
-                Assert.That(solidsMats.Length, Is.EqualTo(solidsRenderer.GetComponent<MeshFilter>().sharedMesh.subMeshCount));
+                // ADR-138: the solids renderers share their materials.
+                MeshRenderer[] chunks = view.transform.Find("Product map solids").GetComponentsInChildren<MeshRenderer>();
+                Assert.That(chunks.Length, Is.EqualTo(ProductMapView.UsesQuadrantProbes(QualitySettings.GetQualityLevel()) ? 4 : 1),
+                    "One packaged solids renderer per probe quadrant on Balanced/High, one on Low.");
+                Assert.That(view.SolidsRendererCount, Is.EqualTo(chunks.Length));
+                var solidsList = new List<Material>();
+                foreach (MeshRenderer chunk in chunks)
+                {
+                    Assert.That(chunk.sharedMaterials.Length, Is.EqualTo(chunk.GetComponent<MeshFilter>().sharedMesh.subMeshCount));
+                    foreach (Material m in chunk.sharedMaterials) if (!solidsList.Contains(m)) solidsList.Add(m);
+                }
+                Material[] solidsMats = solidsList.ToArray();
+                Material Named(string prefix) => solidsList.Find(m => m.name.StartsWith(prefix, StringComparison.Ordinal))
+                    ?? throw new AssertionException("No solids material named " + prefix);
                 if (mapId == "depot-yard")
                 {
                     Assert.That(solidsMats.Length, Is.EqualTo(6));
-                    Assert.That(solidsMats[3].GetTexture("_BaseMap"), Is.SameAs(solidsMats[1].GetTexture("_BaseMap")),
+                    Material steel = Named("Numeric cover"), blue = Named("Weathered depot blue"), oxide = Named("Weathered oxide paint");
+                    Assert.That(blue.GetTexture("_BaseMap"), Is.SameAs(steel.GetTexture("_BaseMap")),
                         "Painted cargo variants share verified steel planes without extra texture residency.");
-                    Assert.That(solidsMats[4].GetTexture("_BumpMap"), Is.SameAs(solidsMats[1].GetTexture("_BumpMap")));
-                    Assert.That(solidsMats[3].GetColor("_BaseColor").b, Is.GreaterThan(solidsMats[3].GetColor("_BaseColor").r));
-                    Assert.That(solidsMats[4].GetColor("_BaseColor").r, Is.GreaterThan(solidsMats[4].GetColor("_BaseColor").b));
+                    Assert.That(oxide.GetTexture("_BumpMap"), Is.SameAs(steel.GetTexture("_BumpMap")));
+                    Assert.That(blue.GetColor("_BaseColor").b, Is.GreaterThan(blue.GetColor("_BaseColor").r));
+                    Assert.That(oxide.GetColor("_BaseColor").r, Is.GreaterThan(oxide.GetColor("_BaseColor").b));
                 }
                 Assert.That(solidsMats.Length, Is.GreaterThanOrEqualTo(2), "Packaged solids must expose multi-material submeshes.");
-                Assert.That(Approximately(solidsMats[0].GetColor("_BaseColor"), ProductSurfaceResponse.Concrete.BaseColor), Is.True,
+                Assert.That(Approximately(Named("Numeric concrete").GetColor("_BaseColor"), ProductSurfaceResponse.Concrete.BaseColor), Is.True,
                     "Structure submesh uses the concrete response (float round-trip tolerant).");
+                Assert.That(view.transform.Find("Product ground").GetComponent<MeshRenderer>().shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off),
+                    "ADR-138: the flat yard pad casts no shadow.");
+                Assert.That(view.transform.Find("Product apron").GetComponent<MeshRenderer>().shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
                 bool sawMetal = false, sawTrim = false;
                 for (int i = 0; i < solidsMats.Length; i++)
                 {
@@ -214,7 +229,7 @@ namespace Shooter.Tests
             {
                 ProductMapView view = ProductMapView.Create(root.transform);
                 view.Install(boxes, null, "training-compound", visuals);
-                Assert.That(view.transform.Find("Product map solids").GetComponent<MeshRenderer>()
+                Assert.That(view.transform.Find("Product map solids").GetComponentInChildren<MeshRenderer>()
                     .sharedMaterial.GetTextureScale("_BaseMap"), Is.EqualTo(new Vector2(.25f, .25f)),
                     "Metric map UVs must retain the numeric four-metre material scale (ADR-106).");
                 Material previous = view.transform.Find("Product ground").GetComponent<MeshRenderer>().sharedMaterial;

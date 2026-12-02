@@ -81,12 +81,14 @@ public static class ShooterMapCapture
                 try
                 {
                     view.Install(boxes, package.MetadataBytes, mapId, visuals);
+                    LogSolidsProbes(view, mapId, label);
                     foreach (var (name, eye, target) in Views(package.MetadataBytes, sun))
                     {
                         camera.transform.position = eye; camera.transform.LookAt(target);
                         string path = Path.Combine(output, $"{label}-{mapId}-{name}.png");
                         ShooterFeatureBuild.Render(camera, path);
                         captures.Add(path);
+                        LogMapDraws(view, camera, mapId, label, name);
                     }
                 }
                 finally { UnityEngine.Object.DestroyImmediate(view.gameObject); }
@@ -96,6 +98,45 @@ public static class ShooterMapCapture
         ShooterBuild.WriteJson(ShooterBuild.Argument("-shooterReport"), proof);
         Debug.Log("SHOOTER_MAP_CAPTURE files=" + captures.Count);
     });
+
+    /// <summary>
+    /// ADR-138 diagnostic: the map renderers (solids, ground, apron, cover overlays) whose bounds the camera frustum
+    /// includes, with their submesh draws and triangles. Editor geometry only; not a player draw-call measurement.
+    /// </summary>
+    private static void LogMapDraws(ProductMapView view, Camera camera, string mapId, string tier, string shot)
+    {
+        var planes = GeometryUtility.CalculateFrustumPlanes(camera);
+        int renderers = 0, draws = 0, solidsDraws = 0; long triangles = 0;
+        foreach (var renderer in view.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!GeometryUtility.TestPlanesAABB(planes, renderer.bounds)) continue;
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            renderers++; draws += mesh.subMeshCount;
+            if (renderer.transform.parent != null && renderer.transform.parent.name == "Product map solids") solidsDraws += mesh.subMeshCount;
+            for (int s = 0; s < mesh.subMeshCount; s++) triangles += mesh.GetIndexCount(s) / 3;
+        }
+        Debug.Log($"SHOOTER_MAP_CAPTURE_DRAWS map={mapId} tier={tier} shot={shot} renderers={renderers} draws={draws} solidsDraws={solidsDraws} triangles={triangles}");
+    }
+
+    /// <summary>ADR-138 diagnostic: the reflection probes Unity blends for each map solids renderer, with their weights.</summary>
+    private static void LogSolidsProbes(ProductMapView view, string mapId, string tier)
+    {
+        var blend = new List<UnityEngine.Rendering.ReflectionProbeBlendInfo>();
+        var solids = view.transform.Find("Product map solids");
+        if (solids == null) return;
+        foreach (var renderer in solids.GetComponentsInChildren<MeshRenderer>())
+        {
+            renderer.GetClosestReflectionProbes(blend);
+            var parts = new List<string>();
+            foreach (var info in blend)
+            {
+                var p = info.probe.transform.position;
+                parts.Add($"({p.x:0},{p.z:0})x{info.weight:0.00}");
+            }
+            var b = renderer.bounds;
+            Debug.Log($"SHOOTER_MAP_CAPTURE_PROBES map={mapId} tier={tier} renderer={renderer.name} x=[{b.min.x:0.0},{b.max.x:0.0}] z=[{b.min.z:0.0},{b.max.z:0.0}] probes={string.Join(" ", parts)}");
+        }
+    }
 
     /// <summary>
     /// Calibration diagnostic for the licensed sky layout: renders 8 headings at the catalog sun elevation from above the

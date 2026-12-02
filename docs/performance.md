@@ -16,6 +16,7 @@ The reference machine is a Ryzen 5 4600H with integrated Radeon, 16 GB DDR4-3200
 | Texture layers | 256 typical, 512 hero | 512 | 1024 hero |
 | Anisotropy | 2× | 8× | 16× |
 | Geometry / rig | Aggressive LOD, ≤4 weights/vertex | More near detail | More near detail |
+| Map solids renderers | One ([ADR-138](decisions.md#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground)) | Four probe quadrants | Four probe quadrants |
 | Cosmetic distance | 80 m (silhouettes to 200 m) | 120 m | 200 m |
 
 How profiles behave:

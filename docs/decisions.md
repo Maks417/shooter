@@ -150,6 +150,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-135](#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies) | Accepted | licensed CC0 environment surfaces and HDRI skies | third ADR-124 art-track application; amends vision R02 |
 | [ADR-136](#adr-136--accepted-round-review-fixes-accent-colour-space-realtime-probes-kept-fog-variants-and-a-map-load-smoke) | Accepted | round review fixes: accent colour space, realtime probes, kept fog variants and a map-load smoke | fixes ADR-134/135 integration; generated settings |
 | [ADR-137](#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo) | Accepted | HDRI sky ambient and fog from the photo | presentation only; measured sky data in the ADR-135 catalog |
+| [ADR-138](#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground) | Accepted | map solids split into probe quadrants on Balanced/High, and shadowless ground | presentation only; Low unchanged |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2419,3 +2420,36 @@ So Harbour's overcast grey sky lit and hazed the map amber, and Old Town's dista
 Rollback: in `SetSun` and `ApplyMap`, use `SkyAmbient` and `Horizon` again. The catalog fields can stay.
 
 Regression tests: `EnvironmentArtTests.SkiesCarryTheirMeasuredHemisphereHorizonAndSunShare`, `LicensedAmbientTakesThePhotoColourAtTheReviewedLevel`, `MapFogFadesIntoThePhotoHorizon` (installs Harbour through `GeneratedSky`), and `python Tools/measure_env_skies.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-137-hdri-sky-ambient-and-fog--2026-12-02).
+
+## ADR-138 — Accepted: map solids split into probe quadrants on Balanced/High, and shadowless ground
+
+Date 2026-12-02. **Context.** Owner request, second item of the ADR-136 review backlog. The packaged map solids (44–56k triangles per map, about 80 % inside the 64 × 80 m playable frame) drew as one `MeshRenderer`. Forward rendering blends at most two reflection probes per renderer, chosen from its bounds. So on Balanced and High the ADR-134 quadrant probes did not apply per region: the editor capture showed every map's solids blending the same two west-side probes 50/50, whatever wall was lit. The flat ground pad and the 256 m apron also cast shadows, filling every cascade with a map-sized quad while occluding nothing.
+
+**Decision (presentation only; no gameplay, content, package or lock change).**
+- **Quadrant split (`Presentation.View.MapSolidsQuadrants`).** On tiers with quadrant probes (`ProductMapView.UsesQuadrantProbes`: Balanced and High), the solids mesh is split at bind time into four renderers along X = 0 and Z = 0, the lines that divide the probes (children `Product map solids SW/SE/NW/NE` of one `Product map solids` root).
+  - Triangles that cross a line are clipped at it (long wall faces are single triangles), so each renderer's bounds stay inside its quadrant.
+  - Clipped vertices interpolate position, normal, tangent and UV; the cut on a shared edge is computed from a canonical end, so neighbouring triangles get bit-identical vertices and no crack opens.
+  - Winding, material slots and submesh order are kept; slivers under 1e-6 m² are dropped.
+- **Low unchanged.** Low has one central probe, so it keeps one solids renderer (`Product map solids all`). In the capture views a split adds about 14–18 map draws per view and 6–7 % triangles (clipping) for a culling gain only in views that face away from the map.
+- **Shadowless ground.** `Product ground` and `Product apron` use `ShadowCastingMode.Off` on every tier; they still receive shadows.
+- **Diagnostics.** `SHOOTER_PRODUCT_MAP_VIEW` adds `solidsRenderers=`. `Capture-Maps.ps1` logs, per view, the map renderers, draws and triangles in the frustum (`SHOOTER_MAP_CAPTURE_DRAWS`) and, per solids renderer, its bounds and probe blend (`SHOOTER_MAP_CAPTURE_PROBES`).
+
+**Measured (editor capture, diagnostic).**
+- **Probe blend on High:** each quadrant renderer blends its own quadrant probe at 0.93 and one neighbour at 0.07 on all three maps (before: the single renderer blended two quadrants at 0.50 / 0.50).
+- **Map draws in the 12 capture views per tier:** Low 313 → 313 (triangles unchanged); High 313 → 481, triangles 548k → 487k. Spawn views see all four quadrants: for example Old Town team view 29 → 47 draws, 48.2k → 50.9k triangles. Views facing away cull quadrants: Old Town sun view 8 → 2 draws, 47.9k → 24 triangles.
+- **Split time** (.NET 10, dev machine): 14–25 ms per map, once per map load on Balanced/High.
+
+**Not changed.**
+- Ground and apron are not split; their UVs are metric per box, so tiles would need world-space UVs. They are rough and gain little from per-region probes.
+- Probe placement, resolution, box projection and blending.
+- The Low tier's renderer count, draws and triangles.
+- Changing the quality tier mid-match keeps the layout until the next map install, as for the probes.
+
+**Consequences.**
+- Balanced and High reflect each quadrant's own capture.
+- Balanced and High pay about 14–18 more map draws in typical views. On Low only the two shadow-casting boxes are removed.
+- Pending: owner review on Balanced/High; reference-laptop frame cost on High (the Low gate is unaffected by the split).
+
+Rollback: make `UsesQuadrantProbes` false for the split (Split skipped) and restore shadow casting in `Place`.
+
+Regression tests: `MapSolidsQuadrantsTests` (pure: all three maps keep their area per material and stay inside their quadrants; clipping, attributes, winding, shared cuts), `ProductViewBindingTests.ProductMapView_SplitsSolidsIntoProbeQuadrantsOnlyWhereTheTierHasQuadrantProbes` (Low 1 renderer; High 4 renderers, each blending its own quadrant probe first), and the updated `ProductSurfaceMaterialTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-138-map-solids-quadrant-split--2026-12-02).

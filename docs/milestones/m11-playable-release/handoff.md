@@ -2,6 +2,34 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-138 map solids quadrant split — 2026-12-02
+
+Owner request: next ADR-136 backlog item, chunk the map for per-region probes and culling. Recorded in [ADR-138](../../decisions.md#adr-138--accepted-map-solids-split-into-probe-quadrants-on-balancedhigh-and-shadowless-ground); source is on top of `fb910f7`.
+
+**Design data (pure generator, dev machine):**
+- Solids per map: Old Town 47,876 triangles, Harbour 43,488, Oil Depot 55,920; 6–8 submeshes.
+- Extents: about ±40–56 m in X and ±41–61 m in Z (Harbour reaches X −103 m). About 80 % of triangles are inside the playable frame.
+- So culling saves little vertex work, and every chunk multiplies map draws. The split follows the four probe quadrants only.
+
+**First attempt, rejected:** whole triangles assigned by centroid. Long wall faces kept each quadrant's bounds nearly map-sized, and the probe blend stayed 0.50 / 0.50. Clipping at the lines fixed it (0.93 / 0.07).
+
+**Second decision:** limited to Balanced/High after the draw count. The first split on Low added about 18 map draws per spawn view and 6 % triangles, and Low has a single probe.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- `MapSolidsQuadrantsTests` 6/6; `Test-Simulation.ps1` 781 PASS; `Test-All.ps1` PASS (Contracts, Generation, Simulation, Game); `verify_asmdef_graph.py` PASS.
+- Unity EditMode 134/134 (`tests-editmode-20261202T130304806Z-562200b9`), including the new quadrant install test at Low and High. PlayMode 39/39 (`tests-playmode-20261202T130932944Z-073a0bbe`).
+- `Test-SourceProvenance.ps1` PASS.
+- `Capture-Maps.ps1` PASS (`Artifacts/m0-foundation/fb910f7…/capture-maps-20261202T130803846Z-60f92183`). The same 24 views from `fb910f7`, with their draw/probe log, are in `before-fb910f7/`. The probe and draw numbers are in the ADR. Reviewed: no seam along X = 0 or Z = 0; the High surfaces otherwise match.
+- IL2CPP client build PASS (`build-client-20261202T131652188Z-ab3dd38a`); no tracked file changed.
+- Map-load smoke PASS (`smoke-client-20261202T131803583Z-ba1001be`): all three maps at Low with `solidsRenderers=1`, NavMesh prebuilt.
+- The same player at High, each map loaded through the diagnostic TDM path: `solidsRenderers=4` and `probes=5` on all three. The run then stops at the benchmark's Low-only reference check, as designed.
+- Split time (.NET 10 console, dev machine): 14.1–24.6 ms per map.
+
+**Pending / NotClaimed:**
+- an owner review on Balanced/High;
+- the High frame cost on the reference laptop;
+- a delivery and installer of this source.
+
 ## ADR-137 HDRI sky ambient and fog — 2026-12-02
 
 Owner request: start on the first ADR-136 backlog item. Recorded in [ADR-137](../../decisions.md#adr-137--accepted-hdri-sky-ambient-and-fog-from-the-photo); source is on top of `98e364e` (ADR-136).
