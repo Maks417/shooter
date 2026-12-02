@@ -144,6 +144,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-129](#adr-129--accepted-licensed-first-person-arms-wrapped-support-grips-strafe-clip-facing-and-grenade-start-contact) | Accepted | licensed first-person arms, wrapped support grips, strafe clip facing and grenade start contact | extends ADR-124 to the view model; amends ADR-111 grenade flight |
 | [ADR-130](#adr-130--accepted-sidearms-kill-in-five-g17-and-three-golden-eagle-torso-hits) | Accepted | sidearms kill in five (G17) and three (Golden Eagle) torso hits | retunes the ADR-102 sidearms under ADR-110 armor |
 | [ADR-131](#adr-131--accepted-fight-frame-cost-native-floor-path-goals-and-culled-hidden-presentation) | Accepted | fight frame cost: native floor path goals and culled hidden presentation | amends ADR-114 runtime path sampling; presentation only otherwise |
+| [ADR-132](#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution) | Accepted | frame cost round two: frustum pose culling, batched soldiers, avatar pool, one-quad minimap and play-log attribution | amends ADR-131 culling and ADR-103 High shadows |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2099,3 +2100,76 @@ Date 2026-12-02. **Context.** Owner report: FPS drops below 60 in big fights. Th
 Rollback: in `SolvePath`, call `TrySamplePosition` again; set `CullHiddenPoses` and `CullHiddenSimulation` to false.
 
 Regression tests: `ProductNavMeshInstallTests.ChestHeightGoalsSnapToTheNativeFloor`, `NavFallbackPathTests.Repeated_searches_on_one_bake_reuse_scratch_without_leaking_state`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-131-fight-frame-cost--2026-12-02).
+
+## ADR-132 — Accepted: frame cost round two: frustum pose culling, batched soldiers, avatar pool, one-quad minimap and play-log attribution
+
+Date 2026-12-02. **Context.** Owner request: find more performance, and pre-build what the player builds at runtime. Every frame measurement so far is from the owner's High 1080p settings (0.3.27 Old Town 10v10: frame 39 ms p50, main thread 36 ms, GPU 30 ms). The Low 720p gate has never produced a capture. Code review after ADR-131 found:
+- The ADR-131 hidden-pose cull keys on `Renderer.isVisible`, which is also true when a shadow cascade draws the soldier. The shadow distance covers most of a 64 × 80 m map, so the cull rarely fires.
+- Every authored skinned renderer uses `updateWhenOffscreen`, so its bounds are recomputed from the bones every frame and Unity can never skip skinning it.
+- Soldier ambient is written through `MaterialPropertyBlock`s, which keep every soldier, weapon and first-person arm renderer off the SRP Batcher. The shadow mode was re-applied to every renderer on every pose.
+- Every respawn rebuilds the whole avatar: an FBX instance, 23 bones, gear, the Playables graph and LINQ restyling. The 64 impact decals are created on the first shots of a match.
+- The combat HUD minimap draws two SDF shapes per gameplay box (about 600 immediate draws on a 300-box map). Both IMGUI hosts run a Layout pass they do not use.
+- `TeamDeathmatchMatch.AcquireSnapshot` builds a new snapshot with about 30 participant objects on every call, about nine times per frame. The harness copies the hit volumes and the tick events per tick, allocates a closure per lease, and the session copies the merged commands per tick.
+- High draws 4 shadow cascades out to 150 m, past the ~102 m map diagonal.
+- Play logs cannot attribute a slow frame to the simulation step, the catch-up rate, GC or posing, and load logs do not name the slow bind step or the NavMesh install time.
+
+**Decision.**
+- **Play-log attribution.** `SHOOTER_FRAME_SUMMARY` adds:
+  - `ticks`, `ticksPerFrame` (the catch-up multiplier), `simMs` p50/p95/max and `allocBytesPerTick`, from `FoundationEntry.StepCompleted`;
+  - `gc0`, the gen-0 collections in the window;
+  - `poses=full/culled` and `fxSkipped`, as per-frame averages.
+  - `SHOOTER_AI_SUMMARY` adds `navPaths`, `navPathMs` and `navPathMaxMs`.
+  - New `SHOOTER_LOAD_PHASE` lines report `phase=navmesh-install` and `phase=presentation-bind` (main-thread total and step count). Overrun lines name their step.
+- **Frustum pose relevance (product only, `CullHiddenPoses`).** Pose relevance is pure geometry against the player camera frustum, not renderer state:
+  - **In view:** the soldier's 2.4 × 2.3 × 2.4 m pose box is in the frustum, or the soldier is within 4 m of the eye. It is fully posed every frame.
+  - **Shadow only:** the box swept along its sun shadow (clamped to 14 m) reaches the frustum. It is posed every other frame, alternating by entity.
+  - **Hidden:** otherwise it only carries its root, as under ADR-131.
+- **Fixed skin bounds.** Authored skinned renderers use a fixed cube of ±1.5 m around their root bone instead of `updateWhenOffscreen`, so Unity skips skinning body parts that no camera or cascade draws. First-person arm copies keep `updateWhenOffscreen`.
+- **Soldiers on the SRP Batcher.**
+  - Actor ambient travels in the renderer shader user value (`SkinnedMeshRenderer`/`MeshRenderer.SetShaderUserValue`, read as `unity_RendererUserValue` in `Shooter/MapSurface`): bit 31 marks an actor and the low 16 bits hold the visibility.
+  - The `_ShooterActorMode`/`_ShooterActorAo` globals and the property blocks are gone.
+  - The shadow mode is applied only when it changes, or after a weapon visual change.
+- **Avatar pool.** A product avatar removed from play (a corpse evicted for its owner's respawn, or a despawn) is parked under its entity. The next `CreateAvatar` for that entity and team reuses the root, bones, authored body, gear, weapon parts and contact quad.
+  - The authored body is reset to its built per-life state with `ResetForRespawn`: clip clocks, death blend, leg turn and gait blend.
+  - Every per-life `Avatar` field starts fresh.
+  - The local player and first-person arms are never pooled. `ClearAll` destroys the pool.
+  - The impact decal pool is created during the load.
+- **Minimap as one distance field.** At map bind, the gameplay boxes the minimap shows are baked into an R8 signed-distance texture: `MinimapDistanceField`, 4 texels/m, ADR-085 glyph encoding. The HUD draws it as one rotated fill quad plus one edge quad through `UiSdf.DistanceField`, inside the existing circle clip. Overlapping boxes now share one outline. The per-box path remains the fallback when the shader is missing.
+- **No IMGUI Layout pass.** `useGUILayout = false` on `ProductSessionView` and `ProductShellHost`, which use no GUILayout.
+- **Shared immutable snapshots.** `TeamDeathmatchMatch` returns the cached snapshot while its state version, the session and the tick are unchanged. Every method that can change a snapshot bumps the version.
+- **Fewer per-tick copies, same results.**
+  - Shots read the tick's hit-volume list directly; it is not written again in that tick.
+  - The tick events go straight into the `FrozenList`, which copies them.
+  - Each lease slot caches its release action.
+  - The session reuses one command buffer.
+  - The two strafe-footing probes share one ground ray under the bot. Results are identical; the flip path casts one ray fewer.
+- **High shadows.** 100 m over 3 cascades (splits 12 % / 38 %) on the same 4096 atlas, instead of 150 m over 4. Low and Balanced are unchanged. Regenerated with `ShooterBuild.InitializeFoundation`; provenance refreshed.
+
+**Not changed.**
+- C0 and Game-v1 types, fixtures and locks.
+- The four-tick catch-up cap.
+- AI ray budgets, replan distance, cooldown and path budget. A millisecond path budget changes which paths a tick computes, so it needs owner review.
+- `CollisionSoldierGround`'s linear scan. It is hash-locked by `feature-content-lock.json` and moves with the ADR-133 refreeze.
+- The Low and Balanced tiers.
+
+**Consequences.**
+- **Soldiers.** A soldier behind the player whose shadow cannot reach the screen is no longer posed or skinned. A soldier seen only by its shadow updates at half rate. When a soldier enters view after a fast turn, it can show a pose up to one frame old (as with ADR-131).
+- **Respawns.** A respawn no longer instantiates the authored model or builds a Playables graph after the entity's first life.
+- **Minimap.** Interior seams between touching boxes are no longer outlined.
+- **Allocation.** Per-tick managed allocation drops, but does not reach 0 B: the C0 `SimulationSnapshot`, `EntitySnapshot` and `CombatEvent` objects still allocate per tick. T070 stays FAIL until a contract ADR.
+- **Pending.** A client build, a played Old Town 10v10 with the new summary lines on the reference laptop, the TDM-10v10/15v15 Low benchmarks, and an owner check of soldiers at screen edges, shadows of off-screen soldiers, respawns and the minimap.
+
+Rollback:
+- Set `CullHiddenPoses` false.
+- Restore `updateWhenOffscreen = true` in `AuthoredSoldierBody`.
+- Make `CanPark` return false.
+- Delete the minimap field branch.
+- Restore High 150 m / 4 cascades in `ShooterBuild.Profile*` and regenerate.
+
+Regression tests:
+- `FrameCostTests` (pose relevance, shadow reach, ambient encoding, avatar pool reuse)
+- `MinimapDistanceFieldTests`
+- `FrameTimingWindowTests` (tick fields)
+- `FoundationEditorTests` (High 100 m / 3 cascades)
+
+Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-132-frame-cost-round-two--2026-12-02).

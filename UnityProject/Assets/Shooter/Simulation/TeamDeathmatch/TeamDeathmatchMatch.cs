@@ -44,6 +44,13 @@ namespace Shooter.Simulation.TeamDeathmatch
         private uint activeTicksElapsed;
         private GameMatchPhase phase = GameMatchPhase.Loading;
         private MatchOutcome outcome = MatchOutcome.None;
+        // ADR-132: snapshots are immutable, so one is shared until the match state, session or tick changes. Every
+        // method that can change what a snapshot shows bumps stateVersion first.
+        private uint stateVersion;
+        private MatchViewSnapshot? cachedSnapshot;
+        private uint cachedVersion;
+        private ulong cachedSessionId;
+        private uint cachedTick;
         private FinishReason reason = FinishReason.None;
         private MatchResults? results;
         private uint startTick;
@@ -66,6 +73,7 @@ namespace Shooter.Simulation.TeamDeathmatch
 
         public void Begin(SessionRequest request, IReadOnlyList<ParticipantState> roster, MapGameplayDefinition map)
         {
+            stateVersion++;
             this.request = request ?? throw new ArgumentNullException(nameof(request));
             this.map = map ?? throw new ArgumentNullException(nameof(map));
             if (roster == null) throw new ArgumentNullException(nameof(roster));
@@ -105,6 +113,7 @@ namespace Shooter.Simulation.TeamDeathmatch
         public void MarkPlaying(ulong sessionId, uint simulationTick)
         {
             if (phase != GameMatchPhase.Ready && phase != GameMatchPhase.Playing) throw new InvalidOperationException("phase");
+            stateVersion++;
             authoritySessionId = sessionId;
             startTick = simulationTick;
             phase = GameMatchPhase.Playing;
@@ -120,6 +129,7 @@ namespace Shooter.Simulation.TeamDeathmatch
             if (victim.HasLastDeathEvent && SameEvent(victim.LastDeathEvent, death.DeathEventId)) return;
             if (!victim.Alive) return;
 
+            stateVersion++;
             victim.HasLastDeathEvent = true;
             victim.LastDeathEvent = death.DeathEventId;
             victim.Alive = false;
@@ -146,12 +156,14 @@ namespace Shooter.Simulation.TeamDeathmatch
         {
             if (phase != GameMatchPhase.Playing || points == 0) return;
             if (!entityToRow.TryGetValue(entity.Value, out int index)) return;
+            stateVersion++;
             rows[index].Score = unchecked(rows[index].Score + points);
         }
 
         public void EvaluateEndOfTick(uint completedSimulationTick, bool advanceActiveClock)
         {
             if (phase != GameMatchPhase.Playing || request == null) return;
+            stateVersion++;
             if (advanceActiveClock) activeTicksElapsed++;
 
             bool scoreHit = team1Kills >= (uint)request.ScoreLimit || team2Kills >= (uint)request.ScoreLimit;
@@ -186,6 +198,7 @@ namespace Shooter.Simulation.TeamDeathmatch
             for (int i = 0; i < rows.Count && !anyDue; i++)
                 anyDue = !rows[i].Alive && rows[i].RespawnDueActiveTick != 0 && activeTicks >= rows[i].RespawnDueActiveTick;
             if (!anyDue) return;
+            stateVersion++;
 
             var living = new List<EntityId>(rows.Count);
             for (int i = 0; i < rows.Count; i++)
@@ -259,6 +272,17 @@ namespace Shooter.Simulation.TeamDeathmatch
 
         public MatchViewSnapshot AcquireSnapshot(ulong sessionId, uint completedSimulationTick)
         {
+            if (cachedSnapshot != null && cachedVersion == stateVersion && cachedSessionId == sessionId && cachedTick == completedSimulationTick)
+                return cachedSnapshot;
+            cachedSnapshot = BuildSnapshot(sessionId, completedSimulationTick);
+            cachedVersion = stateVersion;
+            cachedSessionId = sessionId;
+            cachedTick = completedSimulationTick;
+            return cachedSnapshot;
+        }
+
+        private MatchViewSnapshot BuildSnapshot(ulong sessionId, uint completedSimulationTick)
+        {
             uint remaining = 0;
             if (request != null)
             {
@@ -280,6 +304,7 @@ namespace Shooter.Simulation.TeamDeathmatch
 
         public void Abort(ulong sessionId)
         {
+            stateVersion++;
             authoritySessionId = sessionId;
             phase = GameMatchPhase.Stopped;
             reason = FinishReason.Aborted;

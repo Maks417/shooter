@@ -252,6 +252,31 @@ namespace Shooter.Presentation.Session
             return true;
         }
 
+        /// <summary>
+        /// ADR-132: a whole R8 distance texture in the ADR-085 glyph encoding (for example the baked minimap) fitted to
+        /// <paramref name="r"/>; <paramref name="pxPerTexel"/> is the drawn GUI px per texture texel. The style's fill and
+        /// stroke apply; shadow and glow are ignored. The active circle clip applies. False when the shader is missing.
+        /// </summary>
+        public static bool DistanceField(Rect r, Texture texture, float spreadTexels, float pxPerTexel, in Style style)
+        {
+            var mat = EnsureMaterial();
+            if (mat == null || texture == null) return false;
+            if (Event.current == null || Event.current.type != EventType.Repaint) return true;
+            if (r.width <= 0f || r.height <= 0f) return true;
+            mat.SetVector(SizePad, new Vector4(r.width, r.height, 0f, UiShapeParams.AntiAliasPixels(DeviceScale())));
+            mat.SetVector(ShapeA, new Vector4((float)UiShapeKind.Glyph, 0f, Mathf.Max(0f, style.Stroke), (float)style.Gradient));
+            mat.SetVector(ColorId, Out4(style.Fill));
+            mat.SetVector(Color2Id, Out4(style.Gradient == Gradient.None ? style.Fill : style.Fill2));
+            mat.SetVector(ShadowId, Vector4.zero);
+            mat.SetVector(GlowId, new Vector4(0f, 0f, -1f, 0f));
+            mat.SetVector(GlowColorId, Vector4.zero);
+            mat.SetVector(GlyphRectId, new Vector4(0f, 0f, 1f, 1f));
+            mat.SetVector(GlyphMapId, new Vector4(spreadTexels, pxPerTexel, 0f, 0f));
+            mat.SetVector(ClipCircleId, LocalClip(r));
+            Graphics.DrawTexture(r, texture, new Rect(0, 0, 1, 1), 0, 0, 0, 0, Color.white, mat);
+            return true;
+        }
+
         /// <summary>Anti-aliased capsule line between two GUI points.</summary>
         public static bool Line(Vector2 a, Vector2 b, Color color, float thickness)
         {

@@ -274,8 +274,10 @@ public static class ShooterBuild
 
     /// <summary>ADR-103 per-profile render budgets (Low, Balanced, High); FoundationEditorTests asserts the same values.</summary>
     internal static readonly int[] ProfileMsaa = { 1, 2, 4 };
-    internal static readonly float[] ProfileShadowDistance = { 50, 80, 150 }; // ADR-116: Low 40 -> 50 m
-    internal static readonly int[] ProfileCascades = { 2, 3, 4 };
+    // ADR-132: High 150 m / 4 cascades -> 100 m / 3. The playable maps are about 102 m corner to corner, so the old
+    // fourth cascade drew backdrop the player never fights in; the same 4096 atlas now covers 3 nearer cascades.
+    internal static readonly float[] ProfileShadowDistance = { 50, 80, 100 }; // ADR-116: Low 40 -> 50 m
+    internal static readonly int[] ProfileCascades = { 2, 3, 3 };
     internal static readonly int[] ProfileShadowmap = { 2048, 2048, 4096 }; // ADR-116: Low 1024 -> 2048
 
     internal static Texture2D BakeOrderedDither(string path, int size)

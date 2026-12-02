@@ -94,7 +94,7 @@ namespace Shooter.Presentation.Rig
         private AnimationClipPlayable death;
         private AnimationClip? deathClip;
         private float idleTime, deathTime = -1f, upperWeight = 1f;
-        private readonly AuthoredSoldierBlend blend = new AuthoredSoldierBlend();
+        private AuthoredSoldierBlend blend = new AuthoredSoldierBlend();
         // Cached once: passing the RoleLength method group to the blend every frame allocated a delegate per soldier per frame.
         private readonly Func<SoldierClipRole, float> roleLength;
         private int lod;
@@ -142,7 +142,8 @@ namespace Shooter.Presentation.Rig
                 renderers.Add(r);
                 if (r is SkinnedMeshRenderer smr)
                 {
-                    skinned.Add(smr); smr.updateWhenOffscreen = true; smr.quality = SkinQuality.Bone4;
+                    skinned.Add(smr); smr.quality = SkinQuality.Bone4;
+                    UsePaddedBounds(smr);
                     if (shape.Painted.TryGetValue(smr.name, out var painted))
                     {
                         paintedSkin[smr] = smr.sharedMaterial;
@@ -600,6 +601,39 @@ namespace Shooter.Presentation.Rig
 
             if (upperWeight > 1e-3f) LayUpperBody(semantic, ref weaponPosition, weaponRotation, grip, support);
             PlaceGear();
+        }
+
+        /// <summary>
+        /// ADR-132 avatar pool: returns a parked body to its freshly built per-life state (clip clocks, death blend,
+        /// leg turn, gait blend) so a respawn reuses the instance, skeleton, gear and Playables graph instead of rebuilding
+        /// them. Materials, LOD and the variant are unchanged: a pooled body is reused only for the same entity and team.
+        /// </summary>
+        public void ResetForRespawn()
+        {
+            if (IsFirstPersonArms) throw new InvalidOperationException("First-person arms are never pooled.");
+            idleTime = 0f; deathTime = -1f; upperWeight = 1f; legYaw = 0f; facingYaw = 0f;
+            blend = new AuthoredSoldierBlend();
+            if (!graph.IsValid()) return;
+            death.SetTime(0);
+            top.SetInputWeight(0, 1f);
+            top.SetInputWeight(1, 0f);
+        }
+
+        /// <summary>World half-size of the fixed skinning bounds: a crouch, a sprint lean or a corpse lying flat all fit.</summary>
+        public const float PaddedBoundsHalfMeters = 1.5f;
+
+        /// <summary>
+        /// ADR-132: fixed bounds instead of <c>updateWhenOffscreen</c>. Unity then skips skinning a body part that no
+        /// camera or shadow cascade draws, and no longer recomputes its bounds from the bones every frame. The box is a
+        /// cube centred on the root bone (the hips on these models), so its rotation does not matter.
+        /// </summary>
+        public static void UsePaddedBounds(SkinnedMeshRenderer smr)
+        {
+            smr.updateWhenOffscreen = false;
+            var space = smr.rootBone != null ? smr.rootBone : smr.transform;
+            var scale = space.lossyScale;
+            float Half(float s) => PaddedBoundsHalfMeters / Mathf.Max(1e-4f, Mathf.Abs(s));
+            smr.localBounds = new Bounds(Vector3.zero, 2f * new Vector3(Half(scale.x), Half(scale.y), Half(scale.z)));
         }
 
         /// <summary>The death clip has played out and the procedural upper body has faded: further poses change nothing.</summary>

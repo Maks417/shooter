@@ -87,6 +87,8 @@ namespace Shooter.Presentation.Session
         {
             if (backend == null) throw new ArgumentNullException(nameof(backend));
             var host = new GameObject("Product shell").AddComponent<ProductShellHost>();
+            // ADR-132: no GUILayout is used, so OnGUI skips its Layout pass (one IMGUI pass per event, not two).
+            host.useGUILayout = false;
             host.Initialize(backend, preferredMapId, preferredTeamSize);
             return host;
         }

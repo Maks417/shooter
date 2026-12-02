@@ -34,12 +34,20 @@ namespace Shooter.World
         public int NavPartialPaths { get; private set; }
         public int NavFallbackPathsUsed { get; private set; }
         public int NavFallbackPathsFailed { get; private set; }
+        /// <summary>Path requests solved and their total and slowest wall time (ADR-132 diagnostics; cumulative).</summary>
+        public int NavPathRequests { get; private set; }
+        public double NavPathMilliseconds { get; private set; }
+        public double NavPathMaxMilliseconds { get; private set; }
+        /// <summary>Wall time of the last NVB1 NavMesh install (main thread, during map load).</summary>
+        public double NavInstallMilliseconds { get; private set; }
 
         /// <summary>One-line summary of the nav counters for diagnostics logs.</summary>
         public string NavCounterSummary =>
             "navStartMiss=" + NavStartSampleMisses + " navGoalMiss=" + NavGoalSampleMisses +
             " navCalcFail=" + NavCalculatePathFailures + " navPartial=" + NavPartialPaths +
-            " navFallbackUsed=" + NavFallbackPathsUsed + " navFallbackFailed=" + NavFallbackPathsFailed;
+            " navFallbackUsed=" + NavFallbackPathsUsed + " navFallbackFailed=" + NavFallbackPathsFailed +
+            " navPaths=" + NavPathRequests + " navPathMs=" + NavPathMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) +
+            " navPathMaxMs=" + NavPathMaxMilliseconds.ToString("0.00", CultureInfo.InvariantCulture);
         private readonly Transform? parent;
         private readonly VerifiedMapPackageStore? packageStore;
         private readonly Func<MapId, ContentId>? gameplayRootResolver;
@@ -153,7 +161,11 @@ namespace Shooter.World
                 // Install packaged NVB1 triangulation into Unity NavMesh; path/clearance/corners come from the bake adapter.
                 // Does not re-bake against collision and does not route through CompoundConnectivity software grid.
                 var settings = NavSettings.SliceDefault;
+                long installStart = System.Diagnostics.Stopwatch.GetTimestamp();
                 navInstall = UnityNavMeshBakeInstaller.Install(bake, settings);
+                NavInstallMilliseconds = Elapsed(installStart);
+                Debug.Log("SHOOTER_LOAD_PHASE phase=navmesh-install map=" + definition.MapId.Value + " polygons=" + bake.Polygons.Count
+                    + " ms=" + NavInstallMilliseconds.ToString("0.0", CultureInfo.InvariantCulture));
                 var install = navInstall;
                 navigation = new RevisionedPathAdapter(
                     definition.NavRevision,
@@ -175,9 +187,23 @@ namespace Shooter.World
             }
         }
 
+        private static double Elapsed(long start) =>
+            (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
         private NavPathOutcome SolvePath(UnityNavMeshBakeInstaller install, NavSettings settings, Float3 a, Float3 b, List<Float3>? corners)
         {
             if (corners == null) return NavPathOutcome.Failed;
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var outcome = SolvePathUntimed(install, settings, a, b, corners);
+            double ms = Elapsed(start);
+            NavPathRequests++;
+            NavPathMilliseconds += ms;
+            if (ms > NavPathMaxMilliseconds) NavPathMaxMilliseconds = ms;
+            return outcome;
+        }
+
+        private NavPathOutcome SolvePathUntimed(UnityNavMeshBakeInstaller install, NavSettings settings, Float3 a, Float3 b, List<Float3> corners)
+        {
             float radius = settings.RequiredClearance * 2f;
             bool startOk = install.TrySampleFloor(a, radius, out var snappedA);
             bool goalOk = install.TrySampleFloor(b, radius, out var snappedB);

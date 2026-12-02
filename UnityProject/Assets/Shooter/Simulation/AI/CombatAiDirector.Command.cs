@@ -482,7 +482,9 @@ namespace Shooter.Simulation.AI
             }
             float offset = (board.Feet.X - board.StrafeCenter.X) * rx + (board.Feet.Z - board.StrafeCenter.Z) * rz;
             if (offset * board.StrafeDir > AiTuning.StrafeMaxOffset) flip = true;
-            if (!StrafeFootingSafe(board, rx, rz, board.StrafeDir))
+            // The ground under the bot is sampled once and shared by both footing probes (ADR-132: same result, one ray less).
+            bool hereHit = TryGroundY(board.Feet, board.Self, out float hereY);
+            if (!StrafeFootingSafe(board, rx, rz, board.StrafeDir, hereHit, hereY))
             {
                 flip = true;
                 counters.StrafeLedgeFlips++;
@@ -493,7 +495,7 @@ namespace Shooter.Simulation.AI
                 board.StrafeFlipTick = tick + NextStrafeInterval(board);
                 board.StrafeFlippedThisTick = true;
                 // If the other side is also unsafe, cancel lateral strafe this tick (back-off may still apply).
-                if (!StrafeFootingSafe(board, rx, rz, board.StrafeDir))
+                if (!StrafeFootingSafe(board, rx, rz, board.StrafeDir, hereHit, hereY))
                 {
                     board.StrafeFlippedThisTick = false;
                     wx = 0; wz = 0;
@@ -518,12 +520,11 @@ namespace Shooter.Simulation.AI
         /// T090: sample ground under the next strafe step with a downward collision ray (not the vision budget).
         /// Open/diagnostic worlds with no ground under the bot or the probe fail-open as safe.
         /// </summary>
-        private bool StrafeFootingSafe(AiBlackboard board, float rx, float rz, int dir)
+        private bool StrafeFootingSafe(AiBlackboard board, float rx, float rz, int dir, bool hereHit, float hereY)
         {
             float step = AiTuning.StrafeProbeMeters;
             var here = board.Feet;
             var probe = new Float3(here.X + rx * dir * step, here.Y, here.Z + rz * dir * step);
-            bool hereHit = TryGroundY(here, board.Self, out float hereY);
             bool probeHit = TryGroundY(probe, board.Self, out float probeY);
             if (!hereHit && !probeHit) return true;
             if (!probeHit) return false;

@@ -50,6 +50,8 @@ namespace Shooter.Presentation.Rendering
                 var position=new Vector3((float)xyz[0].Number,(float)xyz[1].Number,(float)xyz[2].Number);
                 CreateSlot(position,Vector3.up,(float)v["width"].Number,(float)v["height"].Number,(float)v["yaw"].Number,v["tile"].Int32,false);
             }
+            // ADR-132: the impact pool is built during the load, not on the first shots of the match.
+            for(int i=0;i<ImpactCapacity;i++){var slot=CreateSlot(Vector3.zero,Vector3.up,.22f,.22f,0,3,true);slot.Root.SetActive(false);impacts[i]=slot;}
             ApplyTier();
         }
         private Slot CreateSlot(Vector3 position,Vector3 normal,float width,float height,float yaw,int tile,bool dynamic)

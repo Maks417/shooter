@@ -9,12 +9,12 @@ The reference machine is a Ryzen 5 4600H with integrated Radeon, 16 GB DDR4-3200
 | Control | Low (reference) | Balanced | High |
 |---|---|---|---|
 | Internal render | 1280×720, scale 1.0 for acceptance | 1600×900 | 1920×1080 |
-| Directional shadow | Soft, 2 cascades, 50 m, 2048 atlas ([ADR-116](decisions.md#adr-116--accepted-realistic-map-colour-texture-and-shadows-materialnoise-120)) | 60 m, 2048 | 100 m, 2048 |
+| Directional shadow | Soft, 2 cascades, 50 m, 2048 atlas ([ADR-116](decisions.md#adr-116--accepted-realistic-map-colour-texture-and-shadows-materialnoise-120)) | Soft, 3 cascades, 80 m, 2048 | Soft, 3 cascades, 100 m, 4096 ([ADR-132](decisions.md#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution)) |
 | Additional lights | ≤2 per object, no shadows | ≤4, no shadows | ≤4; a local shadow needs budget proof |
-| MSAA / post | Off; simple grade | 2× if proven | 2×; advanced post opt-in |
-| AO / SSR / volumetrics | Off | Cheap AO only after gate | Experimental, separately budgeted |
+| MSAA / post | Off, FXAA; simple grade | 2×, HDR grade, bloom | 4×, HDR grade, bloom |
+| AO / SSR / volumetrics | Off | SSAO half resolution | SSAO full resolution; SSR and volumetrics not used |
 | Texture layers | 256 typical, 512 hero | 512 | 1024 hero |
-| Anisotropy | 2× | 4× | 8× |
+| Anisotropy | 2× | 8× | 16× |
 | Geometry / rig | Aggressive LOD, ≤4 weights/vertex | More near detail | More near detail |
 | Cosmetic distance | 80 m (silhouettes to 200 m) | 120 m | 200 m |
 

@@ -552,6 +552,49 @@ namespace Shooter.Presentation.Session
             combatUi.Label(readout, CombatHudVisual.HeadingDegrees(yaw).ToString("000"), 11, TacticalUi.Text, TextAnchor.MiddleCenter);
         }
 
+        private MinimapDistanceField? minimapField;
+        private Texture2D? minimapTexture;
+
+        /// <summary>
+        /// ADR-132: bakes the gameplay structures (the same boxes the per-box path draws) into one distance texture per
+        /// map, during the map bind. Drawing it is one fill and one edge quad per frame.
+        /// </summary>
+        private void BuildMinimapField(IReadOnlyList<CollisionBox> boxes)
+        {
+            ReleaseMinimapField();
+            int n = 0;
+            for (int i = 0; i < boxes.Count; i++) if (MinimapShows(boxes[i])) n++;
+            var cx = new float[n]; var cz = new float[n]; var sx = new float[n]; var sz = new float[n];
+            for (int i = 0, k = 0; i < boxes.Count; i++)
+            {
+                var box = boxes[i];
+                if (!MinimapShows(box)) continue;
+                cx[k] = box.Center.X; cz[k] = box.Center.Z; sx[k] = box.Size.X; sz[k] = box.Size.Z; k++;
+            }
+            var field = MinimapDistanceField.Build(cx, cz, sx, sz);
+            if (field == null) return;
+            var texture = new Texture2D(field.Width, field.Height, TextureFormat.R8, false, true)
+            {
+                name = "Minimap distance field",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            texture.LoadRawTextureData(field.Pixels);
+            texture.Apply(false, true);
+            minimapField = field;
+            minimapTexture = texture;
+        }
+
+        private void ReleaseMinimapField()
+        {
+            if (minimapTexture != null) Destroy(minimapTexture);
+            minimapTexture = null;
+            minimapField = null;
+        }
+
+        private static bool MinimapShows(in CollisionBox box) => box.Gameplay && box.Size.Y >= .3f;
+
         private void DrawMinimapStructures(Vector2 centre, ActorLifecycleState human, float pxPerMeter)
         {
             const float radius = CombatHudVisual.MinimapRadius;
@@ -561,6 +604,24 @@ namespace Shooter.Presentation.Session
             var fill = UiInk.Of(UiTokens.HudFeature, .82f);
             var edge = new UiSdf.Style { Fill = UiInk.Shade(.5f), Fill2 = UiInk.Shade(.5f), Radius = 1f, Stroke = 1f, Glint = -1f };
             Matrix4x4 prior = GUI.matrix;
+            if (sdf && minimapField != null && minimapTexture != null)
+            {
+                // One rotated quad: the texture's +X is world +X and its top row world +Z, like the per-box rects below.
+                CombatHudVisual.MinimapProject(yaw, human.Feet.X, human.Feet.Z, minimapField.CenterX, minimapField.CenterZ, pxPerMeter, out float mx, out float my);
+                float hw = minimapField.WidthMeters * pxPerMeter * .5f, hh = minimapField.HeightMeters * pxPerMeter * .5f;
+                float pxPerTexel = pxPerMeter / minimapField.TexelsPerMeter;
+                try
+                {
+                    GUI.matrix = prior * Matrix4x4.TRS(new Vector3(centre.x + mx, centre.y + my, 0f), Quaternion.Euler(0f, 0f, turn), Vector3.one);
+                    Rect r = new Rect(-hw, -hh, hw * 2f, hh * 2f);
+                    if (UiSdf.DistanceField(r, minimapTexture, MinimapDistanceField.SpreadTexels, pxPerTexel, UiSdf.Style.Solid(fill)))
+                    {
+                        UiSdf.DistanceField(r, minimapTexture, MinimapDistanceField.SpreadTexels, pxPerTexel, edge);
+                        return;
+                    }
+                }
+                finally { GUI.matrix = prior; }
+            }
             try
             {
                 for (int i = 0; i < hudBoxes.Count; i++)

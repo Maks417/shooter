@@ -89,6 +89,8 @@ namespace Shooter.Game.Session
         private readonly CommandBuffer botCommands = new CommandBuffer();
         private readonly List<EntityId> slideActors = new List<EntityId>();
         private readonly List<InputCommand> merged = new List<InputCommand>(64);
+        // ADR-132: the harness reads the commands as a span during Step and keeps nothing, so one buffer is reused.
+        private InputCommand[] mergedBuffer = new InputCommand[64];
         private readonly List<EntityId> deathsThisTick = new List<EntityId>(GameContractVersion.MaxParticipants);
         /// <summary>ADR-105: primaries dropped by dead soldiers, live for 15 s of active match time.</summary>
         private readonly DroppedWeaponField droppedWeapons = new DroppedWeaponField();
@@ -560,7 +562,9 @@ namespace Shooter.Game.Session
 
         private bool StepHarnessPhase(TickState s)
         {
-            var result = harness!.StepWithSlideActors(tick, merged.ToArray(), slideActors);
+            if (mergedBuffer.Length < merged.Count) mergedBuffer = new InputCommand[merged.Count];
+            merged.CopyTo(mergedBuffer);
+            var result = harness!.StepWithSlideActors(tick, new ReadOnlyMemory<InputCommand>(mergedBuffer, 0, merged.Count), slideActors);
             measurement.Shots += result.Counters.Shots;
             measurement.DamageEvents += result.Counters.DamageEvents;
             // querySamples after Plan + harness.Step so motor/hitscan samples are included

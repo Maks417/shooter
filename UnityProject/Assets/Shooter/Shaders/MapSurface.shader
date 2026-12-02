@@ -159,7 +159,10 @@ Shader "Shooter/MapSurface"
             SAMPLER(sampler_ShooterAoVolume);
             float4 _ShooterAoVolumeMin;      // xyz = volume minimum corner (m)
             float4 _ShooterAoVolumeInvSize;  // xyz = 1 / volume extent (m)
-            float _ShooterActorMode;float _ShooterActorAo;
+            // ADR-132: actors pass their ambient visibility in the renderer user value (bit 31 = actor, low 16 bits =
+            // visibility), which is per draw and SRP Batcher compatible; map renderers keep the default 0.
+            bool ShooterIsActor() { return (unity_RendererUserValue & 0x80000000u) != 0u; }
+            half ShooterActorAo() { return (half)((float)(unity_RendererUserValue & 0xFFFFu) * (1.0 / 65535.0)); }
             float4 _ShooterHeightFog; float4 _ShooterFogTint;
             float _ShooterAoVolumeStrength;  // 0 = off (no map bound or tier off)
 
@@ -183,11 +186,12 @@ Shader "Shooter/MapSurface"
                 SurfaceData surfaceData;
                 InitializeStandardLitSurfaceData(input.uv, surfaceData);
 
-                half ao = _ShooterActorMode>.5 ? _ShooterActorAo : ShooterAmbientOcclusion(input.positionWS, normalize(input.normalWS));
+                bool actor = ShooterIsActor();
+                half ao = actor ? ShooterActorAo() : ShooterAmbientOcclusion(input.positionWS, normalize(input.normalWS));
                 surfaceData.occlusion *= ao;
                 float3 world = input.positionWS;
                 half3 detailWorld=normalize(input.normalWS);
-                if(_ShooterActorMode<.5)
+                if(!actor)
                 {
                 // Numeric macro variation: no texture fetch, ~20 m and ~7 m bands break up the 4 m tile (ADR-106).
                 // Smooth low-frequency spatial modulation avoids a visible grid at cell edges.
@@ -223,7 +227,7 @@ Shader "Shooter/MapSurface"
 
                 InputData inputData;
                 InitializeInputData(input, surfaceData.normalTS, inputData);
-                if(_ShooterActorMode<.5)inputData.normalWS=normalize(inputData.normalWS+(detailWorld-normalize(input.normalWS))*.14h); // ADR-116: .10 -> .14 (still the gentle 0.55/m re-sample)
+                if(!actor)inputData.normalWS=normalize(inputData.normalWS+(detailWorld-normalize(input.normalWS))*.14h); // ADR-116: .10 -> .14 (still the gentle 0.55/m re-sample)
                 SETUP_DEBUG_TEXTURE_DATA(inputData, UNDO_TRANSFORM_TEX(input.uv, _BaseMap));
 
             #if defined(_DBUFFER)

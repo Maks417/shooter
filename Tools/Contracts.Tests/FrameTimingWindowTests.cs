@@ -74,8 +74,37 @@ namespace Shooter.Contracts.Tests
             var window = new FrameTimingWindow(4096);
             window.Add(16, 8, 4, 10); // warm up
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 5000; i++) window.Add(16 + i % 7, 8, 4, 10);
+            for (int i = 0; i < 5000; i++) { window.Add(16 + i % 7, 8, 4, 10); window.AddTick(2, 512); }
             Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        }
+
+        [Fact]
+        public void Ticks_report_catch_up_rate_step_time_and_allocation()
+        {
+            var window = new FrameTimingWindow(64);
+            for (int i = 0; i < 10; i++) window.Add(40, 30, 5, 25);
+            // 25 ticks over 10 frames: step times 1..25 ms, 100 bytes each.
+            for (int i = 1; i <= 25; i++) window.AddTick(i, 100);
+            Assert.Equal(25, window.Ticks);
+            Assert.Equal(2500, window.TickAllocatedBytes);
+            Assert.Equal(13, window.Percentile(4, .5));
+            string summary = window.Summary();
+            Assert.Contains("ticks=25 ticksPerFrame=2.50", summary);
+            Assert.Contains("simMs=13.0/24.0/25.0", summary);
+            Assert.Contains("allocBytesPerTick=100", summary);
+            window.Reset();
+            Assert.Equal(0, window.Ticks);
+            Assert.DoesNotContain("ticks=", window.Summary());
+        }
+
+        [Fact]
+        public void Unavailable_allocation_meter_reports_na()
+        {
+            var window = new FrameTimingWindow(8);
+            window.Add(16, 8, 4, 10);
+            window.AddTick(1, -1);
+            Assert.Equal(-1, window.TickAllocatedBytes);
+            Assert.Contains("allocBytesPerTick=na", window.Summary());
         }
     }
 }

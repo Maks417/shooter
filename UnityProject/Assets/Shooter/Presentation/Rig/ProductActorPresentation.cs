@@ -65,6 +65,8 @@ namespace Shooter.Presentation.Rig
             public float ReloadPhase = -1f;
             public float DeathPhase = -1f;
             public bool DeathCollapseActive;
+            /// <summary>Shadow mode last applied: -1 unknown, 0 cast and draw, 1 shadows only (ADR-132: set on change only).</summary>
+            public sbyte ShadowModeApplied = -1;
             public bool HasPrevious;
             /// <summary>ADR-100 travel heading, airborne, landing and slide blends for the cosmetic legs.</summary>
             public readonly ThirdPersonLocomotionBlend Locomotion = new ThirdPersonLocomotionBlend();
@@ -110,7 +112,6 @@ namespace Shooter.Presentation.Rig
 
         public CollisionSoldierGround? CollisionGround { get; set; }
         public Func<Float3,float>? AmbientVisibility { get; set; }
-        private MaterialPropertyBlock ambientBlock=null!;
         private int packagedBindEpoch;
         private Mesh? contactMesh;private Material? contactMaterial;
         private Renderer[] localLitRenderers=Array.Empty<Renderer>();
@@ -158,15 +159,29 @@ namespace Shooter.Presentation.Rig
         public bool UseAuthoredBodies { get; set; } = true;
 
         /// <summary>
-        /// Product play only: a living remote soldier that no camera or shadow map drew last frame skips the full pose
-        /// (gait solve, semantic bones, clip graph, IK, fingers, gear) and carries its last pose with its root. A
-        /// settled corpse is not posed again. Off by default so tests and tools without a rendering camera pose every
+        /// Product play only: a living remote soldier whose body is outside the view frustum and whose sun shadow cannot
+        /// fall into it skips the full pose (gait solve, semantic bones, clip graph, IK, fingers, gear) and carries its
+        /// last pose with its root (ADR-131, ADR-132). A soldier seen only through its shadow is posed every other frame.
+        /// A settled corpse is not posed again. Off by default so tests and tools without a rendering camera pose every
         /// avatar every frame.
         /// </summary>
         public bool CullHiddenPoses { get; set; }
 
+        /// <summary>ADR-132: soldiers this close to the camera are always posed (the weapon can reach into view).</summary>
+        public const float AlwaysPoseMeters = 4f;
+        /// <summary>ADR-132: the longest sun shadow a standing soldier is assumed to cast, measured on flat ground.</summary>
+        public const float MaxShadowReachMeters = 14f;
+        private readonly Plane[] viewFrustum = new Plane[6];
+        private bool viewFrustumReady;
+        private Vector3 viewEye;
+        private Vector3 shadowReach;
+        private bool shadowReachValid;
+        private uint poseFrame;
+
         /// <summary>Diagnostics: avatars whose full pose was skipped in the last Sync.</summary>
         public int LastCulledPoseCount { get; private set; }
+        /// <summary>Diagnostics: soldiers and corpses that got the full pose in the last Sync.</summary>
+        public int LastFullPoseCount { get; private set; }
         private SoldierSkinCatalog? skinCatalog;
         private Shader? surfaceShader;
         private readonly Dictionary<string, AuthoredSoldierBody.Prototype> skinPrototypes = new Dictionary<string, AuthoredSoldierBody.Prototype>(StringComparer.Ordinal);
@@ -328,7 +343,6 @@ namespace Shooter.Presentation.Rig
 
         private void InitializeShared()
         {
-            ambientBlock=new MaterialPropertyBlock();
             var shader = Shader.Find("Shooter/MapSurface");
             if (shader == null || !shader.isSupported)
                 throw new InvalidOperationException("Required locked URP Lit shader missing; no art fallback.");
@@ -567,6 +581,7 @@ namespace Shooter.Presentation.Rig
                 if (pair.Value.Root != null) DestroyObject(pair.Value.Root.gameObject);
             }
             avatars.Clear();
+            ClearParkedAvatars();
             DisposeFirstPersonArms();
             ClearDroppedWeapons();
             if (localWeapon != null) localWeapon.gameObject.SetActive(false);
@@ -732,6 +747,9 @@ namespace Shooter.Presentation.Rig
             }
 
             LastCulledPoseCount = 0;
+            LastFullPoseCount = 0;
+            PrepareRelevance();
+            poseFrame++;
             foreach (var pair in avatars)
             {
                 var avatar = pair.Value;
@@ -755,6 +773,7 @@ namespace Shooter.Presentation.Rig
                     continue;
                 }
                 PoseAvatar(avatar, state, dtSeconds, completedTick, avatarMovement);
+                LastFullPoseCount++;
             }
 
             ActorLifecycleState human = default;
@@ -1078,6 +1097,7 @@ namespace Shooter.Presentation.Rig
 
             byte slot = state.ActiveWeaponSlot;
             actions.SyncLifecycle(state.EntityId, slot, state.Alive && !corpse);
+            if (TryReuseParked(state, corpse, slot)) return;
             var avatar = new Avatar
             {
                 EntityId = state.EntityId,
@@ -1348,7 +1368,7 @@ namespace Shooter.Presentation.Rig
             avatar.Weapon.SetPositionAndRotation(V(weaponPosition), Q(weaponRotation));
             avatar.Weapon.gameObject.SetActive(!avatar.Corpse && state.Alive);
             PoseHeldMechanicalParts(avatar, heldProfile, state.Magazine == 0);
-            // Re-assert each pose so respawn / corpse flip keeps local FP body+weapon ShadowsOnly.
+            // Respawn / corpse flip keeps local FP body+weapon ShadowsOnly; applied only when the wanted mode changes.
             ApplyLocalHumanShadowMode(avatar, state.EntityId.Equals(localHuman) && !avatar.Corpse && state.Alive);
 
             Float3 sightLocal = SightEyeFor(heldProfile, avatar.Sight);
@@ -1392,7 +1412,15 @@ namespace Shooter.Presentation.Rig
         {
             bool dying = avatar.Corpse || !state.Alive;
             if (dying) return avatar.Settled;
-            if (!avatar.HasPrevious || avatar.EntityId.Equals(localHuman) || AvatarDrawn(avatar)) return false;
+            if (!avatar.HasPrevious || avatar.EntityId.Equals(localHuman)) return false;
+            if (viewFrustumReady)
+            {
+                var relevance = PoseRelevance(avatar.Root.position);
+                if (relevance == PoseNeed.InView) return false;
+                // Shadow-only soldiers alternate frames by entity, so the cost halves and the shadow still moves.
+                if (relevance == PoseNeed.ShadowOnly && ((poseFrame + (uint)avatar.EntityId.Value) & 1u) == 0) return false;
+            }
+            else if (AvatarDrawn(avatar)) return false;
 
             if (movement.HasValue)
                 avatar.Distance = movement.Value.LocomotionDistanceMeters;
@@ -1412,6 +1440,58 @@ namespace Shooter.Presentation.Rig
             return true;
         }
 
+        /// <summary>What a remote soldier's pose is needed for this frame (ADR-132).</summary>
+        public enum PoseNeed : byte { Hidden, ShadowOnly, InView }
+
+        // A soldier's posed body fits this box around its feet (crouch, sprint lean, a raised rifle, a falling corpse).
+        private static readonly Vector3 PoseBoxCenter = new Vector3(0f, .95f, 0f);
+        private static readonly Vector3 PoseBoxSize = new Vector3(2.4f, 2.3f, 2.4f);
+
+        private void PrepareRelevance()
+        {
+            viewFrustumReady = false;
+            if (!CullHiddenPoses || fpsCamera == null || !fpsCamera.isActiveAndEnabled) return;
+            GeometryUtility.CalculateFrustumPlanes(fpsCamera, viewFrustum);
+            viewEye = fpsCamera.transform.position;
+            viewFrustumReady = true;
+            var sun = RenderSettings.sun;
+            shadowReachValid = sun != null && sun.isActiveAndEnabled && sun.shadows != LightShadows.None;
+            if (!shadowReachValid) return;
+            shadowReach = ShadowReach(sun!.transform.forward, PoseBoxSize.y, MaxShadowReachMeters);
+        }
+
+        /// <summary>
+        /// Horizontal ground offset of the shadow tip of something <paramref name="height"/> tall under a light shining
+        /// along <paramref name="lightForward"/>, clamped to <paramref name="maxReach"/> (a low sun's long shadows).
+        /// </summary>
+        public static Vector3 ShadowReach(Vector3 lightForward, float height, float maxReach)
+        {
+            float down = -lightForward.y;
+            var flat = new Vector3(lightForward.x, 0f, lightForward.z);
+            if (flat.sqrMagnitude < 1e-8f) return Vector3.zero;
+            float length = down > 1e-3f ? height * flat.magnitude / down : maxReach;
+            return flat.normalized * Mathf.Min(length, maxReach);
+        }
+
+        /// <summary>
+        /// Frustum test of a soldier standing at <paramref name="feet"/>: its body box in view, else the box swept along
+        /// its sun shadow in view (the shadow can still fall on screen), else hidden. Pure geometry; no renderer state,
+        /// so a soldier behind the camera no longer counts as drawn just because it was rendered into a shadow cascade.
+        /// </summary>
+        public static PoseNeed Relevance(Plane[] frustum, Vector3 eye, Vector3 feet, Vector3 shadowReach, bool shadows)
+        {
+            var center = feet + PoseBoxCenter;
+            if ((center - eye).sqrMagnitude <= AlwaysPoseMeters * AlwaysPoseMeters) return PoseNeed.InView;
+            var body = new Bounds(center, PoseBoxSize);
+            if (GeometryUtility.TestPlanesAABB(frustum, body)) return PoseNeed.InView;
+            if (!shadows) return PoseNeed.Hidden;
+            var swept = body;
+            swept.Encapsulate(new Bounds(feet + shadowReach + new Vector3(0f, .2f, 0f), new Vector3(PoseBoxSize.x, .4f, PoseBoxSize.z)));
+            return GeometryUtility.TestPlanesAABB(frustum, swept) ? PoseNeed.ShadowOnly : PoseNeed.Hidden;
+        }
+
+        private PoseNeed PoseRelevance(Vector3 feet) => Relevance(viewFrustum, viewEye, feet, shadowReach, shadowReachValid);
+
         private static bool AvatarDrawn(Avatar avatar)
         {
             if (avatar.Authored != null && avatar.Authored.AnyRendererVisible) return true;
@@ -1421,6 +1501,7 @@ namespace Shooter.Presentation.Rig
 
         private void ApplyHeldWeaponVisual(Avatar avatar, DefinitionId weaponId, byte slot)
         {
+            avatar.ShadowModeApplied = -1;
             var profile = WeaponVisualProfiles.Resolve(weaponId, slot);
             var meshDefinition=WeaponMeshCatalog.Require(profile.MeshAssetKey);
             // ADR-107: the head solves onto the mounted sight's line, not the bare rail.
@@ -1666,8 +1747,110 @@ namespace Shooter.Presentation.Rig
             if (!avatars.TryGetValue(id.Value, out var avatar)) return;
             avatars.Remove(id.Value);
             actions.Forget(id);
+            if (CanPark(avatar))
+            {
+                // ADR-132: a corpse evicted for its owner's respawn is parked and reused by the next CreateAvatar.
+                if (parkedAvatars.TryGetValue(id.Value, out var stale)) DisposeAvatarObjects(stale);
+                avatar.Root.gameObject.SetActive(false);
+                parkedAvatars[id.Value] = avatar;
+                return;
+            }
+            DisposeAvatarObjects(avatar);
+        }
+
+        // ---- ADR-132 avatar pool: one parked body per entity, reused when that entity respawns on the same team ----
+
+        private readonly Dictionary<ulong, Avatar> parkedAvatars = new Dictionary<ulong, Avatar>();
+
+        /// <summary>Diagnostics and tests: avatars reused from the pool since the last ClearAll.</summary>
+        public int ReusedAvatarCount { get; private set; }
+        /// <summary>Diagnostics and tests: bodies currently parked.</summary>
+        public int ParkedAvatarCount => parkedAvatars.Count;
+
+        private bool CanPark(Avatar avatar) =>
+            UseAuthoredBodies && avatar.Root != null && avatar.Authored != null && !avatar.Authored.IsFirstPersonArms &&
+            !avatar.EntityId.Equals(localHuman);
+
+        private static void DisposeAvatarObjects(Avatar avatar)
+        {
             avatar.Authored?.Dispose();
             if (avatar.Root != null) DestroyObject(avatar.Root.gameObject);
+        }
+
+        private void ClearParkedAvatars()
+        {
+            foreach (var pair in parkedAvatars) DisposeAvatarObjects(pair.Value);
+            parkedAvatars.Clear();
+            ReusedAvatarCount = 0;
+        }
+
+        /// <summary>
+        /// Builds a fresh per-life <see cref="Avatar"/> around a parked body's objects: the root, semantic bones,
+        /// authored body (reset to its built state), held-weapon parts and contact quad. Every per-life field (motion,
+        /// feet, health, death, review metrics, culling) starts exactly as a newly created avatar's.
+        /// </summary>
+        private bool TryReuseParked(ActorLifecycleState state, bool corpse, byte slot)
+        {
+            if (!parkedAvatars.TryGetValue(state.EntityId.Value, out var old)) return false;
+            parkedAvatars.Remove(state.EntityId.Value);
+            if (old.Team != state.Team || !CanPark(old) || motionRecipe == null)
+            {
+                DisposeAvatarObjects(old);
+                return false;
+            }
+            var avatar = new Avatar
+            {
+                EntityId = state.EntityId,
+                Team = state.Team,
+                Corpse = corpse,
+                WeaponSlot = slot,
+                DeathCollapseActive = corpse,
+                DeathPhase = corpse ? 0f : -1f,
+                Root = old.Root,
+                Bones = old.Bones,
+                Body = old.Body,
+                Authored = old.Authored,
+                Weapon = old.Weapon,
+                WeaponFilter = old.WeaponFilter,
+                WeaponRenderer = old.WeaponRenderer,
+                MagazinePart = old.MagazinePart,
+                MagazineFilter = old.MagazineFilter,
+                MagazineRenderer = old.MagazineRenderer,
+                CyclePart = old.CyclePart,
+                CycleFilter = old.CycleFilter,
+                CycleRenderer = old.CycleRenderer,
+                SightPart = old.SightPart,
+                SightFilter = old.SightFilter,
+                SightRenderer = old.SightRenderer,
+                Contact = old.Contact,
+                Motion = new SoldierMotion(motionRecipe, new ShootingPosture()),
+                PreviousFeet = state.Feet,
+                DisplayedFeet = state.Feet,
+                PreviousHealth = state.Health
+            };
+            var skeleton = SoldierSkeleton.Definition;
+            for (int j = 0; j < SoldierSkeleton.JointCount; j++)
+            {
+                avatar.Bones[j].localPosition = V(skeleton.Joints[j].LocalBindPosition);
+                avatar.Bones[j].localRotation = Quaternion.identity;
+            }
+            avatar.Root.localPosition = Vector3.zero;
+            avatar.Root.localRotation = Quaternion.identity;
+            avatar.Authored!.ResetForRespawn();
+            avatar.Weapon.localPosition = Vector3.zero;
+            avatar.Weapon.localRotation = Quaternion.identity;
+            avatar.Root.gameObject.SetActive(true);
+            avatar.Sight = SightOf(state.EntityId, slot);
+            DefinitionId createId = state.ActiveWeaponDefinition.IsValid
+                ? state.ActiveWeaponDefinition
+                : WeaponVisualProfiles.DefaultIdForSlot(slot);
+            avatar.WeaponDefinition = createId;
+            ApplyHeldWeaponVisual(avatar, createId, slot);
+            ApplyLocalHumanShadowMode(avatar, false);
+            avatars[state.EntityId.Value] = avatar;
+            ReusedAvatarCount++;
+            PoseAvatar(avatar, state, 0f, 0u);
+            return true;
         }
 
         private sealed class DroppedWeaponVisual
@@ -1856,12 +2039,22 @@ namespace Shooter.Presentation.Rig
             return material;
         }
 
-        private void ApplyAmbient(Renderer? renderer,float visibility)
+        /// <summary>
+        /// ADR-132: the actor ambient travels in the renderer's shader user value (unity_RendererUserValue) instead of a
+        /// MaterialPropertyBlock, so soldier, weapon and arm renderers stay on the SRP Batcher. Bit 31 marks an actor
+        /// (MapSurface then skips the map AO volume and its surface detail); the low 16 bits carry the visibility.
+        /// </summary>
+        public static uint EncodeActorAmbient(float visibility) =>
+            0x80000000u | (uint)Mathf.RoundToInt(Mathf.Clamp01(float.IsNaN(visibility) ? 1f : visibility) * 65535f);
+
+        private static void ApplyAmbient(Renderer? renderer,float visibility)
         {
-            if(renderer==null)return;renderer.GetPropertyBlock(ambientBlock);ambientBlock.SetFloat(ActorModeId,1);ambientBlock.SetFloat(ActorAoId,visibility);renderer.SetPropertyBlock(ambientBlock);
+            if(renderer==null)return;
+            // The user value is declared on each renderer type, not on Renderer.
+            uint value=EncodeActorAmbient(visibility);
+            if(renderer is SkinnedMeshRenderer skinned)skinned.SetShaderUserValue(value);
+            else if(renderer is MeshRenderer mesh)mesh.SetShaderUserValue(value);
         }
-        private static readonly int ActorModeId=Shader.PropertyToID("_ShooterActorMode");
-        private static readonly int ActorAoId=Shader.PropertyToID("_ShooterActorAo");
         private GameObject CreateContact(Transform parent)
         {
             if(contactMesh==null)
@@ -1934,6 +2127,9 @@ namespace Shooter.Presentation.Rig
 
         private static void ApplyLocalHumanShadowMode(Avatar avatar, bool shadowsOnly)
         {
+            sbyte wanted = shadowsOnly ? (sbyte)1 : (sbyte)0;
+            if (avatar.ShadowModeApplied == wanted) return;
+            avatar.ShadowModeApplied = wanted;
             var mode = shadowsOnly
                 ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
                 : UnityEngine.Rendering.ShadowCastingMode.On;

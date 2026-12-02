@@ -138,6 +138,8 @@ namespace Shooter.Presentation.Session
 
         public ProductMapView? MapView => mapView;
         public ProductActorPresentation? Actors => actors;
+        /// <summary>Diagnostics only (frame summaries): the combat effects presenter.</summary>
+        public AnalyticFxPresenter? FxPresenter => analyticFxPresenter;
 
         private WeaponHandlingScale localHandlingScale;
 
@@ -172,6 +174,8 @@ namespace Shooter.Presentation.Session
         public static ProductSessionView Create(IGameSessionControl session, bool shellOwned = false)
         {
             var root = new GameObject("Product session view").AddComponent<ProductSessionView>();
+            // ADR-132: no GUILayout is used, so OnGUI skips its Layout pass (one IMGUI pass per event, not two).
+            root.useGUILayout = false;
             root.Initialize(session, session.Pause, session.Resume, shellOwned);
             return root;
         }
@@ -296,6 +300,7 @@ namespace Shooter.Presentation.Session
             }
             boundMapId = mapId ?? "";
             hudBoxes = boxes;
+            BuildMinimapField(boxes);
             impactMetalBoxes = ClassifyImpactMetal(boxes, boundMapId);
             impactAsphaltGround = MapRegistry.TryGet(boundMapId, out var impactMap) && impactMap.GroundSurface == "asphalt";
             enemySpawn = null;
@@ -329,17 +334,21 @@ namespace Shooter.Presentation.Session
             try
             {
                 using var phases=BindVerifiedMapSteps(boxes,metadata,mapId,visuals).GetEnumerator();
+                // ADR-132 diagnostics: the main-thread total of every bind step, and which step overran.
+                double mainThreadMs=0;int step=0;
                 while(true)
                 {
                     cancel.ThrowIfCancellationRequested();
                     if(epoch!=presentationBindEpoch)throw new System.OperationCanceledException();
-                    clock.Restart();long before=0;
+                    clock.Restart();
                     if(!phases.MoveNext())break;
-                    long phaseMs=clock.ElapsedMilliseconds-before;
-                    if(phaseMs>33)Debug.Log("SHOOTER_PRESENTATION_BIND_INDIVISIBLE_OVERRUN ms="+phaseMs);
+                    double phaseMs=clock.Elapsed.TotalMilliseconds;
+                    mainThreadMs+=phaseMs;step++;
+                    if(phaseMs>33)Debug.Log("SHOOTER_PRESENTATION_BIND_INDIVISIBLE_OVERRUN step="+step+" ms="+((long)phaseMs));
                     await System.Threading.Tasks.Task.Yield();
                 }
                 cancel.ThrowIfCancellationRequested();
+                Debug.Log("SHOOTER_LOAD_PHASE phase=presentation-bind map="+mapId+" steps="+step+" ms="+mainThreadMs.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture));
             }
             catch
             {
@@ -360,6 +369,7 @@ namespace Shooter.Presentation.Session
             actors?.ClearAll();
             boundMapId = "";
             hudBoxes = System.Array.Empty<CollisionBox>();
+            ReleaseMinimapField();
             impactMetalBoxes = System.Array.Empty<bool>();
             impactAsphaltGround = false;
             enemySpawn = null;

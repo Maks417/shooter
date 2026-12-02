@@ -16,7 +16,7 @@ namespace Shooter.Simulation
     /// </summary>
     public sealed class CombatHarnessSimulation : ISimulation
     {
-        private sealed class Slot { public uint Tick; public int Readers; }
+        private sealed class Slot { public uint Tick; public int Readers; public Action? Release; }
         private sealed class Actor
         {
             public EntityId Id;
@@ -455,7 +455,9 @@ namespace Shooter.Simulation
                 float planarSpeed = (float)Math.Sqrt(v.X * v.X + v.Z * v.Z);
                 pose.Evaluate(actor.Id, actor.Motor.Feet, actor.Motor.AimYaw, actor.Motor.AimPitch, actor.Motor.Stance, actor.Motor.CapsuleHeight, planarSpeed, requestedTick, hitVolumes);
             }
-            var volumeSnapshot = hitVolumes.ToArray();
+            // ADR-132: hitVolumes is not written again this tick (cleared and filled above), so shots read it directly
+            // instead of a per-tick array copy.
+            IReadOnlyList<HitVolume> volumeSnapshot = hitVolumes;
 
             for (int i = 0; i < pendingShots.Count; i++)
             {
@@ -535,7 +537,7 @@ namespace Shooter.Simulation
             }
 
             if (!nextEvent.IsEmpty) highWater = nextEvent;
-            lastEvents = new FrozenList<CombatEvent>(tickEvents.ToArray(), ContractVersion.MaxEvents);
+            lastEvents = new FrozenList<CombatEvent>(tickEvents, ContractVersion.MaxEvents); // FrozenList copies its input
             lastSnapshot = new SimulationSnapshot(requestedTick, 1, matchState, highWater, entities, hitVolumes);
             var digest = TickDigest(requestedTick, actors.Count, tickEvents.Count);
 
@@ -587,7 +589,8 @@ namespace Shooter.Simulation
             if (publishedSnapshot < 0 || lastSnapshot == null) throw new InvalidOperationException("No completed tick");
             var slot = snapshots[publishedSnapshot];
             slot.Readers++;
-            return new SnapshotLease(lastSnapshot, () => { MainThread(); slot.Readers--; });
+            // One cached release action per slot (ADR-132): a closure was allocated on every lease.
+            return new SnapshotLease(lastSnapshot, slot.Release ??= () => { MainThread(); slot.Readers--; });
         }
 
         public EventLease AcquireEvents()
@@ -596,7 +599,7 @@ namespace Shooter.Simulation
             if (publishedEvents < 0) throw new InvalidOperationException("No completed tick");
             var slot = events[publishedEvents];
             slot.Readers++;
-            return new EventLease(lastEvents, () => { MainThread(); slot.Readers--; });
+            return new EventLease(lastEvents, slot.Release ??= () => { MainThread(); slot.Readers--; });
         }
 
         private void ResolveGrenadeAction(Actor thrower, AcceptedGrenade action, uint tick, ref EventId nextEvent)
