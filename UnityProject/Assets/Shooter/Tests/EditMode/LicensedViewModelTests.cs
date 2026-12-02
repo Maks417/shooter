@@ -14,7 +14,7 @@ using EntityId = Shooter.Contracts.EntityId;
 
 namespace Shooter.Tests
 {
-    /// <summary>ADR-145/147/148: licensed packs (AK, M4, G17) replace the procedural first-person gun and play their own clips.</summary>
+    /// <summary>ADR-145/147/148/149: licensed packs (AK, M4, G17, knife) replace the procedural first-person gun and play their own clips.</summary>
     public sealed class LicensedViewModelTests
     {
         private sealed class Lifecycle : IActorLifecycle, Shooter.Game.Session.IActorStateReader
@@ -100,6 +100,73 @@ namespace Shooter.Tests
                 Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the Mk14");
                 presentation.ClearAll();
                 Assert.That(presentation.LicensedView, Is.Null, "teardown releases the licensed view model");
+            }
+            finally
+            {
+                ViewModelProjection.SetModelFieldOfView(null);
+                ViewModelProjection.Disable();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>ADR-149: the licensed knife keeps its hold when aiming and alternates two cuts.</summary>
+        [Test]
+        public void LicensedKnifeKeepsItsHoldWhenAimingAndAlternatesTwoCuts()
+        {
+            var root = new GameObject("Knife pilot test");
+            try
+            {
+                var camera = new GameObject("View").AddComponent<Camera>(); camera.transform.SetParent(root.transform, false);
+                camera.fieldOfView = 80; camera.nearClipPlane = .05f; camera.farClipPlane = 10;
+                ViewModelProjection.Apply(camera, 80f, 0f);
+                var presentation = ProductActorPresentation.Create(root.transform, camera);
+                presentation.BindPackagedVisuals(PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "low",
+                    ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("knife-pilot")))));
+                var lifecycle = new Lifecycle();
+                var id = new EntityId(7);
+                MatchViewSnapshot Snapshot() => new MatchViewSnapshot(1, 10, 10, 53990, GameMatchPhase.Playing, MatchOutcome.None, FinishReason.None, 0, 0,
+                    new[] { new ParticipantState(new ParticipantId(1), "Pilot", 1, true, id, new LifeId(1), true, 0, 0, 0) }, 0);
+                uint tick = 100;
+                ushort ordinal = 0;
+                void Run(string weapon, byte slot, bool aim, int frames, bool shoot = false)
+                {
+                    lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 1, 0, WeaponAction.Ready, new DefinitionId("weapons/" + weapon));
+                    var shot = shoot
+                        ? new[] { new CombatEvent(new EventId(1, tick, id, ++ordinal), CombatEventKind.ShotAccepted, id, default,
+                            new ShotPayload(new DefinitionId("weapons/" + weapon), 1, default, new Float3(0, 0, 1), 1, 1)) }
+                        : Array.Empty<CombatEvent>();
+                    for (int i = 0; i < frames; i++)
+                        presentation.Sync(Snapshot(), lifecycle, null, 0, id, aim, 1f / 60f, i == 0 ? shot : Array.Empty<CombatEvent>(), tick++);
+                }
+                Run("knife", 2, false, 40);
+                Assert.That(presentation.LicensedViewModelActive, Is.True, "the knife shows its licensed view model");
+                var view = presentation.LicensedView!;
+                Assert.That(view.Pack, Is.SameAs(LicensedViewPack.Knife));
+                Assert.That(view.Renderers.All(r => r.enabled), "licensed knife and arms drawn");
+                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), Is.False, "the IK arms are hidden");
+                var procedural = camera.transform.Cast<Transform>().First(t => t.name.StartsWith("Local FP"));
+                Assert.That(procedural.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.False, "the procedural knife is hidden");
+                Vector3 Knife() => camera.transform.InverseTransformPoint(view.WeaponBone.position);
+                var rest = Knife();
+                Assert.That(rest.z, Is.GreaterThan(.2f), "the knife is held ahead of the eye");
+                // Aiming has no sights to bring up: the hold stays where it is.
+                Run("knife", 2, true, 40);
+                Assert.That(Vector3.Distance(Knife(), rest), Is.LessThan(.01f), "aiming keeps the knife's hold");
+                Run("knife", 2, false, 40);
+                // Two swings play two different cuts, each moving the knife well off its hold.
+                Run("knife", 2, false, 12, shoot: true);
+                var first = Knife();
+                Run("knife", 2, false, 60);
+                Run("knife", 2, false, 12, shoot: true);
+                var second = Knife();
+                Assert.That(Vector3.Distance(first, rest), Is.GreaterThan(.1f), "the first cut moves the knife");
+                Assert.That(Vector3.Distance(second, rest), Is.GreaterThan(.1f), "the second cut moves the knife");
+                Assert.That(Vector3.Distance(first, second), Is.GreaterThan(.03f), "consecutive swings play different cuts");
+                // Another weapon hands back to the IK path.
+                Run("mk14", 0, false, 20);
+                Assert.That(presentation.LicensedViewModelActive, Is.False);
+                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the Mk14");
+                presentation.ClearAll();
             }
             finally
             {

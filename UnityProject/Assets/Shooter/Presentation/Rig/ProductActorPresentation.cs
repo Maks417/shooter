@@ -2284,8 +2284,16 @@ namespace Shooter.Presentation.Rig
                 if (strength <= 0f || localWeapon.parent == null) return;
                 bladeTrail = new Shooter.Presentation.Fx.KnifeBladeTrail(localWeapon.parent, localWeapon.gameObject.layer);
             }
-            bladeTrail.Step(Shooter.Presentation.Rendering.ViewModelProjection.Apparent(localWeapon.TransformPoint(KnifeEdgeBase)),
-                Shooter.Presentation.Rendering.ViewModelProjection.Apparent(localWeapon.TransformPoint(KnifeEdgeTip)), strength, dtSeconds); // ADR-142
+            Vector3 edgeBase = localWeapon.TransformPoint(KnifeEdgeBase), edgeTip = localWeapon.TransformPoint(KnifeEdgeTip);
+            var licensed = LicensedView;
+            if (licensed != null)
+            {
+                // ADR-149: the licensed knife's measured tip, and a point a third of the way back toward its grip bone.
+                edgeTip = licensed.MuzzleWorld;
+                edgeBase = Vector3.Lerp(edgeTip, licensed.WeaponBone.position, .35f);
+            }
+            bladeTrail.Step(Shooter.Presentation.Rendering.ViewModelProjection.Apparent(edgeBase),
+                Shooter.Presentation.Rendering.ViewModelProjection.Apparent(edgeTip), strength, dtSeconds); // ADR-142
         }
 
         private const int ChestJoint = 4, RightUpperArmJoint = 12;

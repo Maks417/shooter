@@ -60,7 +60,7 @@ internal sealed class ShooterViewPoseStage : IDisposable
     {
         var definition = new DefinitionId("weapons/" + weapon);
         var profile = WeaponVisualProfiles.Require(definition);
-        byte slot = profile.Family == WeaponVisualFamily.Sidearm ? (byte)1 : (byte)0;
+        byte slot = profile.Family == WeaponVisualFamily.Sidearm ? (byte)1 : profile.Family == WeaponVisualFamily.Melee ? (byte)2 : (byte)0;
         var id = new EntityId(++entity);
         shown = id;
         lifecycle.State = new Shooter.Game.Contracts.ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 7, 35, WeaponAction.Ready, definition);
@@ -114,6 +114,20 @@ internal sealed class ShooterViewPoseStage : IDisposable
         }
         return string.Join(" ", Enumerable.Range(0, bones.Length).Where(b => !bones[b].name.StartsWith("DEF-") && !bones[b].name.StartsWith("ORG-"))
             .Select(b => string.Format(CultureInfo.InvariantCulture, "{0}:{1:F3}", bones[b].name, furthest[b])));
+    }
+
+    /// <summary>Review: <paramref name="shots"/> accepted shots (one every 24 ticks), then plays the last up to <paramref name="seconds"/>.</summary>
+    public void Shoot(int shots, float seconds)
+    {
+        if (snapshot == null) return;
+        for (int s = 0; s < shots; s++)
+        {
+            var shot = new CombatEvent(new EventId(1, tick, shown, (ushort)(s + 1)), CombatEventKind.ShotAccepted, shown, default,
+                new ShotPayload(lifecycle.State.ActiveWeaponDefinition, 1, default, new Float3(0, 0, 1), 1, 1));
+            int frames = s == shots - 1 ? Mathf.RoundToInt(seconds * 60f) : 24;
+            for (int i = 0; i < frames; i++)
+                presentation.Sync(snapshot, lifecycle, null, 0, shown, false, 1f / 60f, i == 0 ? new[] { shot } : Array.Empty<CombatEvent>(), tick++);
+        }
     }
 
     public void Settle(bool ads, int frames = 3)
@@ -326,6 +340,10 @@ public static class ShooterViewPoseSweep
                         case "ads": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Settle(false, 12); break;
                         case "adsrt": stage.SettleRealtime(true, 60); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SettleRealtime(false, 60); break;
                         case "bonescan": Debug.Log("SHOOTER_RELOAD_BONES " + name + " " + stage.ReloadBoneScan()); stage.Show(weapon, false); break;
+                        case "cut1a": stage.Shoot(1, .2f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
+                        case "cut1b": stage.Shoot(1, .35f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
+                        case "cut2a": stage.Shoot(2, .2f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
+                        case "cut2b": stage.Shoot(2, .35f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "reload30": stage.Reload(.3f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "reload60": stage.Reload(.6f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "adsright": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.75f, -.15f, .45f), new Vector3(0f, -.08f, .25f)); stage.Settle(false, 12); break;
@@ -519,13 +537,31 @@ public static class ShooterWeaponArtCapture
                 {
                     var clip = pair.Value;
                     log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} length={1:F2}s fps={2} loop={3}", clip.name, clip.length, clip.frameRate, clip.isLooping));
-                    for (int k = 0; k < 5; k++)
+                    // Short clips in five steps; a long single take (the knife pack) every 0.25 s.
+                    int steps = Mathf.Clamp(Mathf.CeilToInt(clip.length / .25f), 5, 40);
+                    for (int k = 0; k < steps; k++)
                     {
-                        float t = clip.length * k / 5f;
+                        float t = clip.length * k / steps;
                         rig.Sample(pair.Key, t);
                         var bone = rig.CameraBone ?? rig.Root.transform;
                         camera.transform.SetPositionAndRotation(bone.position, Quaternion.LookRotation(bone.rotation * viewLocal, bone.rotation * upLocal));
                         ShooterFeatureBuild.Render(camera, Path.Combine(output, $"{pair.Key}-{k}.png"));
+                    }
+                    // Motion trace (camera-bone frame, every clip frame): the weapon bone and both wrists, for splitting long takes.
+                    var traced = new[] { rig.Bone(pack.WeaponBone), rig.Bone(pack.ArmBones("R").hand), rig.Bone(pack.ArmBones("L").hand) };
+                    int frames = Mathf.RoundToInt(clip.length * clip.frameRate);
+                    for (int f = 0; f <= frames; f++)
+                    {
+                        rig.Sample(pair.Key, f / clip.frameRate);
+                        var eye = rig.CameraBone ?? rig.Root.transform;
+                        log.Append("trace ").Append(pair.Key).Append(' ').Append(f.ToString(CultureInfo.InvariantCulture));
+                        foreach (var tb in traced)
+                        {
+                            if (tb == null) { log.Append(" -"); continue; }
+                            var q = eye.InverseTransformPoint(tb.position); var fw = eye.InverseTransformDirection(tb.forward);
+                            log.Append(string.Format(CultureInfo.InvariantCulture, " ({0:F3},{1:F3},{2:F3}|{3:F2},{4:F2},{5:F2})", q.x, q.y, q.z, fw.x, fw.y, fw.z));
+                        }
+                        log.AppendLine();
                     }
                     rig.Sample(pair.Key, 0f);
                     var cameraBone = rig.CameraBone ?? rig.Root.transform;
@@ -534,6 +570,13 @@ public static class ShooterWeaponArtCapture
                     camera.transform.position = cameraBone.position + side.right * .7f - side.up * .1f + side.forward * .2f;
                     camera.transform.LookAt(weapon.position, side.up);
                     ShooterFeatureBuild.Render(camera, Path.Combine(output, $"{pair.Key}-side.png"));
+                }
+                rig.Sample(pack.ClipFor(LicensedClipRole.Idle), 0f);
+                foreach (var t in rig.Root.GetComponentsInChildren<Transform>())
+                {
+                    var p = rig.Root.transform.InverseTransformPoint(t.position);
+                    log.AppendLine(string.Format(CultureInfo.InvariantCulture, "bone {0} parent={1} pos=({2:F3},{3:F3},{4:F3}) fwd={5} up={6}",
+                        t.name, t.parent != null ? t.parent.name : "-", p.x, p.y, p.z, t.forward.ToString("F2"), t.up.ToString("F2")));
                 }
                 File.WriteAllText(Path.Combine(output, "clips.txt"), log.ToString());
                 Debug.Log("SHOOTER_WEAPON_ART " + log.ToString().Replace("\n", " | "));

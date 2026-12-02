@@ -161,6 +161,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-146](#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders) | Accepted | bent first-person support elbows: an authored elbow limit and low, forward support shoulders | amends ADR-129/143 first-person arm IK; presentation and weapon content |
 | [ADR-147](#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models) | Accepted | licensed first-person M4A1 and per-pack view models | extends ADR-145 to a second pack; first-person M4A1 only |
 | [ADR-148](#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack) | Accepted | licensed first-person G17 from DuqueCD7's pistol pack | extends ADR-147 to the sidearm slot; first-person G17 only |
+| [ADR-149](#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife) | Accepted | licensed first-person knife from DJMaesen's animated knife | extends ADR-147/148 to the knife slot; first-person knife only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2935,3 +2936,48 @@ Date 2026-12-02. **Context.** The owner judged the first-person pistols and knif
 Rollback: remove `LicensedViewPack.G17` from `LicensedViewPack.All` (the G17 returns to the procedural gun and IK).
 
 Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-148-licensed-g17--2026-12-02).
+
+## ADR-149 — Accepted: licensed first-person knife from DJMaesen's animated knife
+
+Date 2026-12-02. **Context.** JUST's knife pack was rejected as a game rip (ADR-148). The owner then offered `knife-animated.zip`: DJMaesen's CC-BY 4.0 "knife Animated" on Sketchfab.
+- **Provenance.** The FBX was authored in Cinema 4D R19 on 2020-01-18, with texture paths in the author's own project. Its bone and material names are generic, its 2K maps are the author's own bakes, and it carries no brand marks. That creation date rules out the author's earlier (May 2019) "knife animated" upload.
+- **Content.** Bare-skin arms with fingerless gloves, a wood-handled fixed-blade knife, and one 5.1 s take holding an idle, four cuts and a dip below the view.
+
+**Decision (first person only; presentation and the art track).**
+- **Pack.** `djmaesen-knife`: the FBX (renamed `knife-arms.fbx`, content unchanged) and the knife's colour, normal, roughness and metallic maps, pinned with the CC-BY attribution. The pack's arm textures and AO maps are not imported: JUST's arms (ADR-144) ride its arm bones, as on the other packs.
+- **Take split at import** (`WeaponArtPostprocessor.Splits`, v4). The frames were measured from a per-frame trace of the knife and wrist bones at 30 fps:
+  - Idle 0–42;
+  - Slash1 42–66, a diagonal cut;
+  - Flick 66–87;
+  - Slash2 87–112;
+  - Slash3 112–138, a horizontal cut;
+  - Draw 143–153, rising from the dip into the hold.
+- **Descriptor `LicensedViewPack.Knife`.**
+  - The rig's `root` is the eye; the weapon bone is `knife`.
+  - Hip fire plays Slash1, and every other swing plays Slash3 (`WithAlternateFire`, new).
+  - The draw plays Draw. The knife never reloads, so the reload role names the idle.
+  - The pack is marked `WithoutAds` (new): aiming keeps the hold, with no ADS blend or sight correction.
+  - **Framing.** The root sits at shoulder depth, so the rig drops 10 cm and turns 6° in, at a 56° framing FOV, with only the elbow end (the last 20 %) of the upper arms drawn.
+- **Blade trail.** The ADR-111 blade trail now follows the licensed knife: from its measured tip back a third of the way to the grip bone.
+- `ShooterViewPoseStage` shows the knife on its slot (2) and gains swing views (`cut1a|b`, `cut2a|b`). The weapon-art capture steps long takes every 0.25 s and logs bones and a motion trace.
+
+**Tests.** `LicensedViewModelTests.LicensedKnifeKeepsItsHoldWhenAimingAndAlternatesTwoCuts`:
+- the licensed knife and arms draw, and the procedural knife and IK arms are hidden;
+- aiming leaves the knife within 1 cm of its hold;
+- two consecutive swings each move the knife more than 10 cm, and to different places;
+- the Mk14 hands back to the IK path.
+
+**Consequences.**
+- The knife plays authored first-person cuts on a PBR blade.
+- Third person keeps the procedural knife and the ADR-111 overlay.
+- Of the owner's weapons, only the Golden Eagle and the IK-driven long guns stay procedural in first person.
+- The swing clips run longer than the 0.4 s melee interval, so rapid swings cut each recovery short.
+- Pending:
+  - a real-client recording;
+  - owner review in play;
+  - GPU time at Low;
+  - not in an installer.
+
+Rollback: remove `LicensedViewPack.Knife` from `LicensedViewPack.All` (the knife returns to the procedural blade and ADR-111 motion).
+
+Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-149-licensed-knife--2026-12-02).

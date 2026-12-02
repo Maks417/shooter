@@ -2,6 +2,31 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-149 licensed knife — 2026-12-02
+
+The owner offered `knife-animated.zip` after JUST's knife pack was rejected. Recorded in [ADR-149](../../decisions.md#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife); the source is on top of `af4cb99` (ADR-148).
+
+**Intake.** DJMaesen's CC-BY 4.0 "knife Animated" was matched to its Sketchfab page through the API and the FBX creation date (2020-01-18, Cinema 4D R19). It carries no rip markers or brand marks. The FBX (renamed) and the knife's four maps are pinned; the pack's arm textures and AO maps are not imported.
+
+**Review sets** (`Artifacts/visual-design/adr-149-knife/`):
+- `clips/`: the whole take every 0.25 s, with the bone list and a per-frame trace (`clips.txt`) from which the take is split.
+- `sweep-a`: the native rig through JUST's arms. The root at shoulder depth put the sleeves and right upper arm across the lower right.
+- `sweep-b`: framing.
+- `final/`: the chosen framing (hold, FOV 100, side, two swings at 0.2 and 0.35 s), with the AK and G17 unchanged.
+- `knife-review.png`.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- EditMode 145/145 (`tests-editmode-20261202T212433675Z-e7f2cc6d`), with the new knife case in `LicensedViewModelTests`.
+- PlayMode 39/39 (`tests-playmode-20261202T212943037Z-8e65524c`).
+- `Test-SourceProvenance.ps1` PASS (1536 asset entries).
+- IL2CPP client build PASS (`build-client-20261202T213209535Z-9c193ed9`); map-load smoke PASS (`smoke-client-20261202T213340858Z-560b8165`).
+
+**Pending:**
+- a real-client recording;
+- owner review in play;
+- GPU time at Low;
+- not in an installer.
+
 ## ADR-148 licensed G17 — 2026-12-02
 
 The owner judged the first-person pistols and knife "terrible" and downloaded two more packs. Recorded in [ADR-148](../../decisions.md#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack); the source is on top of `a592a93` (ADR-147 player fixes).
@@ -34,7 +59,7 @@ The owner judged the first-person pistols and knife "terrible" and downloaded tw
 - GPU time at Low;
 - not in an installer.
 
-**Next:** DJMaesen's CC-BY "knife Animated" (owner's `knife-animated.zip`, checked clean) for the knife.
+**Next:** DJMaesen's CC-BY "knife Animated" for the knife ([ADR-149](#adr-149-licensed-knife--2026-12-02)).
 
 ## ADR-147 licensed M4A1 — 2026-12-02
 

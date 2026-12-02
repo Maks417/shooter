@@ -59,6 +59,12 @@ namespace Shooter.Presentation.Rig
         public bool HidesTriggerArmAtAds { get; private set; }
         public LicensedViewPack HidingTriggerArmAtAds() { HidesTriggerArmAtAds = true; return this; }
         public bool HasRun => Clips[(int)LicensedClipRole.Run] != null;
+        /// <summary>ADR-149: a second hip fire clip played on every other shot (the knife alternates two cuts).</summary>
+        public string? AlternateFire { get; private set; }
+        public LicensedViewPack WithAlternateFire(string clip) { AlternateFire = clip; return this; }
+        /// <summary>ADR-149: a pack with no sights (the knife) keeps its hold when aiming: no ADS blend or sight correction.</summary>
+        public bool Aims { get; private set; } = true;
+        public LicensedViewPack WithoutAds() { Aims = false; return this; }
 
         public LicensedViewPack(DefinitionId weapon, string resource, string model, string clipFolder, string cameraBone, string weaponBone, string magazineBone,
             IReadOnlyDictionary<string, LicensedWeaponRig.SlotTextures>? slots, string?[] clips,
@@ -143,7 +149,25 @@ namespace Shooter.Presentation.Rig
             new Vector3(.12f, .06f, -.36f), new Vector3(-8f, -6f, -10f), 56f, .5f)
             .WithAdsOffset(new Vector3(0f, 0f, -.46f)).WithActionOffset(new Vector3(-.06f, -.12f, .42f));
 
-        public static readonly LicensedViewPack[] All = { Ak47, M4a1, G17 };
+        /// <summary>ADR-149: DJMaesen's "knife Animated" (Cinema 4D arms rig, one take) on the knife.</summary>
+        public static readonly LicensedViewPack Knife = new LicensedViewPack(new DefinitionId("weapons/knife"), LicensedWeaponRig.KnifePilot,
+            "knife-arms", "", "root", "knife", "knife",
+            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
+            {
+                ["knife"] = new LicensedWeaponRig.SlotTextures("knifeColor", "knifeNormal", "knifeRoughness"),
+            },
+            // No reload (the knife never reloads; the role needs a clip) and no aimed clips (aiming keeps the hold).
+            new string?[] { "Idle", null, null, null, null, "Slash1", null, "Idle", null, "Draw" },
+            s =>
+            {
+                string[] Digit(string d) => new[] { $"{s}_{d}1", $"{s}_{d}2", $"{s}_{d}3" };
+                return (s + "_arm", s + "_elbow", s + "_wrist", new[] { Digit("thumb"), Digit("point"), Digit("middle"), Digit("ring"), Digit("pink") });
+            },
+            // Its root (the eye here) sits at shoulder depth, so the rig drops 10 cm and turns 6 degrees in, and only the elbow
+            // end of the upper arms is drawn (the right shoulder would fill the lower right).
+            new Vector3(.05f, -.10f, .02f), new Vector3(0f, -6f, -6f), 56f, .8f).WithAlternateFire("Slash3").WithoutAds();
+
+        public static readonly LicensedViewPack[] All = { Ak47, M4a1, G17, Knife };
         public static LicensedViewPack? For(DefinitionId weapon) => All.FirstOrDefault(p => p.Weapon.Equals(weapon));
     }
 
@@ -190,6 +214,8 @@ namespace Shooter.Presentation.Rig
         public Vector3 AdsCorrectionOffset => adsOffset;
         private float loopTime, fireTime = 99f, actionWeight;
         private bool fireAimed;
+        private uint shots;
+        private readonly int alternateFire;
 
         public LicensedViewModel(LicensedViewPack pack, Transform camera, GameObject armsPrefab, Action<UnityEngine.Object> own)
         {
@@ -197,9 +223,8 @@ namespace Shooter.Presentation.Rig
             holder = new GameObject("Licensed view model " + pack.Weapon).transform;
             holder.SetParent(camera, false);
             Rig = LicensedWeaponRig.Load(pack.Resource, pack.Model, holder, own, pack.Slots, pack.CameraBone, pack.ClipFolder);
-            for (int role = 0; role < (int)LicensedClipRole.Count; role++)
+            foreach (var clip in pack.Clips.Append(pack.AlternateFire))
             {
-                var clip = pack.Clips[role];
                 if (clip != null && !Rig.Clips.ContainsKey(clip)) throw new InvalidOperationException("ADR-145: " + pack.Weapon + " clip missing: " + clip);
             }
             // The graph is built first: measurements pose the rig through it, which works in players as well as the
@@ -219,6 +244,12 @@ namespace Shooter.Presentation.Rig
                 int index = distinct.IndexOf(clip);
                 if (index < 0) { index = distinct.Count; distinct.Add(clip); }
                 input[role] = index;
+            }
+            alternateFire = -1;
+            if (pack.AlternateFire != null)
+            {
+                alternateFire = distinct.IndexOf(pack.AlternateFire);
+                if (alternateFire < 0) { alternateFire = distinct.Count; distinct.Add(pack.AlternateFire); }
             }
             mixer = AnimationMixerPlayable.Create(graph, distinct.Count);
             playables = new AnimationClipPlayable[distinct.Count];
@@ -250,11 +281,14 @@ namespace Shooter.Presentation.Rig
             // with the post on it.
             PoseAt(LicensedClipRole.IdleAim);
             var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
-            var boreEye = eye * (weaponBone.rotation * boreLocal);
-            var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
-            adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
-            var turned = adsRotation * frontEye;
-            adsOffset = new Vector3(-turned.x, -turned.y, 0f);
+            if (pack.Aims)
+            {
+                var boreEye = eye * (weaponBone.rotation * boreLocal);
+                var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
+                adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
+                var turned = adsRotation * frontEye;
+                adsOffset = new Vector3(-turned.x, -turned.y, 0f);
+            }
             PoseAt(LicensedClipRole.Idle);
             Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, pack.UpperArmFrom);
             PoseAt(LicensedClipRole.Idle);
@@ -325,10 +359,10 @@ namespace Shooter.Presentation.Rig
             Vector3 wallOffset = default, Vector3 wallEuler = default)
         {
             float dt = Mathf.Max(0f, input.Dt);
-            float ads = Mathf.Clamp01(input.Ads);
+            float ads = Pack.Aims ? Mathf.Clamp01(input.Ads) : 0f;
             float walk = Mathf.Clamp01(input.Speed / 3.5f), run = Mathf.Clamp01(input.Sprint) * (1f - ads);
             loopTime += dt;
-            if (input.Shot) { fireTime = 0f; fireAimed = ads > .5f; } else fireTime += dt;
+            if (input.Shot) { fireTime = 0f; fireAimed = ads > .5f; shots++; } else fireTime += dt;
             Array.Clear(weights, 0, weights.Length);
             // Held states: idle and walk at the hip and aimed, run when sprinting.
             Add(LicensedClipRole.Idle, (1f - ads) * (1f - walk) * (1f - run));
@@ -340,6 +374,8 @@ namespace Shooter.Presentation.Rig
             // Actions override the held states: equip, then reload, then the fire one-shot.
             float target = 0f; int action = -1; float actionTime = 0f;
             int equip = this.input[(int)LicensedClipRole.Equip], fire = this.input[(int)(fireAimed ? LicensedClipRole.AimFire : LicensedClipRole.Fire)];
+            // Every other hip shot plays the alternate clip (the first shot plays the main one).
+            if (alternateFire >= 0 && !fireAimed && (shots & 1u) == 0u && shots > 0u) fire = alternateFire;
             int reload = this.input[(int)(input.Empty ? LicensedClipRole.ReloadEmpty : LicensedClipRole.Reload)];
             if (input.Switching) { action = equip; actionTime = Mathf.Clamp01(input.EquipBlend) * lengths[equip]; target = 1f; }
             else if (input.ReloadPhase >= 0f) { action = reload; actionTime = Mathf.Clamp01(input.ReloadPhase) * lengths[reload]; target = 1f; }

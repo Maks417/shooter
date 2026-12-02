@@ -77,6 +77,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"FPS Character Animation Pack Pistol\" by Cristian David Duque Camacho (https://sketchfab.com/DuqueCD7), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-148 G17 pilot: the rig FBX, its 11 clip FBX files and the pistol's colour, normal, roughness and metallic maps, unchanged from the source archive Pistol_firsp.rar inside the Sketchfab download (2026-12-02). The pack's body, shirt and glove textures were not imported. As with the AK pack, the author states it uses free elements from Sketchfab without naming them: upstream credits for the pistol mesh are unresolved before any release."
+    },
+    {
+      "id": "djmaesen-knife",
+      "title": "knife Animated",
+      "author": "DJMaesen (Sketchfab @bumstrum)",
+      "sourceUrl": "https://sketchfab.com/3d-models/knife-animated-f3140db917cc43389c14b5b2536c1dc8",
+      "license": "CC-BY-4.0",
+      "attribution": "\"knife Animated\" by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-149 knife pilot: the arms-and-knife FBX (source/arms@knife.fbx, renamed knife-arms.fbx, content unchanged) and the knife's colour, normal, roughness and metallic maps from the owner's Sketchfab download knife-animated.zip (2026-12-02). The FBX was authored in Cinema 4D R19 (created 2020-01-18) with texture paths in the author's own project; no third-party or game-rip markers. The pack's arm textures and AO maps were not imported (the first-person arms are JUST's, ADR-144)."
     }
   ],
   "files": [
@@ -294,6 +303,31 @@
       "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/M4.fbx",
       "sha256": "71635a4ecd5662911d36644f2117b4ea8c6f5defdcac7629ac676baa98a53a43",
       "pack": "barcodegames-m4-fps"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knife-arms.fbx",
+      "sha256": "4c4e85e8935192044e5a1d21facda2d7f4584f93a70a08634f16a25a71eb3299",
+      "pack": "djmaesen-knife"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knifeColor.png",
+      "sha256": "4a56ca7f074c14193a15a8966bb43e2475d009251cde364983d30a53de41fe74",
+      "pack": "djmaesen-knife"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knifeMetallic.png",
+      "sha256": "4949832ec448a077d4d8353b6d4ed55ee6815b3344106d0f64fc6863bd203b89",
+      "pack": "djmaesen-knife"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knifeNormal.png",
+      "sha256": "f3e874e27a1ad78710ddc1cd10b9c7393b561db4df593010d5ec32555ce1485b",
+      "pack": "djmaesen-knife"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knifeRoughness.png",
+      "sha256": "9f3d01a0569b2fab4785dfc481208859241253de261b204349ba2bbca71ab6e1",
+      "pack": "djmaesen-knife"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK__Run.fbx",

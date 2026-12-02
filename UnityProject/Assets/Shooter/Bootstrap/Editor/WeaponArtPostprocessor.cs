@@ -23,7 +23,7 @@ namespace Shooter.Build
     {
         public const string Root = "Assets/Shooter/Art/Weapons/";
         public const int MaxSize = 2048, PackedSourcePlaceholderSize = 32;
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private static bool Owned(string path) => path.Replace('\\', '/').StartsWith(Root, StringComparison.Ordinal);
 
@@ -65,11 +65,38 @@ namespace Shooter.Build
             importer.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
         }
 
+        /// <summary>
+        /// ADR-149: a pack that ships one long take is split here by frame (30 fps source frames, measured from a per-frame
+        /// motion trace of the knife and wrists). DJMaesen's knife take: an idle hold, four cuts (each from and back to the
+        /// hold) and a dip below the view that rises into the hold, used as the draw from its lowest point.
+        /// </summary>
+        public static readonly (string file, (string clip, int first, int last)[] segments)[] Splits =
+        {
+            ("knife-arms", new[] { ("Idle", 0, 42), ("Slash1", 42, 66), ("Flick", 66, 87), ("Slash2", 87, 112), ("Slash3", 112, 138), ("Draw", 143, 153) }),
+        };
+
         private void OnPreprocessAnimation()
         {
             if (!Owned(assetPath) || assetImporter is not ModelImporter importer) return;
             var clips = importer.defaultClipAnimations;
             string name = ClipName(assetPath);
+            foreach (var (file, segments) in Splits)
+            {
+                if (file != name || clips.Length != 1) continue;
+                var take = clips[0];
+                var split = new ModelImporterClipAnimation[segments.Length];
+                for (int i = 0; i < segments.Length; i++)
+                {
+                    var (clip, first, last) = segments[i];
+                    split[i] = new ModelImporterClipAnimation
+                    {
+                        takeName = take.takeName, name = clip, firstFrame = take.firstFrame + first, lastFrame = take.firstFrame + last,
+                        loopTime = Loops(clip), loopPose = false, wrapMode = take.wrapMode,
+                    };
+                }
+                importer.clipAnimations = split;
+                return;
+            }
             for (int i = 0; i < clips.Length; i++)
             {
                 // One take per file (the AK pack) takes the file's name; a multi-take file (the M4 pack) keeps take names.
