@@ -105,6 +105,8 @@ $timeline = @(
     @{ Label = 'pistol-empty-fire'; Seconds = 5.0; Taps = 20 }
     @{ Label = 'pistol-empty-reload'; Seconds = 3.5; Tap = 'R' }
     @{ Label = 'knife'; Seconds = 2.5; Tap = 'D3' }
+    @{ Label = 'knife-cuts'; Seconds = 3.0; Taps = 5 }
+    @{ Label = 'knife-ads'; Seconds = 1.5; Hold = @('RMB') }
     @{ Label = 'grenade'; Seconds = 2.5; Tap = 'D4' }
     @{ Label = 'rifle-back'; Seconds = 2.0; Tap = 'D1' }
 )

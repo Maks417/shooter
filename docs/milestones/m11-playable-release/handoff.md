@@ -21,8 +21,18 @@ The owner offered `knife-animated.zip` after JUST's knife pack was rejected. Rec
 - `Test-SourceProvenance.ps1` PASS (1536 asset entries).
 - IL2CPP client build PASS (`build-client-20261202T213209535Z-9c193ed9`); map-load smoke PASS (`smoke-client-20261202T213340858Z-560b8165`).
 
+**Real-client recordings** (owner approved; `Tools/Record-ViewModel.ps1` with the native map cache, the armory sidearm switched to the G17 and restored afterwards; the timeline gains `knife-cuts` and `knife-ads` steps):
+- **`client-g17-knife`:**
+  - G17 hip, ADS, walk, fire and empty reload as in the editor;
+  - the pistol reload did not trigger, because the magazine was full;
+  - the player was killed at the start of the knife cuts.
+- **`client-g17-knife-2`:**
+  - the knife hold, swings and aim-hold play as reviewed;
+  - the player died during the pistol idle and ADS, which the first run covers.
+- **Both runs:** the G17's own run clip carried the pistol below the frame while sprinting. The G17 now keeps the procedural sprint carry (ADR-148 note). Verified by EditMode 145/145 (`tests-editmode-20261202T214358679Z-40304118`), PlayMode 39/39 (`tests-playmode-20261202T214910042Z-864cd806`), the build (`build-client-20261202T215134626Z-bbc4ce50`), the map-load smoke (`smoke-client-20261202T215238520Z-40766b52`) and `Test-SourceProvenance.ps1`; the fix is **not yet recorded**.
+
 **Pending:**
-- a real-client recording;
+- a recording of the G17 sprint fix;
 - owner review in play;
 - GPU time at Low;
 - not in an installer.

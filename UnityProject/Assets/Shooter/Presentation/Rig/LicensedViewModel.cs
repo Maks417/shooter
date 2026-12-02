@@ -141,7 +141,8 @@ namespace Shooter.Presentation.Rig
             {
                 ["HIpistol"] = new LicensedWeaponRig.SlotTextures("HIpistolColor", "HIpistolNormal", "HIpistolRoughness"),
             },
-            new string?[] { "Idle", "Walk", "Run", "Aim_Idle", "Aim_Walk", "Fire", "Aim_Fire", "Reload", null, "Equip" },
+            // Its run carries the pistol below the frame (seen in the client recording), so sprinting keeps the procedural carry.
+            new string?[] { "Idle", "Walk", null, "Aim_Idle", "Aim_Walk", "Fire", "Aim_Fire", "Reload", null, "Equip" },
             Ak47.ArmBones,
             // No eye bone: its CB-Head is a control parked a metre ahead of the gun, so the head joint (at the neck) stands
             // in. The rig comes 36 cm back toward the eye and sits low right with the slide canted 10 degrees; ADS brings the

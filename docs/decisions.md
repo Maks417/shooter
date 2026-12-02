@@ -2933,6 +2933,10 @@ Date 2026-12-02. **Context.** The owner judged the first-person pistols and knif
   - GPU time at Low;
   - not in an installer.
 
+**In-player verification (same day, `Tools/Record-ViewModel.ps1`, the armory sidearm set to the G17 and restored).**
+- Hip, ADS, walk, fire and the empty reload read as in the editor.
+- The pack's run clip carried the pistol below the frame while sprinting, even in the open. The G17 now drops that clip and keeps the procedural sprint carry, as the M4 does.
+
 Rollback: remove `LicensedViewPack.G17` from `LicensedViewPack.All` (the G17 returns to the procedural gun and IK).
 
 Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-148-licensed-g17--2026-12-02).
