@@ -95,6 +95,27 @@ internal sealed class ShooterViewPoseStage : IDisposable
             presentation.Sync(snapshot, lifecycle, null, 0, shown, false, 1f / 60f, i == 0 ? new[] { reload } : Array.Empty<CombatEvent>(), tick++);
     }
 
+    /// <summary>Review: every licensed rig bone's furthest move from where it sits on the gun body, over a reload.</summary>
+    public string ReloadBoneScan()
+    {
+        var view = presentation.LicensedView;
+        if (view == null || snapshot == null) return "";
+        var bones = view.Rig.Root.GetComponentsInChildren<Transform>();
+        Vector3 Local(Transform t) => view.WeaponBone.InverseTransformPoint(t.position) * view.WeaponBone.lossyScale.x;
+        var start = bones.Select(Local).ToArray();
+        var furthest = new float[bones.Length];
+        var state = lifecycle.State;
+        var reload = new CombatEvent(new EventId(1, tick, shown, 1), CombatEventKind.ReloadStarted, shown, default, new ActionPayload(state.ActiveWeaponSlot, tick, tick + 150));
+        lifecycle.State = new Shooter.Game.Contracts.ActorLifecycleState(shown, 1, true, 100, default, 0, 0, state.ActiveWeaponSlot, 30, 90, WeaponAction.Reloading, state.ActiveWeaponDefinition);
+        for (int i = 0; i < 150; i++)
+        {
+            presentation.Sync(snapshot, lifecycle, null, 0, shown, false, 1f / 60f, i == 0 ? new[] { reload } : Array.Empty<CombatEvent>(), tick++);
+            for (int b = 0; b < bones.Length; b++) furthest[b] = Mathf.Max(furthest[b], (Local(bones[b]) - start[b]).magnitude);
+        }
+        return string.Join(" ", Enumerable.Range(0, bones.Length).Where(b => !bones[b].name.StartsWith("DEF-") && !bones[b].name.StartsWith("ORG-"))
+            .Select(b => string.Format(CultureInfo.InvariantCulture, "{0}:{1:F3}", bones[b].name, furthest[b])));
+    }
+
     public void Settle(bool ads, int frames = 3)
     {
         if (snapshot == null) return;
@@ -116,6 +137,11 @@ internal sealed class ShooterViewPoseStage : IDisposable
         }
         var weapon = Camera.transform.InverseTransformPoint(view.WeaponBone.position);
         text.Append(string.Format(CultureInfo.InvariantCulture, " weaponBone=({0:F2},{1:F2},{2:F2})", weapon.x, weapon.y, weapon.z));
+        if (view.MagazineBone != null)
+        {
+            var mag = Camera.transform.InverseTransformPoint(view.MagazineBone.position);
+            text.Append(string.Format(CultureInfo.InvariantCulture, " magazine=({0:F3},{1:F3},{2:F3})", mag.x, mag.y, mag.z));
+        }
         return text.ToString();
     }
 
@@ -273,6 +299,7 @@ public static class ShooterViewPoseSweep
                     if (licensedPack != null && token.StartsWith("lbias=", StringComparison.Ordinal)) { licensedPack.HipOffset = ParseVector(token.Substring(6)); continue; }
                     if (licensedPack != null && token.StartsWith("lrot=", StringComparison.Ordinal)) { licensedPack.HipEulerDegrees = ParseVector(token.Substring(5)); continue; }
                     if (licensedPack != null && token.StartsWith("lads=", StringComparison.Ordinal)) { licensedPack.AdsOffset = ParseVector(token.Substring(5)); continue; }
+                    if (licensedPack != null && token.StartsWith("lact=", StringComparison.Ordinal)) { licensedPack.ActionOffset = ParseVector(token.Substring(5)); continue; }
                     if (licensedPack != null && token.StartsWith("vfov=", StringComparison.Ordinal)) { licensedPack.ViewModelFieldOfView = float.Parse(token.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture); continue; }
                     int eq = token.IndexOf('=');
                     if (eq <= 0) throw new FormatException("expected key=value: " + token);
@@ -298,6 +325,7 @@ public static class ShooterViewPoseSweep
                         case "fov100": stage.SetFov(100f); stage.Settle(false); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SetFov(80f); stage.Settle(false); break;
                         case "ads": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Settle(false, 12); break;
                         case "adsrt": stage.SettleRealtime(true, 60); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.SettleRealtime(false, 60); break;
+                        case "bonescan": Debug.Log("SHOOTER_RELOAD_BONES " + name + " " + stage.ReloadBoneScan()); stage.Show(weapon, false); break;
                         case "reload30": stage.Reload(.3f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "reload60": stage.Reload(.6f); ShooterFeatureBuild.RenderHandPose(stage.Camera, path); stage.Show(weapon, false); break;
                         case "adsright": stage.Settle(true, 12); ShooterFeatureBuild.RenderHandPose(stage.Camera, path, new Vector3(.75f, -.15f, .45f), new Vector3(0f, -.08f, .25f)); stage.Settle(false, 12); break;

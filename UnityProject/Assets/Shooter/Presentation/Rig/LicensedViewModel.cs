@@ -48,6 +48,10 @@ namespace Shooter.Presentation.Rig
         public readonly Vector3 DefaultHipOffset, DefaultHipEulerDegrees;
         public readonly float DefaultViewModelFieldOfView;
         public Vector3 DefaultAdsOffset { get; private set; }
+        /// <summary>Camera-local shift blended in while a reload or equip clip plays (a pack framed closer than its own eye,
+        /// whose reload lifts the gun to the face, would otherwise reach the lens).</summary>
+        public Vector3 ActionOffset { get; set; }
+        public Vector3 DefaultActionOffset { get; private set; }
         /// <summary>
         /// The trigger arm is hidden once aiming passes 60 %: in this pack's cheek weld the forearm runs under the stock a
         /// few centimetres below the eye, where the licensed sleeve (bulkier than the pack's own arm) would reach the lens.
@@ -69,9 +73,10 @@ namespace Shooter.Presentation.Rig
             ViewModelFieldOfView = DefaultViewModelFieldOfView = viewModelFov;
         }
 
-        public void ResetFraming() { HipOffset = DefaultHipOffset; HipEulerDegrees = DefaultHipEulerDegrees; ViewModelFieldOfView = DefaultViewModelFieldOfView; AdsOffset = DefaultAdsOffset; }
+        public void ResetFraming() { HipOffset = DefaultHipOffset; HipEulerDegrees = DefaultHipEulerDegrees; ViewModelFieldOfView = DefaultViewModelFieldOfView; AdsOffset = DefaultAdsOffset; ActionOffset = DefaultActionOffset; }
 
         public LicensedViewPack WithAdsOffset(Vector3 offset) { AdsOffset = DefaultAdsOffset = offset; return this; }
+        public LicensedViewPack WithActionOffset(Vector3 offset) { ActionOffset = DefaultActionOffset = offset; return this; }
 
         /// <summary>The role that plays when <paramref name="role"/> has no clip.</summary>
         public static LicensedClipRole Fallback(LicensedClipRole role) => role switch
@@ -123,7 +128,22 @@ namespace Shooter.Presentation.Rig
             // and only the elbow end of the upper arms is drawn (the trigger upper arm passes the eye at the cheek weld).
             new Vector3(.12f, -.05f, .02f), new Vector3(-2f, -10f, -8f), 62f, .85f).WithAdsOffset(new Vector3(0f, 0f, .06f)).HidingTriggerArmAtAds();
 
-        public static readonly LicensedViewPack[] All = { Ak47, M4a1 };
+        /// <summary>ADR-148: DuqueCD7's "FPS Character Animation Pack Pistol" (the AK pack's Rigify rig, 11 clips) on the G17.</summary>
+        public static readonly LicensedViewPack G17 = new LicensedViewPack(new DefinitionId("weapons/g17"), LicensedWeaponRig.PistolPilot,
+            "RIG_UE5_Comando", "animations", "DEF-spine.006", "DEF_Cuerpo", "DEF_Cargador",
+            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
+            {
+                ["HIpistol"] = new LicensedWeaponRig.SlotTextures("HIpistolColor", "HIpistolNormal", "HIpistolRoughness"),
+            },
+            new string?[] { "Idle", "Walk", "Run", "Aim_Idle", "Aim_Walk", "Fire", "Aim_Fire", "Reload", null, "Equip" },
+            Ak47.ArmBones,
+            // No eye bone: its CB-Head is a control parked a metre ahead of the gun, so the head joint (at the neck) stands
+            // in. The rig comes 36 cm back toward the eye and sits low right with the slide canted 10 degrees; ADS brings the
+            // sights 46 cm closer than the neck, and the reload and draw (which lift the gun to the face) step back out.
+            new Vector3(.12f, .06f, -.36f), new Vector3(-8f, -6f, -10f), 56f, .5f)
+            .WithAdsOffset(new Vector3(0f, 0f, -.46f)).WithActionOffset(new Vector3(-.06f, -.12f, .42f));
+
+        public static readonly LicensedViewPack[] All = { Ak47, M4a1, G17 };
         public static LicensedViewPack? For(DefinitionId weapon) => All.FirstOrDefault(p => p.Weapon.Equals(weapon));
     }
 
@@ -345,7 +365,7 @@ namespace Shooter.Presentation.Rig
             var boneRelative = Quaternion.Inverse(root.rotation) * cameraBone.rotation;
             var bonePosition = root.InverseTransformPoint(cameraBone.position);
             float hip = 1f - ads;
-            layerOffset += Pack.HipOffset * hip + (adsOffset + Pack.AdsOffset) * ads;
+            layerOffset += Pack.HipOffset * hip + (adsOffset + Pack.AdsOffset) * ads + Pack.ActionOffset * (handsBusy ? actionWeight : 0f);
             layerRotation *= Quaternion.Euler(Pack.HipEulerDegrees * hip) * Quaternion.Slerp(Quaternion.identity, adsRotation, ads);
             var view = camera.rotation * layerRotation;
             var rootRotation = view * Quaternion.Inverse(viewToBone) * Quaternion.Inverse(boneRelative);

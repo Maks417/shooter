@@ -23,18 +23,17 @@ namespace Shooter.Build
     {
         public const string Root = "Assets/Shooter/Art/Weapons/";
         public const int MaxSize = 2048, PackedSourcePlaceholderSize = 32;
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         private static bool Owned(string path) => path.Replace('\\', '/').StartsWith(Root, StringComparison.Ordinal);
 
-        /// <summary>Clip name for an animation file: "RIG_UE5_Comando_AK_Reload" → "AK_Reload".</summary>
+        /// <summary>Clip name for an animation file: the rig prefix goes ("RIG_UE5_Comando_AK_Reload" → "AK_Reload",
+        /// "RIG_UE5_Comando_Aim_Fire" → "Aim_Fire").</summary>
         public static string ClipName(string assetPath)
         {
+            const string RigPrefix = "RIG_UE5_Comando_";
             string name = Path.GetFileNameWithoutExtension(assetPath);
-            int rig = name.IndexOf("_AK_", StringComparison.Ordinal);
-            if (rig >= 0) return name.Substring(rig + 1).Replace("__", "_");
-            int natural = name.IndexOf("_Natural", StringComparison.Ordinal);
-            return natural >= 0 ? name.Substring(natural + 1) : name;
+            return (name.StartsWith(RigPrefix, StringComparison.Ordinal) ? name.Substring(RigPrefix.Length) : name).Replace("__", "_");
         }
 
         /// <summary>Held states loop (idle, hold, walk, run, the neutral pose); actions play once.</summary>
@@ -82,10 +81,15 @@ namespace Shooter.Build
             importer.clipAnimations = clips;
         }
 
-        private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal);
-        private static bool IsNormal(string path) => path.EndsWith("_normal.jpg", StringComparison.Ordinal) || path.EndsWith("_N.png", StringComparison.Ordinal);
-        private static bool IsColour(string path) => path.EndsWith("_albedo.jpg", StringComparison.Ordinal) || path.EndsWith("_D.png", StringComparison.Ordinal);
-        private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal);
+        // Texture roles by file-name suffix: "_albedo|_normal|_roughness|_metallic.jpg" (the AK pack), "_D|_N.png" (the M4
+        // pack) and "Color|Normal|Roughness|Metallic.png" (the pistol pack).
+        private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal) || path.EndsWith("Roughness.png", StringComparison.Ordinal);
+        private static bool IsNormal(string path) => path.EndsWith("_normal.jpg", StringComparison.Ordinal) || path.EndsWith("_N.png", StringComparison.Ordinal) || path.EndsWith("Normal.png", StringComparison.Ordinal);
+        private static bool IsColour(string path) => path.EndsWith("_albedo.jpg", StringComparison.Ordinal) || path.EndsWith("_D.png", StringComparison.Ordinal) || path.EndsWith("Color.png", StringComparison.Ordinal);
+        private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal) || path.EndsWith("Metallic.png", StringComparison.Ordinal);
+        private static string MetalFor(string maskPath) => maskPath.EndsWith("Roughness.png", StringComparison.Ordinal)
+            ? maskPath.Substring(0, maskPath.Length - "Roughness.png".Length) + "Metallic.png"
+            : maskPath.Substring(0, maskPath.Length - "roughness.jpg".Length) + "metallic.jpg";
 
         private void OnPreprocessTexture()
         {
@@ -115,7 +119,7 @@ namespace Shooter.Build
             if (!Owned(assetPath)) return;
             string path = assetPath.Replace('\\', '/');
             if (!IsMask(path)) return;
-            string metalPath = path.Substring(0, path.Length - "roughness.jpg".Length) + "metallic.jpg";
+            string metalPath = MetalFor(path);
             context.DependsOnSourceAsset(metalPath);
             byte[]? metal = File.Exists(metalPath) ? ReadGrey(metalPath, texture.width, texture.height) : null;
             var occlusion = new byte[texture.width * texture.height];

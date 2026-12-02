@@ -16,6 +16,7 @@ namespace Shooter.Presentation.Rig
     {
         public const string AkPilot = "WeaponArt/ak47-pilot";
         public const string M4Pilot = "WeaponArt/m4-pilot";
+        public const string PistolPilot = "WeaponArt/pistol-pilot";
         /// <summary>A material slot's textures: colour, normal and the packed mask (any may be null; mask null uses the factors).</summary>
         public readonly struct SlotTextures
         {

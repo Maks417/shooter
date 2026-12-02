@@ -160,6 +160,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-145](#adr-145--accepted-licensed-first-person-ak-pilot-an-animated-weapon-pack-drives-the-view-model) | Accepted | licensed first-person AK pilot: an animated weapon pack drives the view model | first-person AK only; extends ADR-124 (`Art/Weapons`) and ADR-142 (view-model framing FOV) |
 | [ADR-146](#adr-146--accepted-bent-first-person-support-elbows-an-authored-elbow-limit-and-low-forward-support-shoulders) | Accepted | bent first-person support elbows: an authored elbow limit and low, forward support shoulders | amends ADR-129/143 first-person arm IK; presentation and weapon content |
 | [ADR-147](#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models) | Accepted | licensed first-person M4A1 and per-pack view models | extends ADR-145 to a second pack; first-person M4A1 only |
+| [ADR-148](#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack) | Accepted | licensed first-person G17 from DuqueCD7's pistol pack | extends ADR-147 to the sidearm slot; first-person G17 only |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -2895,3 +2896,42 @@ Recordings: `Artifacts/visual-design/adr-147-m4-pilot/client-ak47` (before the f
 Rollback: remove `LicensedViewPack.M4a1` from `LicensedViewPack.All` (the M4A1 returns to the procedural gun and IK).
 
 Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-147-licensed-m4a1--2026-12-02).
+
+## ADR-148 — Accepted: licensed first-person G17 from DuqueCD7's pistol pack
+
+Date 2026-12-02. **Context.** The owner judged the first-person pistols and knife "terrible" and downloaded two more packs: DuqueCD7's CC-BY "FPS Character Animation Pack Pistol" and JUST's "Animated Knife". The owner chose the G17 for the pistol pack, and named a Sketchfab "Hitman Golden Desert Eagle" for the Golden Eagle. Intake findings:
+- **Pistol pack.** Same author, rig and file layout as the AK pack (ADR-145): `RIG_UE5_Comando.fbx`, 11 clip files (idle, walk, run, aimed idle and walk, fire, aimed fire, reload, equip, holster, hold), and a hammer-fired steel pistol with 2K colour, normal, roughness and metallic maps. No brand markings were seen. As with the AK pack, the author credits unnamed "free elements" from Sketchfab.
+- **Knife pack: rejected.** Its arm is ripped from a commercial game: a Devil May Cry 5 mesh name and Capcom texture names. Nothing from it is imported; the knife stays procedural.
+- **Golden Desert Eagle: refused.** Its page says the model is from Hitman: Blood Money with textures from Hitman: Contracts, and it is tagged as ripped. It is also a static model with no animation. The Golden Eagle stays procedural until a legitimate pack is found.
+- **JUST's arms (ADR-144).** The knife finding raises doubt about the same uploader's glove and sleeve. The owner chose to keep them and accept the risk.
+
+**Decision (first person only; presentation and the art track).**
+- **Pack.** `duquecd7-fps-pistol`: the rig, the 11 clips and the pistol maps, unchanged, pinned with the CC-BY attribution. The pack's body, shirt and glove textures are not imported.
+- **Importer.** `WeaponArtPostprocessor` v3 strips the `RIG_UE5_Comando_` prefix from clip names and reads the `Color|Normal|Roughness|Metallic.png` map convention.
+- **Descriptor `LicensedViewPack.G17`.**
+  - The aimed-idle and aimed-walk clips take the ADS role; there is no empty reload, so that role falls back to the reload.
+  - **Eye.** The rig has no eye bone. Its `CB-Head` is a control parked about a metre ahead of the gun, facing back, so a camera locked to it looked at the character from the front with the gun pointing at the lens. The Rigify head joint `DEF-spine.006` (at the neck) is the camera bone instead.
+  - **Hip.** The rig comes 36 cm back toward the eye and sits low right: (12, 6, −36) cm with (−8, −6, −10)° pitch, yaw and cant, at a 56° framing FOV.
+  - **ADS.** The measured sight correction centres the sights; the sights come a further 46 cm closer.
+  - **Action offset** (`LicensedViewPack.ActionOffset`, new). While the reload or equip clip plays, the rig steps back out by (−6, −12, +42) cm, blended by the action weight. That clip lifts the gun to the face, which at the closer framing reached the lens.
+- `LicensedViewModel.Supports` now covers `weapons/g17`; the Golden Eagle and every other gun keep the procedural meshes and IK.
+
+**Tests.** `LicensedViewModelTests` adds the G17 on the sidearm slot, with the same checks as the rifles:
+- licensed gun and arms drawn with the view-model flag; procedural gun and IK arms hidden;
+- framing FOV and ADS dolly set, then restored when handing back to the Mk14;
+- muzzle ahead of the eye; aimed muzzle within 8° of the view axis;
+- the reload moves the magazine bone.
+
+**Consequences.**
+- The G17 plays authored first-person animation on a PBR pistol. Its look is a hammer-fired steel pistol rather than a polymer Glock; the HUD and name are unchanged.
+- The knife and the Golden Eagle stay procedural.
+- Pending:
+  - the pistol mesh's upstream credit, before any release;
+  - a real-client recording;
+  - owner review in play;
+  - GPU time at Low;
+  - not in an installer.
+
+Rollback: remove `LicensedViewPack.G17` from `LicensedViewPack.All` (the G17 returns to the procedural gun and IK).
+
+Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-148-licensed-g17--2026-12-02).

@@ -2,6 +2,40 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-148 licensed G17 — 2026-12-02
+
+The owner judged the first-person pistols and knife "terrible" and downloaded two more packs. Recorded in [ADR-148](../../decisions.md#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack); the source is on top of `a592a93` (ADR-147 player fixes).
+
+**Intake.**
+- DuqueCD7's CC-BY pistol pack: the rig, 11 clips and 2K pistol maps are pinned unchanged. The gun mesh's upstream credit is unresolved, as with the AK pack.
+- JUST's knife pack is rejected: its arm is a ripped Devil May Cry 5 asset.
+- The owner's "Hitman Golden Desert Eagle" is refused: its page states it is from Hitman: Blood Money and Contracts.
+- The owner kept JUST's glove and sleeve (ADR-144) and accepted the provenance risk after the knife finding.
+
+**Review sets** (`Artifacts/visual-design/adr-148-pistol/`):
+- `clips/`: the clips from the pack's camera-bone views.
+- `sweep-a`–`sweep-e`: framing through `CB-Head`.
+- `sweep-f`: probe of the arm and gun bones. The upper arms sat 1 m ahead of the eye and the hammer ahead of the trigger: `CB-Head` is a control a metre in front of the gun, not an eye, so the character faced the lens.
+- `sweep-g`–`sweep-k`: the head joint as the eye, framing, and the reload action offset.
+- `final/`: the chosen framing, with the AK and M4 unchanged.
+- `scan/`: the bones the reload moves.
+- `g17-review.png`.
+
+**Checks on this source (dev machine; diagnostic, not reference hardware):**
+- EditMode 144/144 (`tests-editmode-20261202T210813238Z-5d1490c4`), with `LicensedViewModelTests` for the AK, M4 and G17. The G17 case first failed because the test's reload named slot 0 while the G17 sits in slot 1; it now names the held slot.
+- PlayMode 39/39 (`tests-playmode-20261202T210419097Z-fce894d2`; the later change touched only the test).
+- `Test-SourceProvenance.ps1` PASS.
+- IL2CPP client build PASS (`build-client-20261202T211313397Z-c253641a`); map-load smoke PASS (`smoke-client-20261202T211420561Z-a0c6d1ca`).
+
+**Pending:**
+- the pistol mesh's upstream credit, before any release;
+- a real-client recording;
+- owner review in play;
+- GPU time at Low;
+- not in an installer.
+
+**Next:** DJMaesen's CC-BY "knife Animated" (owner's `knife-animated.zip`, checked clean) for the knife.
+
 ## ADR-147 licensed M4A1 — 2026-12-02
 
 The owner asked for the M4 pack after the elbow fix. Recorded in [ADR-147](../../decisions.md#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models); the source is on top of `6494e47` (ADR-146).

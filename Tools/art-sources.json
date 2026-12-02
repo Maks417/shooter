@@ -68,6 +68,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"M4 - FPS Weapon Animations Pack (v.1)\" by BarcodeGames (https://sketchfab.com/barcodegames), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-147 M4 pilot: M4.fbx (rig, M4 and arms meshes, six takes: Idle, Fire, Reload, Reload_Empty, Draw, Holster) with the M4 and 5.56 cartridge colour and normal maps, unchanged from the Sketchfab download (2026-12-02). The pack's glove and hand textures were not imported; the game strips those slots and draws JUST's arms. The pack credits no third-party parts."
+    },
+    {
+      "id": "duquecd7-fps-pistol",
+      "title": "FPS Character Animation Pack Pistol",
+      "author": "Cristian David Duque Camacho (Sketchfab @DuqueCD7)",
+      "sourceUrl": "https://sketchfab.com/3d-models/fps-character-animation-pack-pistol-e2815a5bea3a4e3895b3c29a2586e671",
+      "license": "CC-BY-4.0",
+      "attribution": "\"FPS Character Animation Pack Pistol\" by Cristian David Duque Camacho (https://sketchfab.com/DuqueCD7), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-148 G17 pilot: the rig FBX, its 11 clip FBX files and the pistol's colour, normal, roughness and metallic maps, unchanged from the source archive Pistol_firsp.rar inside the Sketchfab download (2026-12-02). The pack's body, shirt and glove textures were not imported. As with the AK pack, the author states it uses free elements from Sketchfab without naming them: upstream credits for the pistol mesh are unresolved before any release."
     }
   ],
   "files": [
@@ -385,6 +394,86 @@
       "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/RIG_UE5_Comando.fbx",
       "sha256": "192f547aff1aef83c7540e05a220459650a434ff9d720fbb519e3ef66163cf8e",
       "pack": "duquecd7-fps-ak47"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Aim_Fire.fbx",
+      "sha256": "2c2a805a571b1e0cb832192c00a011aa1db615ab308698660384061bb77a27d5",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Aim_Idle.fbx",
+      "sha256": "8e37b78d785786373809207746d66d7bbf0be85016f2b6600e269cd332b2eec4",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Aim_Walk.fbx",
+      "sha256": "104ae973afdc35aaae37aec2ed3fe1cf26cba3d988f5e9d9684bea0e81257909",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Change.fbx",
+      "sha256": "f9050ce01f7aa69222c5f7bfdf1285456e5cd56dcbda2b71b26db18d394efc60",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Equip.fbx",
+      "sha256": "523daa0730ef71a970b291680efef3eb45fe3a55016cf2ae9e61fe37a02f5747",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Fire.fbx",
+      "sha256": "69f9d8be9a3fcb77ac1ce866fedbaabaf8cd347dc56b2d362dc421481d9caeb5",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Hold.fbx",
+      "sha256": "5f9afbb4bf9dc1aebb3cb8a29e53261caf4e233aff280c49297790593248762a",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Idle.fbx",
+      "sha256": "9389f8bd99da7b2a23d86926d04c9fb370f27324c9332b862f1ed13c8c2ac7e4",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Reload.fbx",
+      "sha256": "2e061be86e6800317a71aba5e5535b76020fe2b791e7d38ef875277d9cef6d2d",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Run.fbx",
+      "sha256": "f8eb4c387837b8587ae10857a1102a9eb04b22afe6f29ff80200f2e2df0f66f5",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/animations/RIG_UE5_Comando_Walk.fbx",
+      "sha256": "9abd2a215b275f3e79e22d4f4d7612e04429f92b1bb2016d9125b2047228952c",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/HIpistolColor.png",
+      "sha256": "a85d8f13e3bc2cf82f288350312162c123cd51e02536157ff59484d0d8ecbecc",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/HIpistolMetallic.png",
+      "sha256": "98c3f75b7c3b18fb3a4443e5cb31507d45251e1efc959d735529234c24ff2234",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/HIpistolNormal.png",
+      "sha256": "64f3a06097fc79433c1bcac93f399df0c7e8be3fbf907a5cec3c9845a0b27c18",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/HIpistolRoughness.png",
+      "sha256": "2bfe36d6080b48a9829a90c1d259a24c160c8d34d3fc44d7f4138b9df135990e",
+      "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/RIG_UE5_Comando.fbx",
+      "sha256": "a1225cdd3a5590bcc7ceb34fc6b84d8683f8636e4d36105e6fdcee4b83a7cb89",
+      "pack": "duquecd7-fps-pistol"
     }
   ]
 }

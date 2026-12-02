@@ -14,7 +14,7 @@ using EntityId = Shooter.Contracts.EntityId;
 
 namespace Shooter.Tests
 {
-    /// <summary>ADR-145/147: licensed packs (AK, M4) replace the procedural first-person gun and play their own clips.</summary>
+    /// <summary>ADR-145/147/148: licensed packs (AK, M4, G17) replace the procedural first-person gun and play their own clips.</summary>
     public sealed class LicensedViewModelTests
     {
         private sealed class Lifecycle : IActorLifecycle, Shooter.Game.Session.IActorStateReader
@@ -29,6 +29,7 @@ namespace Shooter.Tests
 
         [TestCase("ak47")]
         [TestCase("m4a1")]
+        [TestCase("g17")]
         public void LicensedPackDrawsItsGunPlaysItsClipsAndHandsBackToTheIkPath(string pilot)
         {
             var pack = LicensedViewPack.For(new DefinitionId("weapons/" + pilot))!;
@@ -47,13 +48,14 @@ namespace Shooter.Tests
                 MatchViewSnapshot Snapshot() => new MatchViewSnapshot(1, 10, 10, 53990, GameMatchPhase.Playing, MatchOutcome.None, FinishReason.None, 0, 0,
                     new[] { new ParticipantState(new ParticipantId(1), "Pilot", 1, true, id, new LifeId(1), true, 0, 0, 0) }, 0);
                 uint tick = 100;
+                byte held = pack.Weapon.Equals(new DefinitionId("weapons/g17")) ? (byte)1 : (byte)0; // the sidearm slot
                 void Run(string weapon, byte slot, bool aim, int frames, params CombatEvent[] events)
                 {
                     lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 30, 90, WeaponAction.Ready, new DefinitionId("weapons/" + weapon));
                     for (int i = 0; i < frames; i++)
                         presentation.Sync(Snapshot(), lifecycle, null, 0, id, aim, .05f, i == 0 ? events : Array.Empty<CombatEvent>(), tick++);
                 }
-                Run(pilot, 0, false, 20);
+                Run(pilot, held, false, 20);
                 Assert.That(presentation.LicensedViewModelActive, Is.True, pilot + " shows its licensed view model");
                 var view = presentation.LicensedView!;
                 Assert.That(view.Renderers.All(r => r.enabled), "licensed gun and arms drawn");
@@ -71,18 +73,18 @@ namespace Shooter.Tests
                 Assert.That(hipMuzzle.z, Is.GreaterThan(.3f), "muzzle ahead of the eye");
                 float hipAngle = Vector3.Angle(Vector3.forward, hipMuzzle);
                 // ADS: the measured correction lays the bore along the view, so the muzzle comes close to the screen centre.
-                Run(pilot, 0, true, 30);
+                Run(pilot, held, true, 30);
                 var adsMuzzle = camera.transform.InverseTransformPoint(view.MuzzleWorld);
                 float adsAngle = Vector3.Angle(Vector3.forward, adsMuzzle);
                 Assert.That(adsAngle, Is.LessThan(8f), $"aimed muzzle {adsAngle:F1} degrees off the view axis");
                 if (pack.HidesTriggerArmAtAds) Assert.That(view.Arms.Renderers[0].Any(r => r.enabled), Is.False, "trigger arm hidden at the cheek weld");
                 Assert.That(adsAngle, Is.LessThan(hipAngle), "aiming brings the gun onto the view axis");
-                Run(pilot, 0, false, 20);
+                Run(pilot, held, false, 20);
                 // Reload: the clip takes the magazine off the gun mid-way.
                 var weaponBone = view.WeaponBone; var magazine = view.MagazineBone!;
                 float seated = weaponBone.InverseTransformPoint(magazine.position).magnitude * weaponBone.lossyScale.x;
-                var reload = new CombatEvent(new EventId(1, tick, id, 1), CombatEventKind.ReloadStarted, id, default, new ActionPayload(0, tick, tick + 150));
-                lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, 0, 30, 90, WeaponAction.Reloading, new DefinitionId("weapons/" + pilot));
+                var reload = new CombatEvent(new EventId(1, tick, id, 1), CombatEventKind.ReloadStarted, id, default, new ActionPayload(held, tick, tick + 150));
+                lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, held, 30, 90, WeaponAction.Reloading, new DefinitionId("weapons/" + pilot));
                 float furthest = 0f;
                 for (int i = 0; i < 150; i++)
                 {
