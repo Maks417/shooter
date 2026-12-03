@@ -6,7 +6,9 @@ using Shooter.Build;
 using Shooter.Contracts;
 using Shooter.Generation;
 using Shooter.Generation.Environment;
+using Shooter.Generation.Icons;
 using Shooter.Presentation.Rig;
+using Shooter.Presentation.Session;
 using Shooter.Presentation.View;
 using UnityEditor;
 using UnityEngine;
@@ -96,6 +98,61 @@ namespace Shooter.Tests
         }
 
         [Test]
+        public void TheHudIconTracesTheRgd5InProfile()
+        {
+            var owned = new List<Object>();
+            try
+            {
+                var prop = LicensedPropMesh.Load(LicensedProps.ForMeshKey("grenade")!, owned.Add);
+                // The trace draws +Z right and +Y up: the prop's +X (spoon) side faces right, the fuse stays up.
+                var trace = prop.Silhouette;
+                var baked = prop.Mesh.vertices;
+                Assert.That(trace.Positions.Count, Is.EqualTo(baked.Length));
+                for (int i = 0; i < baked.Length; i += 97)
+                {
+                    Assert.That(trace.Positions[i].Z, Is.EqualTo(baked[i].x));
+                    Assert.That(trace.Positions[i].Y, Is.EqualTo(baked[i].y));
+                }
+                var atlas = IconAtlas.Build(IconLibrary.All, new[] { new WeaponSilhouetteSource("grenade", WeaponSilhouetteSource.SpanFor("grenade"), new[] { trace }) });
+                Assert.That(atlas.TryGet(WeaponSilhouetteSource.IconName("grenade"), out var e), Is.True);
+                int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1;
+                var rowMin = new int[e.Height]; var rowMax = new int[e.Height];
+                for (int y = 0; y < e.Height; y++) { rowMin[y] = int.MaxValue; rowMax[y] = -1; }
+                for (int y = 0; y < e.Height; y++)
+                    for (int x = 0; x < e.Width; x++)
+                    {
+                        if (atlas.Pixels[(e.Y + y) * atlas.Width + e.X + x] < 128) continue;
+                        minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+                        rowMin[y] = Mathf.Min(rowMin[y], x); rowMax[y] = Mathf.Max(rowMax[y], x);
+                    }
+                string? dump = System.Environment.GetEnvironmentVariable("SHOOTER_ICON_DUMP");
+                if (!string.IsNullOrEmpty(dump))
+                {
+                    System.IO.Directory.CreateDirectory(dump);
+                    var tile = new Texture2D(e.Width, e.Height, TextureFormat.RGBA32, false, true);
+                    var px = new Color32[e.Width * e.Height];
+                    for (int y = 0; y < e.Height; y++)
+                        for (int x = 0; x < e.Width; x++)
+                        {
+                            byte v = atlas.Pixels[(e.Y + y) * atlas.Width + e.X + x];
+                            byte ink = v >= 128 ? (byte)255 : (byte)0;
+                            px[(e.Height - 1 - y) * e.Width + x] = new Color32(ink, v, v, 255);
+                        }
+                    tile.SetPixels32(px); tile.Apply();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dump, "weapon.grenade.png"), tile.EncodeToPNG());
+                    Object.DestroyImmediate(tile);
+                }
+                Assert.That(maxY - minY, Is.GreaterThan(maxX - minX), "taller than wide: fuse over the egg body");
+                Assert.That(maxY - minY, Is.GreaterThan(e.Height * 3 / 4), "fitted to the cell");
+                // The pull ring hangs right of the fuse: the upper rows reach further right than the fuse alone.
+                int top = minY + 2, ring = minY + (maxY - minY) / 4;
+                Assert.That(rowMax[ring] - rowMax[top], Is.GreaterThan(4), "ring right of the fuse");
+                Assert.That(rowMin[ring], Is.GreaterThanOrEqualTo(rowMin[top] - 1), "nothing left of the fuse");
+            }
+            finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
+        [Test]
         public void HandsAndFlightDrawTheLicensedGrenade()
         {
             var root = new GameObject("Licensed prop test");
@@ -113,6 +170,9 @@ namespace Shooter.Tests
                 // The knife keeps its packaged mesh and palette.
                 Assert.That(presentation.TryGetPropVisual("knife", out var knife, out _), Is.True);
                 Assert.That(knife!.name, Does.Not.StartWith("Licensed prop"));
+                // The HUD and kill-feed icon is traced from the RGD-5 too.
+                var icon = UiIconAtlas.RegisteredWeapons!.Single(w => w.MeshKey == "grenade");
+                Assert.That(icon.Meshes.Single().Positions.Count, Is.EqualTo(mesh.vertexCount));
             }
             finally { Object.DestroyImmediate(root); }
         }

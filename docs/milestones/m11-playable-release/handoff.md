@@ -2,6 +2,30 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-152 HUD grenade icon — 2026-12-03
+
+After 0.3.32 the owner asked for the HUD grenade icon to show the RGD-5 outline. Recorded as an amendment to [ADR-152](../../decisions.md#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model). The source is on `1f4ecfa`.
+
+**Change:**
+- The icon atlas now traces the grenade from the baked RGD-5 mesh instead of the packaged M67-style LOD0.
+- The trace is turned a quarter around +Y so the spoon side faces right.
+- This covers the HUD and the kill feed, which both draw `weapon.grenade` from the atlas.
+
+**Results:**
+- EditMode 155/155 PASS (`m0-foundation/1f4ecfa…/tests-editmode-20261203T102106023Z-5d3904c0`), including the new `LicensedPropTests.TheHudIconTracesTheRgd5InProfile`.
+- PlayMode PASS (`tests-playmode-20261203T102651097Z-ce19a7f8`).
+- Pure `Test-All.ps1` PASS (`test-all-20261203T102932191Z-43afbb20`) and `Test-SourceProvenance.ps1` PASS.
+- These runs pruned the `b3bdd3e` EditMode, PlayMode and `Test-All` runs cited in [Delivery 0.3.32](#delivery-0332--2026-12-03); their results stay recorded there.
+
+**Captures** (`Artifacts/visual-design/adr-152-rgd5`), rendered from the atlas in the editor, not in a client:
+- `hud-icon-before-after.png`: the old round outline (top) and the RGD-5 (bottom) at 14 px, 32 px and 192 px.
+- `hud-icon-view-angles.png`: the eight view angles compared.
+
+**Pending:**
+- not in an installer (0.3.32 still draws the round outline);
+- no real-client capture of the HUD or kill feed;
+- owner review.
+
 ## Delivery 0.3.32 — 2026-12-03
 
 `Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.32` on clean `b3bdd3e` PASS (`m11-playable-release/b3bdd3e…/deliver-20261203T095305109Z-9c92937b`). It carries ADR-150 to ADR-152 on top of 0.3.31: the `fix/play-log-0331` branch (ADR-151) was merged into `main` with ADR-150 and ADR-152 at the owner's request.

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using Shooter.Contracts;
 using Shooter.Presentation.View;
 using UnityEngine;
 
@@ -16,8 +17,13 @@ namespace Shooter.Presentation.Rig
     {
         public Mesh Mesh { get; }
         public Material[] Materials { get; }
+        /// <summary>
+        /// The baked model for the ADR-085 HUD icon trace, turned a quarter around +Y so the prop's +X side faces the
+        /// icon's right (<c>MeshSilhouette</c> draws +Z right, +Y up): the RGD-5's spoon and ring stand out in profile.
+        /// </summary>
+        public MeshData Silhouette { get; }
 
-        private LicensedPropMesh(Mesh mesh, Material[] materials) { Mesh = mesh; Materials = materials; }
+        private LicensedPropMesh(Mesh mesh, Material[] materials, MeshData silhouette) { Mesh = mesh; Materials = materials; Silhouette = silhouette; }
 
         /// <summary>Loads and bakes <paramref name="definition"/>; the created mesh goes to <paramref name="own"/>.</summary>
         public static LicensedPropMesh Load(LicensedPropDefinition definition, Action<UnityEngine.Object> own)
@@ -50,7 +56,22 @@ namespace Shooter.Presentation.Rig
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             own(mesh);
-            return new LicensedPropMesh(mesh, materials);
+            return new LicensedPropMesh(mesh, materials, SilhouetteOf(vertices, source.triangles));
+        }
+
+        /// <summary>Icon-trace copy of the baked vertices: prop (x, y, z) becomes (−z, y, x), a proper rotation.</summary>
+        public static MeshData SilhouetteOf(Vector3[] vertices, int[] triangles)
+        {
+            var positions = new Float3[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++) positions[i] = new Float3(-vertices[i].z, vertices[i].y, vertices[i].x);
+            var indices = new uint[triangles.Length];
+            for (int i = 0; i < triangles.Length; i++) indices[i] = (uint)triangles[i];
+            // MeshSilhouette reads positions and indices only; the other streams are placeholders.
+            var normals = new Float3[vertices.Length];
+            var tangents = new Float4[vertices.Length];
+            var uv = new Float2[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++) { normals[i] = new Float3(0f, 1f, 0f); tangents[i] = new Float4(1f, 0f, 0f, 1f); }
+            return new MeshData(positions, normals, tangents, uv, indices, new[] { new Submesh(0, (uint)indices.Length, 0) });
         }
 
         /// <summary>Model root space to prop space: R · Scale · (p − Origin).</summary>

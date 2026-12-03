@@ -512,20 +512,22 @@ namespace Shooter.Presentation.Rig
                     // scalability without replacing the player's sights/grips with distant proxies.
                     var localData = weaponLod == 0 ? heldData : MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, 0);
                     var licensedProp = LicensedProps.ForMeshKey(source.MeshKey);
+                    MeshData iconData = localData;
                     if (licensedProp != null)
                     {
                         // ADR-152: a licensed model (the RGD-5) draws the prop in every hand and in flight, with its own
-                        // pinned textures; the packaged LOD0 still traces the HUD icon below.
+                        // pinned textures, and traces the HUD and kill-feed icon in profile.
                         var art = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
                         set.Held = set.Local = art.Mesh;
                         licensedPropPalettes[art.Mesh] = art.Materials;
+                        iconData = art.Silhouette;
                     }
                     else
                     {
                         set.Held = Own(Upload(heldData, false));
                         set.Local = weaponLod == 0 ? set.Held : Own(Upload(localData, false));
                     }
-                    var silhouetteParts = new List<MeshData> { localData };
+                    var silhouetteParts = new List<MeshData> { iconData };
                     var magazine = MapVisualClosure.DecodeWeaponMagazine(visuals, source.MeshKey);
                     if (magazine != null) { set.Magazine = Own(Upload(magazine, false)); silhouetteParts.Add(magazine); }
                     var cycle = MapVisualClosure.DecodeWeaponCycle(visuals, source.MeshKey);

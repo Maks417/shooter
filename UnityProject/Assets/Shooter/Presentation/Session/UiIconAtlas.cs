@@ -25,6 +25,9 @@ namespace Shooter.Presentation.Session
         /// <summary>True once weapon silhouettes from the packaged meshes are in the atlas.</summary>
         public static bool HasWeapons { get { Promote(); return atlasHasWeapons && atlas != null; } }
 
+        /// <summary>The weapon silhouette sources last registered (null before the first bind).</summary>
+        public static IReadOnlyList<WeaponSilhouetteSource>? RegisteredWeapons => weapons;
+
         /// <summary>True while a weapon atlas is being traced off the main thread.</summary>
         public static bool Building => pending != null && !pending.IsCompleted;
 

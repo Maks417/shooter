@@ -3089,7 +3089,7 @@ Date 2026-12-03. **Context.** The grenade was still the procedural M67-style pro
   - A metallic-roughness map that varies becomes MapSurface's packed Lit mask (R metal from blue, G occlusion 1, A smoothness from green), BC7 in the art mipmap limit group. The RGD-5's painted body and bare fuse and spoon differ per texel. A flat map (within 8 levels) still only scales the factors, so the arms are unchanged. The glTF occlusion slot is not read.
 - **Prop as data.** A weapon definition's optional `visual.licensedProp` block names a pinned .glb (resource and model), the model-space point that becomes the prop origin, a uniform scale, and an optional rotation: `prop = R · scale · (model − origin)`. Only a built-in prop mesh key (`knife`, `grenade`) takes one; every weapon drawn with that mesh must name the same model, and a licensed prop takes no skin. `Tools/generate_weapon_catalog.py` validates it and emits `LicensedProps.g.cs` (pure, `Presentation.Model`).
 - **Grenade placement.** Origin `[0.001, 0.52, 0.046]`, the body's centre on its axis; scale `0.105`, the RGD-5's 58 mm body; no rotation. The grenade is about 134 mm tall with its fuse and ring.
-- **Drawing.** `LicensedPropMesh` bakes the one mesh into prop space when packaged visuals bind. It replaces the grenade's held and local meshes, so the first-person hand, bots' hands, the armory showcase and thrown grenades all draw the RGD-5. It is drawn with its own imported material, kept apart from the packaged palettes. A model that does not load throws: there is no procedural fallback. The packaged grenade LOD0 still traces the HUD icon. Hand grips, hip pose and throw choreography are unchanged, since the body centre and axes match the old prop.
+- **Drawing.** `LicensedPropMesh` bakes the one mesh into prop space when packaged visuals bind. It replaces the grenade's held and local meshes, so the first-person hand, bots' hands, the armory showcase and thrown grenades all draw the RGD-5. It is drawn with its own imported material, kept apart from the packaged palettes. A model that does not load throws: there is no procedural fallback. The HUD and kill-feed icon is traced from the RGD-5 too (amendment below). Hand grips, hip pose and throw choreography are unchanged, since the body centre and axes match the old prop.
 
 **Tests.**
 - EditMode `LicensedPropTests`: the import is one readable static mesh with a packed mask (BC7, linear, art mipmap group) and 1K colour; a flat map makes no mask; the baked mesh is centred, 58 mm across, fuse up and spoon on +X; a bound presentation draws the grenade with the RGD-5 material while the knife keeps its packaged mesh. `FirstPersonHandlingTests` now expects the RGD-5 in the grenade slot.
@@ -3097,13 +3097,19 @@ Date 2026-12-03. **Context.** The grenade was still the procedural M67-style pro
 
 **Consequences.**
 - The grenade is the licensed RGD-5 everywhere it is drawn, at 3,764 triangles on every LOD (the procedural prop had LODs).
-- The HUD and kill-feed icon keep the procedural outline.
+- The HUD and kill-feed icon is the RGD-5's profile (amendment below; the 0.3.32 installer still has the procedural outline).
 - New licensed props (a knife world model, say) are a pinned .glb and a definition block.
 - Pending:
   - owner review in play;
   - a real-client recording;
   - GPU time at Low;
   - not in an installer.
+
+**Amendment (2026-12-03, after 0.3.32): HUD icon.** The ADR-085 icon atlas traced the grenade's HUD and kill-feed icon from the packaged M67-style LOD0, so the HUD kept a round grenade.
+- A licensed prop now gives the icon trace its own baked mesh (`LicensedPropMesh.Silhouette`), in place of the packaged LOD0.
+- The trace draws +Z right and +Y up. The copy is turned a quarter around +Y (prop (x, y, z) → (−z, y, x)) so the prop's +X side faces right. Of eight view angles compared, this one reads best as an RGD-5: egg body, fuse, pull ring to the right of the fuse, and the spoon down the side at large sizes.
+- The icon keeps its one-cell span. The procedural shape in `TacticalUi` stays as the fallback while the atlas is pending.
+- Test: EditMode `LicensedPropTests.TheHudIconTracesTheRgd5InProfile` (fuse up, taller than wide, ring right of the fuse), and the bind test checks that the registered grenade source is the RGD-5.
 
 Rollback: remove the grenade's `visual.licensedProp` block and rerun the generator (the grenade returns to the ADR-111 prop).
 
