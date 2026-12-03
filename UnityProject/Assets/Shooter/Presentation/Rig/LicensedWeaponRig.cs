@@ -2,30 +2,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Shooter.Presentation.View;
 using UnityEngine;
 
 namespace Shooter.Presentation.Rig
 {
     /// <summary>
     /// ADR-145: a licensed first-person weapon pack (arms, gun and their animation clips on one rig) instanced for the
-    /// first-person view. Only the gun is drawn from the pack: material slots without a pinned texture set (the pack's
-    /// own body, shirt and gloves) are stripped from the meshes, and each kept slot gets a MapSurface material built
-    /// from its <c>&lt;slot&gt;_albedo|normal|roughness</c> textures (the roughness import is the packed Lit mask).
+    /// first-person view. Only the gun is drawn from the pack: material slots the pack's definition does not list (the
+    /// pack's own body, shirt and gloves) are stripped from the meshes, and each listed slot gets a MapSurface material
+    /// built from its pinned textures (ADR-150: <c>visual.licensedView.slots</c>; the mask import is the packed Lit mask).
     /// </summary>
     public sealed class LicensedWeaponRig : IDisposable
     {
-        public const string AkPilot = "WeaponArt/ak47-pilot";
-        public const string M4Pilot = "WeaponArt/m4-pilot";
-        public const string PistolPilot = "WeaponArt/pistol-pilot";
-        public const string KnifePilot = "WeaponArt/knife-pilot";
-        /// <summary>A material slot's textures: colour, normal and the packed mask (any may be null; mask null uses the factors).</summary>
-        public readonly struct SlotTextures
-        {
-            public readonly string Albedo; public readonly string? Normal, Mask;
-            public readonly float Metallic, Smoothness;
-            public SlotTextures(string albedo, string? normal, string? mask, float metallic = 0f, float smoothness = .4f)
-            { Albedo = albedo; Normal = normal; Mask = mask; Metallic = metallic; Smoothness = smoothness; }
-        }
         public GameObject Root { get; }
         public IReadOnlyDictionary<string, AnimationClip> Clips { get; }
         public IReadOnlyList<Renderer> Renderers { get; }
@@ -42,10 +31,14 @@ namespace Shooter.Presentation.Rig
         public Transform? Bone(string name) => bones.TryGetValue(name, out var t) ? t : null;
 
         /// <summary>Loads and instances a pack under <paramref name="parent"/>; created meshes and materials go to <paramref name="own"/>.</summary>
-        /// <param name="slots">Material slot → its textures; null uses the <c>&lt;slot&gt;_albedo|normal|roughness</c> convention.</param>
+        /// <param name="slots">The drawn material slots and their textures; every other slot is stripped.</param>
         public static LicensedWeaponRig Load(string pack, string model, Transform parent, Action<UnityEngine.Object> own,
-            IReadOnlyDictionary<string, SlotTextures>? slots = null, string cameraBone = "Camera", string clipFolder = "animations")
+            IReadOnlyList<LicensedSlotTextures> slots, string cameraBone, string clipFolder)
         {
+            var bySlot = new Dictionary<string, LicensedSlotTextures>(StringComparer.Ordinal);
+            foreach (var s in slots) bySlot[s.Slot] = s;
+            Texture2D Texture(string name) => Resources.Load<Texture2D>(pack + "/" + name)
+                ?? throw new InvalidOperationException("ADR-150: weapon texture missing: " + pack + "/" + name);
             var prefab = Resources.Load<GameObject>(pack + "/" + model) ?? throw new InvalidOperationException("ADR-145: weapon art missing: " + pack + "/" + model);
             var root = UnityEngine.Object.Instantiate(prefab, parent, false);
             root.name = "Licensed weapon " + pack;
@@ -57,25 +50,21 @@ namespace Shooter.Presentation.Rig
             Material? Build(string slot)
             {
                 if (materials.TryGetValue(slot, out var cached)) return cached;
-                var names = slots == null ? new SlotTextures(slot + "_albedo", slot + "_normal", slot + "_roughness")
-                    : slots.TryGetValue(slot, out var mapped) ? mapped : (SlotTextures?)null;
-                var albedo = names.HasValue ? Resources.Load<Texture2D>(pack + "/" + names.Value.Albedo) : null;
                 Material? material = null;
-                if (albedo != null)
+                if (bySlot.TryGetValue(slot, out var names))
                 {
+                    // A listed texture that does not load fails here: no silent untextured fallback (AGENTS.md).
                     material = new Material(shader) { name = slot + " (ADR-145)" };
-                    material.SetTexture("_BaseMap", albedo);
+                    material.SetTexture("_BaseMap", Texture(names.Albedo));
                     material.SetColor("_BaseColor", Color.white);
-                    var normal = names!.Value.Normal != null ? Resources.Load<Texture2D>(pack + "/" + names.Value.Normal) : null;
-                    if (normal != null) { material.SetTexture("_BumpMap", normal); material.EnableKeyword("_NORMALMAP"); }
-                    var mask = names.Value.Mask != null ? Resources.Load<Texture2D>(pack + "/" + names.Value.Mask) : null;
-                    if (mask != null)
+                    if (names.Normal != null) { material.SetTexture("_BumpMap", Texture(names.Normal)); material.EnableKeyword("_NORMALMAP"); }
+                    if (names.Mask != null)
                     {
-                        material.SetTexture("_MetallicGlossMap", mask);
+                        material.SetTexture("_MetallicGlossMap", Texture(names.Mask));
                         material.SetFloat("_Metallic", 1f); material.SetFloat("_Smoothness", 1f);
                         material.EnableKeyword("_METALLICSPECGLOSSMAP");
                     }
-                    else { material.SetFloat("_Metallic", names.Value.Metallic); material.SetFloat("_Smoothness", names.Value.Smoothness); }
+                    else { material.SetFloat("_Metallic", names.Metallic); material.SetFloat("_Smoothness", names.Smoothness); }
                     own(material);
                 }
                 materials[slot] = material;
@@ -110,6 +99,9 @@ namespace Shooter.Presentation.Rig
                 if (renderer is SkinnedMeshRenderer smr) { smr.updateWhenOffscreen = true; smr.quality = SkinQuality.Bone4; }
                 drawn.Add(renderer);
             }
+            // A listed slot the model does not have (a renamed material) would leave that part of the gun undrawn.
+            var unused = bySlot.Keys.Where(slot => !materials.ContainsKey(slot)).ToArray();
+            if (unused.Length > 0) throw new InvalidOperationException("ADR-150: " + pack + " has no material slot " + string.Join(", ", unused));
             var bones = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (!bones.ContainsKey(t.name)) bones[t.name] = t;
             return new LicensedWeaponRig(root, clips, drawn, bones, cameraBone);

@@ -23,6 +23,7 @@
   },
   "visual": {
     "meshKey": "golden-eagle",
+    "skin": "gold-plate",
     "geometryRecipe": "golden-eagle",
     "magazineCycle": true,
     "nearFieldScale": 1.15,

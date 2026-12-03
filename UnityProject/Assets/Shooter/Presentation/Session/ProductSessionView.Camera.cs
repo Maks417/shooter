@@ -94,7 +94,6 @@ namespace Shooter.Presentation.Session
             }
             if (reducedFlash)
             {
-                muzzleFlashRemaining = 0f;
                 analyticFxPresenter?.Sync(suppressMuzzleFlash: true);
             }
             if (camera != null && !IsAiming())

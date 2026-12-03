@@ -2,6 +2,118 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-152 licensed RGD-5 grenade — 2026-12-03
+
+The owner downloaded Trip's CC-BY 4.0 "RGD-5 GRENADE" from Sketchfab to replace the procedural grenade. Recorded in [ADR-152](../../decisions.md#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model). The source sits on top of the uncommitted ADR-150 work, on `0030b46`.
+
+**Owner choices (2026-12-03):**
+- The 4K download (57.8 MB) was refused for the public repo, and the owner re-downloaded the 1K conversion: `rgd-5_grenade.glb`, 4,165,552 bytes, sha256 `44fba949…dc48`.
+- ADR-150 stays uncommitted. This work builds on it and commits nothing.
+
+**Import and placement:**
+- The file's glTF asset block names Trip (https://sketchfab.com/Triptonic), CC-BY-4.0 and the source URL. It is pinned as `trip-rgd5` with the attribution line in `Tools/art-sources.json`.
+- One static mesh (3,764 triangles) and one material. The metallic-roughness map is not flat: 46 % of texels have metal near 0 (paint) and 18 % near 1 (fuse, spoon, ring). `GlbArtImporter` v3 packs it per texel. Its red (occlusion) channel equals the green (roughness), so it is not used.
+- The mesh's slices put the body axis at model (0.001, *, 0.046) and the body's 0.55-unit waist at y 0.52, with the fuse up and the spoon on +X. Scale 0.105 gives the RGD-5's 58 mm body and a 134 mm overall height.
+
+**Defect found during the work (fixed):**
+- The bound grenade first drew with the packaged "coated weapon metal". The palette cache is cleared a second time at the end of the bind, which dropped the licensed entry. Licensed props now keep their materials in their own map.
+- The ADR-150 session reported it through `FirstPersonHandlingTests` (slot 3 expected the olive-enamel palette slot), and that test now expects the RGD-5.
+
+**Results:**
+- `Test-All.ps1`: 4 pure suites PASS (`test-all-20261203T092346049Z-08bb1d0b`; Simulation 814 including the 3 new `LicensedPropTests`).
+- EditMode 154/154 PASS (`tests-editmode-20261203T092347051Z-255f4d65`), including the 4 new `LicensedPropTests` and `FirstPersonHandlingTests`.
+- PlayMode 39/39 PASS (`tests-playmode-20261203T093030791Z-cb36e93c`).
+- `test_generate_weapon_catalog.py` 44 tests, `test_set_weapon_view_pose.py`, generator `--check`, `Test-SourceProvenance.ps1` (after the PlayMode lane, which leaves a transient init scene while it runs), fixtures, contract lock and asmdef graph: all PASS.
+- No client build, smoke or installer.
+
+**Captures** (`Artifacts/visual-design/adr-152-rgd5`, editor pose stage after the G17):
+- `grenade-view.png` and `grenade-under.png`: the RGD-5 in the same cradle as the M67 it replaces (`before-m67-view.png`), with the body in the palm and the fuse, spoon and ring above the fingers.
+- The `right` and `grip` views are framed for rifles and show only the hand.
+
+**Pending:**
+- owner review in play: first person, bots' hands, the throw and the flight;
+- a real-client recording;
+- GPU time at Low (3,764 triangles at every distance);
+- not in an installer.
+- The HUD icon keeps the procedural outline.
+
+## ADR-150 sights, licensed data and skins — 2026-12-03
+
+The owner reviewed 0.3.31 in play. The hands and the licensed AK-47 and G17 at the hip were good. The defects were:
+- sights missing or misaligned at ADS, with the M4A1 badly off;
+- no hands on the grenade;
+- no new textures on the Golden Eagle.
+
+The owner asked for code that keeps the current hands, makes weapon textures easy to change, and makes new weapons easy to add. Recorded in [ADR-150](../../decisions.md#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins). The source is on top of `0030b46` (Delivery 0.3.31 record).
+
+**Owner choices (2026-12-03):**
+- all three phases;
+- the Golden Eagle's gold is ambientCG's CC0 Metal048A. The set name, URL and size were confirmed before the download: `https://ambientcg.com/get?file=Metal048A_1K-JPG.zip`, 2,595,307 bytes, matching the API. The Hitman files stay unused.
+
+**Root causes and fixes:**
+- **Grenade hands.** After a licensed pack, the IK trigger arm was never shown again. The IK path now owns both arms' visibility.
+- **Sights.** The guessed bore and front sight missed the M4's post (the eye sat at the buffer tube) and took the G17's rear sight as its front. Each pack now authors its sight line from a vertex survey of the pack (`ShooterLicensedSightSurvey`, `Artifacts/visual-design/adr-150-sights/survey`, `survey-b`):
+  - M4 aperture .0855 m at −.0635, post .087 at .345;
+  - AK notch .0662 at .150, post .0655 at .495;
+  - G17 notch .0754 at −.1186, post .0768 at .2005.
+- **Mounted sights.** The collimator and scopes mount on the AK dust cover and the M4 flat-top. The M4's rear aperture folds while one is mounted.
+- **M4 finish.** Metallic .15, smoothness .35 (no gloss map; near-black albedo).
+- **Golden Eagle.** Slot 6 wears Metal048A, pinned as `ambientcg-weapon-metals` (colour, OpenGL normal, roughness, metalness). `WeaponArtPostprocessor` packs roughness and metalness into the Lit mask (read back in the test: metal ≈1, smoothness ≈.91).
+
+**Data path:**
+- The four licensed packs moved from C# into `visual.licensedView` (ak47, m4a1, g17, knife), with the same values. The generated rows were checked against the old table.
+- Skins are `Content/WeaponSkins/gold-plate.skin.json` plus `visual.skin`.
+- The generator writes `LicensedViewDefinitions.g.cs` and `WeaponSkins.g.cs`.
+- The View Pose Editor and `set_weapon_view_pose.py --licensed` tune and save a pack.
+
+**Tests:**
+- EditMode 150/150 (`m0-foundation/0030b46…/tests-editmode-20261203T075810486Z-72645722`). New cases:
+  - sights on the view axis at the authored eye relief;
+  - a mounted collimator on the rail;
+  - slot textures and clips from the definition;
+  - the rail against the generator;
+  - IK hands on the grenade and Golden Eagle after a licensed gun;
+  - `WeaponSkinTests`.
+- PlayMode 39/39 (`tests-playmode-20261203T080547819Z-62dd5bb3`).
+- Pure `Test-All.ps1` PASS (`test-all-20261203T075808994Z-65821c6e`), with the new `LicensedViewDefinitionTests` and `WeaponSkinTests`.
+- `test_generate_weapon_catalog.py` 39 tests, `test_set_weapon_view_pose.py`, generator `--check`, `Test-SourceProvenance.ps1`, fixtures, contract lock and asmdef graph: all PASS.
+- IL2CPP client build PASS (`build-client-20261203T081119482Z-c4b25a29`); map-load smoke PASS (`smoke-client-20261203T081440882Z-00bb6f20`).
+
+**Captures** (`Artifacts/visual-design/adr-150-sights/final`, editor pose stage, `sheet.png`):
+- AK and M4 irons and collimator at ADS, and scope2 at the hip, with the sights on the view axis.
+- The G17 notch and post line up.
+- The grenade, shown after the G17, holds in a visible hand.
+- The Golden Eagle draws in the Metal048A gold. In the flat diagnostic light it reads as a pale, even gold.
+
+**Owner follow-ups (2026-12-03), after the first recordings:**
+- **Aim sway.** The ADS correction now follows the aimed clip's pose. It is sampled 64 times over the loop and recomputed every frame at ADS. The test reads the rear and front sights within 0.5 mm of the axis at five points across the sway; before this they sat 1–4 mm off.
+- **M4 spare magazine.** `Mag2` (the one the reload brings in) draws only while a reload clip plays (`licensedView.bones.spareMagazine: "Mag2_j"`). The test sees it hidden at rest and drawn during the reload.
+- **Rectangle when firing.** This was ADR-056's screen overlay, not the flash: two hard-edged white rectangles at 28% opacity for 0.09 s over the middle of the screen on every local shot. It is removed. The world flash, fire ball, smoke and light carry the shot.
+- **AK hand over the front post.** At ADS the AK clip's support-hand middle knuckle sat 2.2° above the sight line. `framing.supportOffsetAtAds: [0, -0.03, 0]` (view frame) drops the drawn support arm 3 cm at full ADS, leaving it 2.1° below. A new test checks every licensed gun's drawn hands against the sight line near the post (M4 −2.9°, G17 −9.8°). Editor captures: `Artifacts/visual-design/adr-150-sights/ak-hand` (`before-after.png`, `centre-before-after.png`).
+
+**Real-client recordings** (`Tools/Record-ViewModel.ps1` on the IL2CPP client; the loadout was checked in `player.log`, and the owner's armory, career and settings files were restored with matching checksums):
+- `client-ak-eagle`: AK-47 on irons, Golden Eagle sidearm. The Golden Eagle draws gold with its sights centred. Firing still showed the rectangle at that point.
+- `client-m4-g17`: M4A1 with the collimator, G17 sidearm. The collimator dot and the G17 sights are centred, and the grenade sits in a drawn hand.
+- `client-ak-eagle-2`, after all four follow-ups: firing shows only the flash and smoke (`fire-sheet.png`), and at ADS the AK's notch and post are clear of the glove (`ads-grenade.png`).
+  - The grenade step stayed on the knife (the HUD reads KNIFE), as it did in `client-ak-eagle`.
+  - The scripted walk ended against a wall, where the wall lowering takes the knife off-screen. Neither is a verdict on the grenade.
+
+**Tests after the follow-ups:**
+- EditMode 149/150 (`tests-editmode-20261203T090308264Z-a6e665c9`). The one failure is `FirstPersonHandlingTests.EveryLoadoutSlotKeepsSemanticMaterialsAndHidesAbsentMovingParts`: slot 3 now draws "Licensed prop grenade (ADR-152)", one material, from another session's unfinished ADR-152 work in the same checkout. It is not caused by ADR-150. Before ADR-152 landed, EditMode was 150/150 (`tests-editmode-20261203T084543803Z-28b62adc`, with the sway, spare magazine and overlay fixes).
+- PlayMode 39/39 (`tests-playmode-20261203T090921101Z-01aaf554`).
+- IL2CPP client build PASS (`build-client-20261203T091152015Z-6eeb6e76`); smoke PASS (`smoke-client-20261203T091833004Z-5136dfbc`). The build also carries the ADR-152 work as it stood at 09:11Z.
+- Pure `Test-All.ps1`: Contracts, Simulation and Game PASS. Generation failed once on `SoldierMotionTests.ReusedPoseEvaluationDoesNotAllocateAfterWarmup` (7,752 bytes allocated while the Unity lane compiled alongside). It passed 3 of 3 alone; it is in code this work does not touch.
+- **Combined ADR-150 and ADR-152 tree** (after the grenade session fixed its palette and the slot test):
+  - EditMode 154/154 (`tests-editmode-20261203T092347051Z-255f4d65`);
+  - PlayMode 39/39 (`tests-playmode-20261203T093030791Z-cb36e93c`);
+  - pure `Test-All.ps1` PASS, all four suites (`test-all-20261203T092346049Z-08bb1d0b`).
+- `test_generate_weapon_catalog.py` (45 tests, including ADR-152's), `test_set_weapon_view_pose.py` and the generator `--check`: PASS.
+
+**Pending / NotClaimed:**
+- owner review in play: sights on every gun, the AK hand drop, grenade hands, and the Golden Eagle gold (its tint is a one-line skin value);
+- GPU time at Low;
+- not in an installer.
+
 ## Delivery 0.3.31 — 2026-12-02
 
 `Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.31` on clean `4d4ab9f` PASS (`m11-playable-release/4d4ab9f…/deliver-20261202T220531858Z-bc7c01b4`). It carries ADR-131 to ADR-149 on top of 0.3.30.

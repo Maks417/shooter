@@ -267,7 +267,9 @@ namespace Shooter.Tests
                     var materials = weapon.GetComponent<MeshRenderer>().sharedMaterials;
                     Assert.That(materials.Length, Is.EqualTo(mesh.subMeshCount), "Extra materials would redraw the last submesh.");
                     if (slot == 2) Assert.That(materials[2].name, Does.Contain("Machined steel"));
-                    if (slot == 3) Assert.That(materials[4].name, Does.Contain("Olive enamel"));
+                    // ADR-152: the grenade is the licensed RGD-5, drawn with its own pinned textures.
+                    if (slot == 3) Assert.That(mesh.name, Does.StartWith("Licensed prop grenade"));
+                    if (slot == 3) Assert.That(materials.Single().IsKeywordEnabled("_METALLICSPECGLOSSMAP"), "RGD-5 packed mask, not the packaged enamel");
                     Assert.That(weapon.Find("FP magazine").gameObject.activeSelf, Is.EqualTo(slot < 2));
                     Assert.That(weapon.Find("FP cycle").gameObject.activeSelf, Is.EqualTo(slot < 2));
                 }

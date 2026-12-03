@@ -18,14 +18,17 @@ namespace Shooter.Build
     /// <item>the node tree becomes a GameObject hierarchy;</item>
     /// <item>skinned meshes become <see cref="SkinnedMeshRenderer"/>s with their joints, inverse bind matrices and up to four weights per vertex;</item>
     /// <item>materials become <c>Shooter/MapSurface</c> materials: base colour and normal textures, metallic and roughness factors, double-sided;</item>
+    /// <item>a metallic-roughness map that varies across the surface becomes the packed Lit mask (R metallic, G occlusion 1,
+    /// A smoothness; ADR-152); a flat one only scales the factors;</item>
     /// <item>embedded PNG/JPG images become BC7 textures in the <see cref="EnvironmentArtPostprocessor.MipmapLimitGroup"/> mipmap limit group (512 px on Low).</item>
     /// </list>
     /// glTF is right-handed, Unity left-handed: X is mirrored (positions, normals, rotations, bind matrices), triangle
-    /// winding is reversed and V is flipped. Camera nodes and meshes without a skin (the pack's preview crosshair) are
-    /// not imported. Only files under <see cref="Root"/> are accepted. Sparse accessors, Draco and other extensions are
-    /// rejected rather than guessed.
+    /// winding is reversed and V is flipped. Camera nodes are not imported. In a file with skins only the skinned meshes
+    /// are (the arms pack's preview crosshair is not); a file without skins is a static prop (ADR-152: the RGD-5), whose
+    /// meshes become <see cref="MeshRenderer"/>s on their nodes. Only files under <see cref="Root"/> are accepted. Sparse
+    /// accessors, Draco and other extensions are rejected rather than guessed.
     /// </summary>
-    [ScriptedImporter(2, "glb")]
+    [ScriptedImporter(3, "glb")]
     public sealed class GlbArtImporter : ScriptedImporter
     {
         public const string Root = "Assets/Shooter/Art/";
@@ -115,16 +118,29 @@ namespace Shooter.Build
                     if (baseMap != null) material.SetTexture("_BaseMap", baseMap);
                     float metallic = pbr != null && pbr.Has("metallicFactor") ? pbr.Get("metallicFactor").Float : 1f;
                     float roughness = pbr != null && pbr.Has("roughnessFactor") ? pbr.Get("roughnessFactor").Float : 1f;
-                    // The metallic-roughness texture scales the factors per texel (G roughness, B metal). Its mean is
-                    // used: the pack's maps are flat 1-colour images, and MapSurface packs smoothness differently.
+                    // The metallic-roughness texture scales the factors per texel (G roughness, B metal). A flat map (the
+                    // arms pack's 1-colour images) only scales the factors by its mean; one that varies (ADR-152: the
+                    // RGD-5's painted body and bare fuse) becomes MapSurface's packed mask, smoothness in alpha.
+                    Texture2D? mask = null;
                     if (pbr != null && pbr.Has("metallicRoughnessTexture"))
                     {
                         int image = textureSources[pbr.Get("metallicRoughnessTexture").Get("index").Int].Get("source").Int;
-                        var mean = MeanColor(glb.BufferView(images[image].Get("bufferView").Int));
-                        metallic *= mean.b; roughness *= mean.g;
+                        var bytes = glb.BufferView(images[image].Get("bufferView").Int);
+                        mask = PackedMask(bytes, metallic, roughness, name + "_image" + image + "_mask");
+                        if (mask == null) { var mean = MeanColor(bytes); metallic *= mean.b; roughness *= mean.g; }
                     }
-                    material.SetFloat("_Metallic", Mathf.Clamp01(metallic));
-                    material.SetFloat("_Smoothness", Mathf.Clamp01(1f - roughness));
+                    if (mask != null)
+                    {
+                        built.Textures.Add(mask);
+                        material.SetTexture("_MetallicGlossMap", mask);
+                        material.SetFloat("_Metallic", 1f); material.SetFloat("_Smoothness", 1f);
+                        material.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    }
+                    else
+                    {
+                        material.SetFloat("_Metallic", Mathf.Clamp01(metallic));
+                        material.SetFloat("_Smoothness", Mathf.Clamp01(1f - roughness));
+                    }
                     var normal = Texture(source.Has("normalTexture") ? source.Get("normalTexture") : null, true);
                     if (normal != null)
                     {
@@ -174,6 +190,24 @@ namespace Shooter.Build
                     p++;
                 }
             }
+            // ADR-152: a file without skins is a static prop; each mesh node draws its primitives in place.
+            if (skins.Count == 0)
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    var node = nodes[i];
+                    if (!node.Has("mesh")) continue;
+                    var primitives = meshes[node.Get("mesh").Int].Get("primitives").Items;
+                    for (int p = 0; p < primitives.Count; p++)
+                    {
+                        var mesh = BuildPrimitive(glb, primitives[p], transforms[i].name + (p == 0 ? "" : "_" + p));
+                        built.Meshes.Add(mesh);
+                        var go = transforms[i].gameObject;
+                        if (p > 0) { go = new GameObject(mesh.name); go.transform.SetParent(transforms[i], false); }
+                        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        var renderer = go.AddComponent<MeshRenderer>();
+                        renderer.sharedMaterial = primitives[p].Has("material") ? materials[primitives[p].Get("material").Int] : null;
+                    }
+                }
             return built;
         }
 
@@ -275,6 +309,37 @@ namespace Shooter.Build
             var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear);
             if (!decoded.LoadImage(bytes, false)) throw new FormatException("ADR-144: undecodable image " + name);
             decoded.Apply(true, false);
+            return Compress(decoded, linear, name);
+        }
+
+        /// <summary>Largest spread of a channel, in 8-bit levels, below which a metallic-roughness map counts as flat.</summary>
+        public const int FlatMaskSpread = 8;
+
+        /// <summary>
+        /// ADR-152: the packed Lit mask of a glTF metallic-roughness image (B metal, G roughness, each times its factor):
+        /// R metallic, G occlusion 1, A smoothness. Null when both channels are flat (within <see cref="FlatMaskSpread"/>).
+        /// </summary>
+        public static Texture2D? PackedMask(byte[] image, float metallicFactor, float roughnessFactor, string name)
+        {
+            var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
+            if (!decoded.LoadImage(image, false)) { UnityEngine.Object.DestroyImmediate(decoded); throw new FormatException("ADR-152: undecodable metallic-roughness image " + name); }
+            var pixels = decoded.GetPixels32(0);
+            int minG = 255, maxG = 0, minB = 255, maxB = 0;
+            foreach (var c in pixels) { minG = Math.Min(minG, c.g); maxG = Math.Max(maxG, c.g); minB = Math.Min(minB, c.b); maxB = Math.Max(maxB, c.b); }
+            if (maxG - minG <= FlatMaskSpread && maxB - minB <= FlatMaskSpread) { UnityEngine.Object.DestroyImmediate(decoded); return null; }
+            float metal = Mathf.Clamp01(metallicFactor), rough = Mathf.Clamp01(roughnessFactor);
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                var c = pixels[i];
+                pixels[i] = new Color32((byte)Mathf.RoundToInt(c.b * metal), 255, 0, (byte)(255 - Mathf.RoundToInt(c.g * rough)));
+            }
+            decoded.SetPixels32(pixels, 0);
+            decoded.Apply(true, false);
+            return Compress(decoded, true, name);
+        }
+
+        private static Texture2D Compress(Texture2D decoded, bool linear, string name)
+        {
             EditorUtility.CompressTexture(decoded, TextureFormat.BC7, TextureCompressionQuality.Normal);
             // Rebuilt with the art mipmap limit group so Low streams at most 512 px (ADR-139).
             var texture = new Texture2D(decoded.width, decoded.height, decoded.format, decoded.mipmapCount, linear, true,

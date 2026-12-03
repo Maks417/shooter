@@ -39,7 +39,17 @@
       45
     ],
     "cycleTravelMeters": 0,
-    "muzzleFx": "none"
+    "muzzleFx": "none",
+    "licensedProp": {
+      "resource": "WeaponArt/rgd5",
+      "model": "rgd-5_grenade",
+      "origin": [
+        0.001,
+        0.52,
+        0.046
+      ],
+      "scale": 0.105
+    }
   },
   "audio": {
     "shot": "GrenadeThrow"

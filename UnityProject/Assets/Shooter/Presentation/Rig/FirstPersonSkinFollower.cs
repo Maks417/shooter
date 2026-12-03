@@ -46,6 +46,10 @@ namespace Shooter.Presentation.Rig
         private readonly (Transform? shoulder, Quaternion offset)[] shoulders = new (Transform?, Quaternion)[2];
         private readonly float[] handRatio = new float[2], driverHandScale = new float[2];
         private readonly Vector3[] palmShift = new Vector3[2];
+        private readonly Vector3[] sideOffset = new Vector3[2];
+
+        /// <summary>ADR-150: a world-space shift of one whole drawn arm (shoulder to fingertips), applied by <see cref="Sync"/>.</summary>
+        public void SetOffset(int side, Vector3 world) => sideOffset[side] = world;
 
         public Transform Hand(int side) => skinArms[side].Hand;
 
@@ -129,13 +133,13 @@ namespace Shooter.Presentation.Rig
         {
             var list = pairs[side];
             // The palm shift moves the hand and its fingers together (the arm bones come first in the list).
-            Vector3 shift = Vector3.zero;
+            Vector3 shift = sideOffset[side];
             var (shoulder, shoulderOffset) = shoulders[side];
             if (shoulder != null && list.Count > 0)
             {
                 var (upperDriver, upperSkin, _) = list[0];
                 shoulder.rotation = upperDriver.rotation * shoulderOffset;
-                shoulder.position = upperDriver.position - shoulder.TransformVector(upperSkin.localPosition);
+                shoulder.position = upperDriver.position + sideOffset[side] - shoulder.TransformVector(upperSkin.localPosition);
             }
             for (int i = 0; i < list.Count; i++)
             {
@@ -145,7 +149,7 @@ namespace Shooter.Presentation.Rig
                 {
                     // The hand follows the driver's hand scale (first-person hand scale, review collapse).
                     float ratio = driverHandScale[side] > 1e-6f ? driver.localScale.x / driverHandScale[side] : 1f;
-                    shift = driver.rotation * palmShift[side] * ratio;
+                    shift = sideOffset[side] + driver.rotation * palmShift[side] * ratio;
                     skin.position = driver.position + shift;
                     skin.localScale = Vector3.one * (handRatio[side] * ratio);
                 }

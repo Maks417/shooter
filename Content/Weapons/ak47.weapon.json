@@ -77,7 +77,78 @@
     "cycleTravelMeters": 0.08,
     "adsSeconds": 0.22,
     "handlingStyle": "Ak",
-    "muzzleFlashScale": 1.15
+    "muzzleFlashScale": 1.15,
+    "licensedView": {
+      "resource": "WeaponArt/ak47-pilot",
+      "model": "RIG_UE5_Comando",
+      "clipFolder": "animations",
+      "armRig": "rigify",
+      "bones": {
+        "camera": "Camera",
+        "weapon": "DEF-Weapon",
+        "magazine": "Magazine"
+      },
+      "clips": {
+        "idle": "AK_Idle",
+        "walk": "AK_Walk",
+        "run": "AK_Run",
+        "idleAim": "AK_Idle_Aim",
+        "walkAim": "AK_Walk_Aim",
+        "fire": "AK_Fire",
+        "aimFire": "AK_Aim_Fire",
+        "reload": "AK_Reload",
+        "equip": "AK_Equip"
+      },
+      "slots": {
+        "Material.000": {
+          "albedo": "Material.000_albedo",
+          "normal": "Material.000_normal",
+          "mask": "Material.000_roughness"
+        },
+        "Material.007": {
+          "albedo": "Material.007_albedo",
+          "normal": "Material.007_normal",
+          "mask": "Material.007_roughness"
+        }
+      },
+      "framing": {
+        "hipOffset": [
+          0.02,
+          0.05,
+          -0.05
+        ],
+        "hipEulerDegrees": [
+          -3,
+          -9,
+          -6
+        ],
+        "modelFovDegrees": 62,
+        "upperArmFrom": 0.5,
+        "supportOffsetAtAds": [
+          0,
+          -0.03,
+          0
+        ]
+      },
+      "sight": {
+        "rear": [
+          0,
+          -0.15,
+          0.0662
+        ],
+        "front": [
+          0,
+          -0.495,
+          0.0655
+        ],
+        "eyeReliefMeters": 0.3
+      },
+      "rail": [
+        0,
+        -0.05,
+        0.0565
+      ]
+    }
   },
   "audio": {
     "shot": "Ak47Shot",

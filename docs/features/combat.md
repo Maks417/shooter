@@ -142,7 +142,7 @@ Feedback is presentation only, driven by authority events:
 | Grenade | A cook raise from `WeaponAction.Cooking`, then a cosmetic flying grenade after `ProjectileSpawned` |
 | Impacts | Bounded particles (generated sparks and chips, licensed CC0 dust flipbook per [ADR-126](../decisions.md#adr-126--accepted-licensed-fire-and-smoke-flipbooks-and-burning-wrecks)) and generated decals |
 
-**Local-only effects.** The full-screen muzzle overlay is for the local shooter only ([ADR-056](../decisions.md#adr-056--accepted-last-weapon-quick-switch-q-and-local-only-muzzle-overlay)).
+**Local-only effects.** The "Shot" subtitle is for the local shooter only ([ADR-056](../decisions.md#adr-056--accepted-last-weapon-quick-switch-q-and-local-only-muzzle-overlay)). There is no screen muzzle overlay: ADR-150 removed its hard-edged wash, and the shot shows as the world flash and light at the muzzle.
 
 **Safety and accessibility.** First-person rendering can never reveal enemies through walls. Accessibility can reduce shake, sway, flash and blur without changing authoritative spread.
 

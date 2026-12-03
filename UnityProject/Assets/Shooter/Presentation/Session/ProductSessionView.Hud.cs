@@ -27,11 +27,6 @@ namespace Shooter.Presentation.Session
         private void TickAccessibilityPresentation(float dt)
         {
             if (dt < 0f) dt = 0f;
-            if (muzzleFlashRemaining > 0f)
-            {
-                muzzleFlashRemaining -= dt;
-                if (muzzleFlashRemaining < 0f) muzzleFlashRemaining = 0f;
-            }
             if (subtitleRemaining > 0f)
             {
                 subtitleRemaining -= dt;
@@ -54,10 +49,8 @@ namespace Shooter.Presentation.Session
             if (FirstPersonHitFeedback.IsLocalShot(ev.Kind, ev.Instigator, local)
                 && !IsKnifeWeapon(ev))
             {
-                // Cosmetic local view flash only; bot/remote ShotAccepted must not flash the screen.
-                // ReducedFlash suppresses the overlay while preserving shot audio and world muzzle proxies.
-                // Knife melee must not flash as a gunshot.
-                if (!reducedFlash) muzzleFlashRemaining = 0.09f;
+                // ADR-150: no screen overlay for the shot (its hard-edged wash read as a rectangle over the sights); the
+                // world flash, fire ball and light at the muzzle carry it. Knife melee is not captioned as a gunshot.
                 if (subtitlesEnabled) ShowSubtitle("Shot");
             }
             else if (FirstPersonHitFeedback.IsLocalShot(ev.Kind, ev.Instigator, local) && IsKnifeWeapon(ev))
@@ -891,19 +884,6 @@ namespace Shooter.Presentation.Session
 
         private void DrawAccessibilityOverlays()
         {
-            if (muzzleFlashRemaining > 0f && !reducedFlash)
-            {
-                // Soft lower-center wash near the muzzle, not a full-screen bubble flash.
-                float alpha = Mathf.Clamp01(muzzleFlashRemaining / 0.09f) * 0.28f;
-                float w = Screen.width;
-                float h = Screen.height;
-                var prev = GUI.color;
-                GUI.color = UiInk.Of(UiTokens.Caption, alpha);
-                GUI.DrawTexture(new Rect(w * 0.28f, h * 0.42f, w * 0.44f, h * 0.38f), Texture2D.whiteTexture);
-                GUI.color = UiInk.Of(UiTokens.CaptionGlow, alpha * 0.55f);
-                GUI.DrawTexture(new Rect(w * 0.38f, h * 0.52f, w * 0.24f, h * 0.22f), Texture2D.whiteTexture);
-                GUI.color = prev;
-            }
             if (subtitlesEnabled && subtitleRemaining > 0f && !string.IsNullOrEmpty(subtitleText))
             {
                 // ADR-123 caption: brand face on a HUD plate, in the same scaled logical space as the rest of the HUD.

@@ -33,6 +33,8 @@ internal sealed class ShooterViewPoseStage : IDisposable
     private Shooter.Game.Contracts.MatchViewSnapshot? snapshot;
     public Camera Camera { get; }
     public float Fov { get; private set; } = 80f;
+    /// <summary>The licensed view model now drawn, or null (ADR-150 sight picker).</summary>
+    public LicensedViewModel? LicensedView => presentation.LicensedView;
 
     public ShooterViewPoseStage()
     {
@@ -60,7 +62,8 @@ internal sealed class ShooterViewPoseStage : IDisposable
     {
         var definition = new DefinitionId("weapons/" + weapon);
         var profile = WeaponVisualProfiles.Require(definition);
-        byte slot = profile.Family == WeaponVisualFamily.Sidearm ? (byte)1 : profile.Family == WeaponVisualFamily.Melee ? (byte)2 : (byte)0;
+        byte slot = profile.Family == WeaponVisualFamily.Sidearm ? (byte)1 : profile.Family == WeaponVisualFamily.Melee ? (byte)2
+            : profile.Family == WeaponVisualFamily.Throwable ? (byte)3 : (byte)0;
         var id = new EntityId(++entity);
         shown = id;
         lifecycle.State = new Shooter.Game.Contracts.ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 7, 35, WeaponAction.Ready, definition);
@@ -312,8 +315,13 @@ public static class ShooterViewPoseSweep
                     var licensedPack = LicensedViewPack.For(new DefinitionId("weapons/" + weapon));
                     if (licensedPack != null && token.StartsWith("lbias=", StringComparison.Ordinal)) { licensedPack.HipOffset = ParseVector(token.Substring(6)); continue; }
                     if (licensedPack != null && token.StartsWith("lrot=", StringComparison.Ordinal)) { licensedPack.HipEulerDegrees = ParseVector(token.Substring(5)); continue; }
-                    if (licensedPack != null && token.StartsWith("lads=", StringComparison.Ordinal)) { licensedPack.AdsOffset = ParseVector(token.Substring(5)); continue; }
+                    if (licensedPack != null && token.StartsWith("lrelief=", StringComparison.Ordinal)) { licensedPack.EyeRelief = float.Parse(token.Substring(8), NumberStyles.Float, CultureInfo.InvariantCulture); continue; }
                     if (licensedPack != null && token.StartsWith("lact=", StringComparison.Ordinal)) { licensedPack.ActionOffset = ParseVector(token.Substring(5)); continue; }
+                    if (licensedPack != null && token.StartsWith("lsupport=", StringComparison.Ordinal)) { licensedPack.SupportOffsetAtAds = ParseVector(token.Substring(9)); continue; }
+                    // ADR-150: the iron sight line and the rail (weapon bone frame, metres).
+                    if (licensedPack != null && token.StartsWith("lrear=", StringComparison.Ordinal)) { licensedPack.SightRear = ParseVector(token.Substring(6)); continue; }
+                    if (licensedPack != null && token.StartsWith("lfront=", StringComparison.Ordinal)) { licensedPack.SightFront = ParseVector(token.Substring(7)); continue; }
+                    if (licensedPack != null && token.StartsWith("lrail=", StringComparison.Ordinal)) { licensedPack.Rail = ParseVector(token.Substring(6)); continue; }
                     if (licensedPack != null && token.StartsWith("vfov=", StringComparison.Ordinal)) { licensedPack.ViewModelFieldOfView = float.Parse(token.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture); continue; }
                     int eq = token.IndexOf('=');
                     if (eq <= 0) throw new FormatException("expected key=value: " + token);
@@ -425,10 +433,13 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         draft.SupportPole = EditorGUILayout.Vector3Field("Support elbow pole", draft.SupportPole);
         draft.TriggerShoulder = EditorGUILayout.Vector3Field("Trigger shoulder", draft.TriggerShoulder);
         draft.TriggerPole = EditorGUILayout.Vector3Field("Trigger elbow pole", draft.TriggerPole);
+        var pack = LicensedViewPack.For(new DefinitionId("weapons/" + draft.Weapon));
+        if (pack != null) LicensedPackFields(pack);
         bool changed = EditorGUI.EndChangeCheck();
         EditorGUILayout.Space();
-        if (GUILayout.Button("Revert to saved")) { Load(draft.Weapon); changed = true; }
+        if (GUILayout.Button("Revert to saved")) { pack?.ResetFraming(); Load(draft.Weapon); changed = true; }
         if (GUILayout.Button("Save to weapon definition")) Save();
+        if (pack != null && GUILayout.Button("Save licensed pack to weapon definition")) SaveLicensed(pack);
         if (GUILayout.Button("Copy sweep line")) EditorGUIUtility.systemCopyBuffer = SweepLine();
         EditorGUILayout.HelpBox(status, MessageType.None);
         EditorGUILayout.EndScrollView();
@@ -436,7 +447,62 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         var rect = GUILayoutUtility.GetRect(320, 180, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         float h = rect.width * 9f / 16f; if (h > rect.height) { rect.width = rect.height * 16f / 9f; } else rect.height = h;
         if (target != null) GUI.DrawTexture(rect, target, ScaleMode.ScaleToFit, false);
+        if (pack != null && ads)
+        {
+            // ADR-150 sight picker: the view axis. Aimed, the rear and front sight (or the mounted sight's eye line) sit on it.
+            var centre = rect.center;
+            EditorGUI.DrawRect(new Rect(centre.x - 12f, centre.y, 24f, 1f), new Color(0f, 1f, .4f, .8f));
+            EditorGUI.DrawRect(new Rect(centre.x, centre.y - 12f, 1f, 24f), new Color(0f, 1f, .4f, .8f));
+        }
         EditorGUILayout.EndHorizontal();
+    }
+
+    /// <summary>ADR-150: the licensed pack's framing, iron sight line and rail (weapon bone frame, metres), edited live.</summary>
+    private static void LicensedPackFields(LicensedViewPack pack)
+    {
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Licensed pack (" + pack.Resource + ")", EditorStyles.boldLabel);
+        pack.HipOffset = EditorGUILayout.Vector3Field("Hip offset (m)", pack.HipOffset);
+        pack.HipEulerDegrees = EditorGUILayout.Vector3Field("Hip rotation (deg)", pack.HipEulerDegrees);
+        pack.ViewModelFieldOfView = EditorGUILayout.Slider("Model FOV", pack.ViewModelFieldOfView, 20f, 100f);
+        pack.ActionOffset = EditorGUILayout.Vector3Field("Reload/equip offset (m)", pack.ActionOffset);
+        pack.SupportOffsetAtAds = EditorGUILayout.Vector3Field("Support arm at ADS (m, view)", pack.SupportOffsetAtAds);
+        if (!pack.Aims) return;
+        EditorGUILayout.LabelField("Sight line (weapon bone frame, m)", EditorStyles.miniBoldLabel);
+        pack.SightRear = EditorGUILayout.Vector3Field("Rear sight", pack.SightRear);
+        pack.SightFront = EditorGUILayout.Vector3Field("Front sight", pack.SightFront);
+        pack.EyeRelief = EditorGUILayout.Slider("Eye relief (m)", pack.EyeRelief, .02f, .6f);
+        if (pack.Rail is Vector3 rail) pack.Rail = EditorGUILayout.Vector3Field("Rail (mounted sights)", rail);
+    }
+
+    /// <summary>The aimed sight line's angle off the view axis (degrees) and the rear point's depth, for the status line.</summary>
+    private string SightReadout()
+    {
+        var view = stage?.LicensedView;
+        if (view == null || !view.Pack.Aims || !ads) return "";
+        var cam = stage!.Camera.transform;
+        var rear = cam.InverseTransformPoint(view.WeaponBone.TransformPoint(view.AimRearLocal));
+        var front = cam.InverseTransformPoint(view.WeaponBone.TransformPoint(view.AimRearLocal + view.AimDirectionLocal));
+        float Off(Vector3 p) => Mathf.Atan2(new Vector2(p.x, p.y).magnitude, p.z) * Mathf.Rad2Deg;
+        return string.Format(CultureInfo.InvariantCulture, "\nsight: rear {0:F2} deg off axis at {1:F3} m, front {2:F2} deg at {3:F3} m",
+            Off(rear), rear.z, Off(front), front.z);
+    }
+
+    private static string Json(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "[{0:0.####},{1:0.####},{2:0.####}]", v.x, v.y, v.z);
+    private static string Json(float f) => f.ToString("0.####", CultureInfo.InvariantCulture);
+
+    private void SaveLicensed(LicensedViewPack pack)
+    {
+        var json = new StringBuilder("{\"framing\":{\"hipOffset\":" + Json(pack.HipOffset) + ",\"hipEulerDegrees\":" + Json(pack.HipEulerDegrees)
+            + ",\"modelFovDegrees\":" + Json(pack.ViewModelFieldOfView));
+        if (pack.ActionOffset != Vector3.zero || pack.Definition.ActionOffset.LengthSquared > 0) json.Append(",\"actionOffset\":" + Json(pack.ActionOffset));
+        if (pack.SupportOffsetAtAds != Vector3.zero || pack.Definition.SupportOffsetAtAds.LengthSquared > 0) json.Append(",\"supportOffsetAtAds\":" + Json(pack.SupportOffsetAtAds));
+        json.Append('}');
+        if (pack.Aims)
+            json.Append(",\"sight\":{\"rear\":" + Json(pack.SightRear) + ",\"front\":" + Json(pack.SightFront) + ",\"eyeReliefMeters\":" + Json(pack.EyeRelief) + "}");
+        if (pack.Rail is Vector3 rail) json.Append(",\"rail\":" + Json(rail));
+        json.Append('}');
+        RunSetter(new[] { "Tools/set_weapon_view_pose.py", draft.Weapon, "--licensed", json.ToString() });
     }
 
     private void Load(string weapon)
@@ -453,8 +519,9 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         var id = new DefinitionId("weapons/" + draft.Weapon);
         ProductActorPresentation.ViewTuningOverride = d => d.Equals(id) ? tuning : (ProductActorPresentation.ViewTuning?)null;
         stage.SetFov(wide ? 100f : 80f);
+        stage.LicensedView?.RetuneSight();
         stage.Settle(ads, 6);
-        status = stage.Probe().ToString();
+        status = stage.Probe().ToString() + SightReadout();
         if (target == null) { target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); target.Create(); }
         ShooterFeatureBuild.RenderHandPoseInto(stage.Camera, target);
         Repaint();
@@ -468,11 +535,13 @@ public sealed class ShooterViewPoseWindow : EditorWindow
         + " sShoulder=" + draft.Triple(draft.SupportShoulder) + " sPole=" + draft.Triple(draft.SupportPole)
         + " tShoulder=" + draft.Triple(draft.TriggerShoulder) + " tPole=" + draft.Triple(draft.TriggerPole);
 
-    private void Save()
+    private void Save() => RunSetter(new[] { "Tools/set_weapon_view_pose.py", draft.Weapon, "--hip-bias", draft.Triple(draft.HipBias),
+        "--hip-rotation", draft.Triple(draft.HipRotation), "--pose", draft.PoseJson() });
+
+    private void RunSetter(string[] arguments)
     {
         string repo = Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
-        string args = string.Join(" ", new[] { "Tools/set_weapon_view_pose.py", draft.Weapon, "--hip-bias", draft.Triple(draft.HipBias),
-            "--hip-rotation", draft.Triple(draft.HipRotation), "--pose", draft.PoseJson() }.Select(Quote));
+        string args = string.Join(" ", arguments.Select(Quote));
         var start = new System.Diagnostics.ProcessStartInfo("python", args)
         {
             WorkingDirectory = repo, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
@@ -548,7 +617,7 @@ public static class ShooterWeaponArtCapture
                         ShooterFeatureBuild.Render(camera, Path.Combine(output, $"{pair.Key}-{k}.png"));
                     }
                     // Motion trace (camera-bone frame, every clip frame): the weapon bone and both wrists, for splitting long takes.
-                    var traced = new[] { rig.Bone(pack.WeaponBone), rig.Bone(pack.ArmBones("R").hand), rig.Bone(pack.ArmBones("L").hand) };
+                    var traced = new[] { rig.Bone(pack.WeaponBone), rig.Bone(pack.ArmBones("R").Hand), rig.Bone(pack.ArmBones("L").Hand) };
                     int frames = Mathf.RoundToInt(clip.length * clip.frameRate);
                     for (int f = 0; f <= frames; f++)
                     {
@@ -586,6 +655,63 @@ public static class ShooterWeaponArtCapture
                 sky?.Dispose();
                 foreach (var o in owned) if (o != null) UnityEngine.Object.DestroyImmediate(o);
                 UnityEngine.Object.DestroyImmediate(stage);
+            }
+        }
+        catch (Exception error) { Debug.LogError("SHOOTER_FAILURE: " + error); EditorApplication.Exit(1); }
+    }
+}
+
+/// <summary>
+/// ADR-150 sight survey: for every aiming licensed pack, the gun's vertices in the weapon bone's frame (metres, bone
+/// rotation, no scale) and the aimed eye in the same frame, written as CSV under -shooterCaptureRoot. The authored
+/// sight points (rear notch or aperture, front post tip) and the optic rail are read off these surveys.
+/// </summary>
+public static class ShooterLicensedSightSurvey
+{
+    public static void Dump()
+    {
+        try
+        {
+            ShooterBuild.CheckToolchain();
+            string output = Path.GetFullPath(ShooterBuild.Argument("-shooterCaptureRoot")); Directory.CreateDirectory(output);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); QualitySettings.SetQualityLevel(0, true);
+            using var stage = new ShooterViewPoseStage();
+            foreach (var pack in LicensedViewPack.All.Where(p => p.Aims))
+            {
+                string weapon = pack.Weapon.ToString().Substring("weapons/".Length);
+                stage.Show(weapon, true);
+                var view = stage.LicensedView ?? throw new InvalidOperationException("no licensed view for " + weapon);
+                var bone = view.WeaponBone;
+                Vector3 Local(Vector3 world) => Quaternion.Inverse(bone.rotation) * (world - bone.position);
+                var text = new StringBuilder("renderer,x,y,z\n");
+                foreach (var r in view.Rig.Renderers)
+                {
+                    Vector3[] vertices;
+                    if (r is SkinnedMeshRenderer skinned)
+                    {
+                        var baked = new Mesh(); skinned.BakeMesh(baked, false);
+                        vertices = baked.vertices.Select(v => r.transform.position + r.transform.rotation * v).ToArray();
+                        UnityEngine.Object.DestroyImmediate(baked);
+                    }
+                    else vertices = r.GetComponent<MeshFilter>().sharedMesh.vertices.Select(r.transform.TransformPoint).ToArray();
+                    foreach (var v in vertices.Select(Local))
+                        text.Append(string.Format(CultureInfo.InvariantCulture, "{0},{1:F5},{2:F5},{3:F5}\n", r.name, v.x, v.y, v.z));
+                }
+                File.WriteAllText(Path.Combine(output, weapon + "-vertices.csv"), text.ToString());
+                var eye = Local(stage.Camera.transform.position);
+                var forward = Quaternion.Inverse(bone.rotation) * stage.Camera.transform.forward;
+                var up = Quaternion.Inverse(bone.rotation) * stage.Camera.transform.up;
+                var muzzle = Local(view.MuzzleWorld);
+                // The aimed sight line in the camera's frame: rear and front should sit on the view axis.
+                var rear = stage.Camera.transform.InverseTransformPoint(bone.TransformPoint(view.AimRearLocal));
+                var front = stage.Camera.transform.InverseTransformPoint(bone.TransformPoint(view.AimRearLocal + view.AimDirectionLocal));
+                string line = string.Format(CultureInfo.InvariantCulture,
+                    "{0} eye=({1:F4},{2:F4},{3:F4}) forward=({4:F4},{5:F4},{6:F4}) up=({7:F4},{8:F4},{9:F4}) muzzle=({10:F4},{11:F4},{12:F4}) boneScale={13:F4} rearCam=({14:F4},{15:F4},{16:F4}) frontCam=({17:F4},{18:F4},{19:F4})",
+                    weapon, eye.x, eye.y, eye.z, forward.x, forward.y, forward.z, up.x, up.y, up.z, muzzle.x, muzzle.y, muzzle.z, bone.lossyScale.x,
+                    rear.x, rear.y, rear.z, front.x, front.y, front.z);
+                File.AppendAllText(Path.Combine(output, "survey.txt"), line + "\n");
+                ShooterFeatureBuild.RenderHandPose(stage.Camera, Path.Combine(output, weapon + "-ads.png"));
+                Debug.Log("SHOOTER_SIGHT_SURVEY " + line);
             }
         }
         catch (Exception error) { Debug.LogError("SHOOTER_FAILURE: " + error); EditorApplication.Exit(1); }

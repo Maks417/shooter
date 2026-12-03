@@ -195,6 +195,12 @@ namespace Shooter.Presentation.Rig
         private Material? riflePolymer;
         private Material[] weaponMaterials = Array.Empty<Material>();
         private readonly Dictionary<Mesh, Material[]> weaponPalettes = new Dictionary<Mesh, Material[]>();
+        /// <summary>ADR-152: licensed prop meshes (the RGD-5) and their own imported materials; not a packaged palette.</summary>
+        private readonly Dictionary<Mesh, Material[]> licensedPropPalettes = new Dictionary<Mesh, Material[]>();
+        /// <summary>ADR-150: the packaged mesh key of every uploaded gun mesh (held, local, magazine, cycle), for its skin.</summary>
+        private readonly Dictionary<Mesh, string> weaponMeshKeys = new Dictionary<Mesh, string>();
+        /// <summary>ADR-150: one material per (skin, palette slot), shared by every mesh that wears the skin.</summary>
+        private readonly Dictionary<(string skin, int slot), Material> skinMaterials = new Dictionary<(string, int), Material>();
         private WeaponRecipe? motionRecipe;
         private DefinitionId localVisibleWeaponId;
         /// <summary>Last gun seen in each slot this life: random loadouts mean a slot no longer implies a weapon (ADR-102).</summary>
@@ -329,6 +335,30 @@ namespace Shooter.Presentation.Rig
             return local ? meshes.local : meshes.held;
         }
 
+        /// <summary>
+        /// ADR-107 collimator eye height above its rail and behind the rail centre (metres). The rail itself is internal to
+        /// the generator (feature-locked), so a licensed mount recovers it from the public collimator eye.
+        /// </summary>
+        internal const float CollimatorEyeAboveRail = .032f, CollimatorEyeBehindRail = .02f;
+
+        /// <summary>ADR-107 sight rail centre top of a mount kind, in the procedural gun's weapon space.</summary>
+        public static Vector3 ProceduralRail(string mountKind)
+        {
+            var collimator = WeaponSights.EyeFor(mountKind, "collimator");
+            return new Vector3(0f, collimator.Y - CollimatorEyeAboveRail, collimator.Z + CollimatorEyeBehindRail);
+        }
+
+        /// <summary>ADR-150: the mounted sight a licensed gun draws on its rail, or null for its own irons.</summary>
+        private LicensedMountedSight? LicensedSightFor(DefinitionId weapon, DefinitionId sight)
+        {
+            var effective = EffectiveSight(weapon, sight, out var choice);
+            if (choice == null || effective.Equals(WeaponSightChoices.IronsId) || !WeaponSightChoices.TryGetSight(effective, out var optic)) return null;
+            string? key = choice.MeshKeyFor(effective);
+            if (key == null || !sightMeshes.TryGetValue(key, out var meshes)) return null;
+            return new LicensedMountedSight(key, meshes.local, WeaponPalette(meshes.local), ProceduralRail(choice.MountKind),
+                V(WeaponSights.EyeFor(choice.MountKind, optic.Name)));
+        }
+
         /// <summary>Line of sight in weapon space through the mounted sight (ADR-107), else the gun's own sight-eye socket.</summary>
         private Float3 SightEyeFor(in WeaponVisualProfile profile, DefinitionId sight)
         {
@@ -423,7 +453,7 @@ namespace Shooter.Presentation.Rig
             visualsBound=false;
             ClearAll();
             foreach(var value in owned)DestroyObject(value);owned.Clear();
-            bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();
+            bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();licensedPropPalettes.Clear();weaponMeshKeys.Clear();skinMaterials.Clear();
             weaponMaterials=Array.Empty<Material>();team1Palette=null;team2Palette=null;firstPersonHandMaterials=null;
             // ADR-133: authored-variant prototypes depend only on the licensed models, not on the packaged visuals, so
             // they survive a rebind (menu -> match -> menu); only the first-person arm cuts, owned per bind, are dropped.
@@ -461,6 +491,7 @@ namespace Shooter.Presentation.Rig
                     for (int lod = soldierLod + 1; lod < bodyLods.Length; lod++)
                     { bodyLods[lod] = Own(Upload(MapVisualClosure.DecodeSoldierLod(visuals, lod), true)); yield return 0; }
                 weaponMeshes.Clear();
+                weaponMeshKeys.Clear();
                 var silhouettes = new List<WeaponSilhouetteSource>();
                 sightMeshes.Clear();
                 foreach (var source in WeaponMeshCatalog.All)
@@ -477,11 +508,23 @@ namespace Shooter.Presentation.Rig
                     }
                     var set = new WeaponMeshSet();
                     var heldData = MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, weaponLod);
-                    set.Held = Own(Upload(heldData, false));
                     // The camera sees equipment at arm's length even on Low. Keep world LOD
                     // scalability without replacing the player's sights/grips with distant proxies.
                     var localData = weaponLod == 0 ? heldData : MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, 0);
-                    set.Local = weaponLod == 0 ? set.Held : Own(Upload(localData, false));
+                    var licensedProp = LicensedProps.ForMeshKey(source.MeshKey);
+                    if (licensedProp != null)
+                    {
+                        // ADR-152: a licensed model (the RGD-5) draws the prop in every hand and in flight, with its own
+                        // pinned textures; the packaged LOD0 still traces the HUD icon below.
+                        var art = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
+                        set.Held = set.Local = art.Mesh;
+                        licensedPropPalettes[art.Mesh] = art.Materials;
+                    }
+                    else
+                    {
+                        set.Held = Own(Upload(heldData, false));
+                        set.Local = weaponLod == 0 ? set.Held : Own(Upload(localData, false));
+                    }
                     var silhouetteParts = new List<MeshData> { localData };
                     var magazine = MapVisualClosure.DecodeWeaponMagazine(visuals, source.MeshKey);
                     if (magazine != null) { set.Magazine = Own(Upload(magazine, false)); silhouetteParts.Add(magazine); }
@@ -499,6 +542,8 @@ namespace Shooter.Presentation.Rig
                     silhouettes.Add(new WeaponSilhouetteSource(source.MeshKey, WeaponSilhouetteSource.SpanFor(source.MeshKey), silhouetteParts));
                     if (source.Recipe != null) { var sockets = WeaponGeometry.Sockets(source.Recipe); set.SightSocket = FindSocket(sockets, "sight-eye"); set.MuzzleSocket = FindSocket(sockets, "muzzle"); set.SupportSocket = FindSocket(sockets, "left-hand-grip"); set.HasSupportSocket = true; (set.SupportAxis, set.SupportRadius) = AuthoredHandGrip.MeasureHandguard(localData, set.SupportSocket, cycle); set.TriggerSocket = FindSocket(sockets, "right-hand-grip"); set.HasTriggerSocket = true; (set.TriggerGripTop, set.TriggerGripUp, set.TriggerGripRadius) = AuthoredHandGrip.MeasurePistolGrip(localData, set.TriggerSocket);  }
                     weaponMeshes[source.MeshKey] = set;
+                    foreach (var part in new[] { set.Held, set.Local, set.Magazine, set.Cycle })
+                        if (part != null) weaponMeshKeys[part] = source.MeshKey;
                     yield return 0;
                 }
                 Shooter.Presentation.Session.UiIconAtlas.RegisterWeapons(silhouettes);
@@ -573,7 +618,11 @@ namespace Shooter.Presentation.Rig
                 firstPersonHandMaterials = new[] { sleeve, glove, riflePolymer };
 
                 weaponPalettes.Clear();
+                skinMaterials.Clear();
                 visualsBound = true;complete=true;
+                // ADR-150: skinned palettes (and their texture loads) are built here, not on a gun's first draw mid-match.
+                foreach (var worn in weaponMeshKeys.ToArray())
+                    if (WeaponSkins.ForMeshKey(worn.Value) != null) WeaponPalette(worn.Key);
                 ApplyLocalWeaponVisual(WeaponVisualProfiles.DefaultIdForSlot(ProductAuthorityActionView.RifleSlot), ProductAuthorityActionView.RifleSlot);
                 Debug.Log("SHOOTER_PRODUCT_ACTOR_VIEW packaged visuals ready profile=" + visuals.Profile +
                           " soldierLod=" + soldierLod + " weaponLod=" + weaponLod);
@@ -1002,6 +1051,8 @@ namespace Shooter.Presentation.Rig
                     if (licensedView != null && licensedView != created) licensedView.SetActive(false);
                     licensedView = created;
                     licensedView.SetActive(true);
+                    // ADR-150: the mounted sight (collimator, scope) on the licensed rail; the gun's own irons otherwise.
+                    licensedView.SetMountedSight(LicensedSightFor(profile.DefinitionId, shownSight));
                     float sprintBlend = localLocomotion.SprintBlend, hipShare = 1f - Mathf.Clamp01(adsPresent);
                     // A pack with its own run takes the procedural sprint carry back out of the locomotion layer.
                     float carryShare = pack.HasRun ? 1f : 0f;
@@ -1018,6 +1069,7 @@ namespace Shooter.Presentation.Rig
                         V(localLocomotion.WallPositionOffset(adsPresent, reducedMotion)), V(localLocomotion.WallRotationDegrees(adsPresent, reducedMotion)));
                     var licensedRenderers = licensedView.Renderers;
                     for (int r = 0; r < licensedRenderers.Count; r++) ApplyAmbient(licensedRenderers[r], visibility, true);
+                    ApplyAmbient(licensedView.MountRenderer, visibility, true);
                     fpArms?.SetArmVisible(0, false); fpArms?.SetArmVisible(1, false);
                     foreach (var renderer in localLitRenderers) renderer.enabled = false;
                 }
@@ -1129,6 +1181,9 @@ namespace Shooter.Presentation.Rig
             arms.PoseFirstPersonArm(0, view, rightShoulder, triggerWrist, camera.TransformPoint(V(viewPose.TriggerElbowPole)), triggerFrame,
                 AuthoredHandGrip.WrapCurls(rightHand, triggerRadius / handScale), gun ? .12f + .3f * trigger : 1f,
                 maxElbowDegrees: viewPose.TriggerElbowDegrees);
+            // ADR-150: the IK path owns both arms' visibility every frame. A licensed pack hides both while it draws
+            // (ADR-145), and the trigger arm was never shown again, so the grenade and the IK guns lost their hands.
+            arms.SetArmVisible(0, true);
 
             float open = gun ? Math.Max(reloadPose.SupportOpen01, specialOpen) : specialOpen;
             Quaternion supportFrame;
@@ -2055,13 +2110,33 @@ namespace Shooter.Presentation.Rig
         private Material[] WeaponPalette(Mesh? mesh)
         {
             if (mesh == null) return Array.Empty<Material>();
+            if (licensedPropPalettes.TryGetValue(mesh, out var licensed)) return licensed;
             if (!visualsBound) throw new InvalidOperationException("Weapon palette requested before packaged materials are bound.");
             if (weaponPalettes.TryGetValue(mesh, out var palette)) return palette;
             if (mesh.subMeshCount > weaponMaterials.Length) throw new InvalidOperationException("Unknown weapon material slot.");
             palette = weaponMaterials.Take(mesh.subMeshCount).ToArray();
+            // ADR-150: a skinned gun's slots take the skin's pinned texture sets (first and third person alike).
+            var skin = weaponMeshKeys.TryGetValue(mesh, out var meshKey) ? WeaponSkins.ForMeshKey(meshKey) : null;
+            if (skin != null)
+                foreach (var slot in skin.Slots)
+                {
+                    if (slot.Slot >= palette.Length) continue;
+                    if (!skinMaterials.TryGetValue((skin.Id, slot.Slot), out var dressed))
+                    {
+                        dressed = Shooter.Presentation.Rendering.ProductSurfaceMaterial.CreateWeaponSkin(
+                            surfaceShader ?? throw new InvalidOperationException("Weapon skin requested before the surface shader is bound."),
+                            slot, palette[slot.Slot].name + " skin " + skin.Id, value => owned.Add(value));
+                        skinMaterials.Add((skin.Id, slot.Slot), dressed);
+                    }
+                    palette[slot.Slot] = dressed;
+                }
             weaponPalettes.Add(mesh, palette);
             return palette;
         }
+
+        /// <summary>ADR-150 review and tests: the materials a packaged weapon mesh is drawn with (its skin applied).</summary>
+        public Material[] WeaponPaletteFor(string meshKey) =>
+            weaponMeshes.TryGetValue(meshKey, out var set) ? WeaponPalette(set.Local ?? set.Held) : Array.Empty<Material>();
 
         private Mesh Upload(MeshData data, bool skin, SkeletonData? handSkeleton = null)
         {

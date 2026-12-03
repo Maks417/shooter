@@ -99,7 +99,7 @@ Settings are local presentation and input preferences. No option changes collisi
 | Key bindings | Defaults in `GameData.DefaultBindings` | Every action can be rebound |
 
 What the accessibility options do:
-- **Reduced flash** suppresses the muzzle overlay.
+- **Reduced flash** hides the muzzle flash, fire ball and muzzle light (there is no screen overlay since ADR-150).
 - **Reduced camera motion** disables cosmetic ADS zoom and PiP blur.
 - **Subtitles** caption shot, impact, hit, reload and UI cues.
 

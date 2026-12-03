@@ -162,6 +162,8 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-147](#adr-147--accepted-licensed-first-person-m4a1-and-per-pack-view-models) | Accepted | licensed first-person M4A1 and per-pack view models | extends ADR-145 to a second pack; first-person M4A1 only |
 | [ADR-148](#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack) | Accepted | licensed first-person G17 from DuqueCD7's pistol pack | extends ADR-147 to the sidearm slot; first-person G17 only |
 | [ADR-149](#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife) | Accepted | licensed first-person knife from DJMaesen's animated knife | extends ADR-147/148 to the knife slot; first-person knife only |
+| [ADR-150](#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins) | Accepted | aimed sight lines, licensed weapons as data and weapon skins | amends ADR-145/147/148 ADS and ADR-102 gold; extends ADR-077 definitions |
+| [ADR-152](#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model) | Accepted | licensed RGD-5 grenade prop from Trip's model | replaces the ADR-111 grenade mesh where it is drawn; extends ADR-144 .glb import and ADR-150 definitions |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -766,7 +768,7 @@ A degraded analytic fallback keeps play going if the bank fails. Extended by ADR
 ## ADR-056 — Accepted: last-weapon quick switch (Q) and local-only muzzle overlay
 
 Date 2026-11-15. **Decision.**
-- **Muzzle overlay.** The full-screen muzzle overlay and the "Shot" subtitle apply only to the local human's `ShotAccepted` (`FirstPersonHitFeedback.IsLocalShot`). World muzzle proxies and audio still play for everyone.
+- **Muzzle overlay.** The full-screen muzzle overlay and the "Shot" subtitle apply only to the local human's `ShotAccepted` (`FirstPersonHitFeedback.IsLocalShot`). World muzzle proxies and audio still play for everyone. *Amended by [ADR-150](#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins): the overlay is removed; the "Shot" subtitle stays local-only.*
 - **Last weapon.** An additive optional `LastWeapon` binding (Q) swaps to the previous slot through the existing C0 `SelectedSlot`. On life reset the previous slot starts as the opposite slot. A held absolute slot key wins in the same frame. Legacy settings gain Q when it is free, and Unbound otherwise. The schema stays 2.
 
 ## ADR-057 — Accepted: knife and grenade loadout slots (T087)
@@ -2985,3 +2987,92 @@ Date 2026-12-02. **Context.** JUST's knife pack was rejected as a game rip (ADR-
 Rollback: remove `LicensedViewPack.Knife` from `LicensedViewPack.All` (the knife returns to the procedural blade and ADR-111 motion).
 
 Regression tests: `LicensedViewModelTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-149-licensed-knife--2026-12-02).
+
+## ADR-150 — Accepted: aimed sight lines, licensed weapons as data and weapon skins
+
+Date 2026-12-03. **Context.** The owner reviewed 0.3.31 in play. The first-person hands, and the licensed AK-47 and G17 at the hip, were good. Three defects remained:
+- **Aiming.** The AK-47 and G17 sights were missing or misaligned, and the M4A1 was badly off at ADS. The ADR-145/147 view guessed the sight line: the bore from the rest pose, and the "front sight" as the highest vertex near the muzzle. On the M4 that missed the front post, so the eye sat on the bore at the buffer tube. On the 18 cm G17 it picked the rear sight. ADR-107 mounted sights were never drawn on a licensed gun, because the sight mesh was a child of the hidden procedural gun.
+- **Grenade.** The grenade had no hands. A licensed pack hides both IK arms, and the IK path turned only the support arm back on. After any licensed weapon, the trigger hand stayed hidden on every IK weapon. The grenade's support hand is hidden until the pin pull, so it showed no hands at all.
+- **Golden Eagle.** Its "new textures" were never applied. The only offered set came from the Hitman rip that ADR-148 refused, and no licensed Golden Eagle exists. The M4's finish also read off-colour: the pack ships no gloss map, so metallic .55 on a near-black albedo mirrored the sky.
+
+The owner asked for code that keeps the current hands on every weapon, makes weapon textures easy to change, and makes new weapons easy to add.
+
+**Decision (presentation, content data and the art track).**
+- **Hands.** The IK path owns both arms' visibility every frame (`PoseFirstPersonArms` shows the trigger arm). JUST's arms (ADR-144) stay the only first-person hands: a licensed pack names only its arm-bone convention (`rigify`, `mixamo`, `c4d-arms`), which the sleeves ride.
+- **Authored sight lines.** Each licensed gun carries its iron sight line in the weapon bone's frame: the rear notch or aperture centre and the front post tip, read off a vertex survey of the pack (`ShooterLicensedSightSurvey`). ADS turns rear-to-front onto the view and puts the rear point on the camera ray, at an authored eye relief (AK .30 m, M4 .09 m, G17 .25 m). The muzzle measurement now serves only flash and tracers.
+- **Mounted sights on licensed guns.** A licensed rifle names the bone-frame point that takes the procedural rail's centre top. The same packaged ADR-107 collimator and scopes mount there, and ADS aims through the sight's own eye at .14 m. The procedural rail is recovered from the public collimator eye (`ProductActorPresentation.ProceduralRail`); a reflection test pins it to the locked generator's `MountRail`. The M4's rear aperture folds away (its triangles are dropped) while a sight is mounted.
+- **Licensed weapons as data.** The pack table leaves C#. A weapon definition's optional `visual.licensedView` block holds:
+  - the pack: resource, model, clip folder, arm rig and bones;
+  - the clips per role, and any alternate fire clip;
+  - the drawn material slots and their pinned textures;
+  - the framing;
+  - the sight line and eye relief, the rail, and the fold box.
+
+  `Tools/generate_weapon_catalog.py` validates the block and emits `LicensedViewDefinitions.g.cs`, pure data in `Presentation.Model`. It checks that the named folder, model and textures are pinned, that guns have a sight line, and that a rail is present exactly when the gun allows a mounted sight. `LicensedViewPack` is now a Unity adapter over the generated row. Every listed slot must exist and every named texture must load, or loading throws.
+  - **Adding a licensed weapon:** pin its files under `Art/Weapons/<pack>/` in `Tools/art-sources.json`, add the block, and run the generator.
+  - **Changing a licensed gun's textures:** edit `licensedView.slots`.
+- **Tuning tools.** The View Pose Editor gains a "Licensed pack" section with live fields for the framing, the sight points, eye relief and the rail, a view-axis crosshair, and an on-axis readout. Its save calls `Tools/set_weapon_view_pose.py --licensed`, which merges into the block, validates it with the generator, and puts the file back if the change is rejected. Pose sweeps accept `lrear=`, `lfront=`, `lrail=` and `lrelief=`.
+- **Weapon skins.** `Content/WeaponSkins/<id>.skin.json` maps named palette slots to pinned texture sets: colour, OpenGL normal, and the roughness file imported as the packed Lit mask with metalness folded in. Each slot has its own tiling in metres, tint, smoothness and bump scale. A weapon's `visual.skin` names its skin. Weapons that share a packaged mesh must share its skin, so first and third person, every LOD and the magazine match. The generator emits `WeaponSkins.g.cs`. `WeaponPalette` replaces the skinned slots on that mesh only. Skinned palettes are built during the content load, and a missing file throws.
+- **Golden Eagle (owner choice 2026-12-03).** Its gold plating (slot 6) wears ambientCG's CC0 "Metal048A" (clean smooth gold, 1K). The set is pinned as the art-track pack `ambientcg-weapon-metals` with its colour, OpenGL normal, roughness and metalness maps, tiled every 25 cm. The Hitman files stay unused (ADR-148).
+- **M4 finish.** The M4 gun slot drops to metallic .15 and smoothness .35.
+- **Aim sway (owner follow-up 2026-12-03).** The aimed clip's breathing sway left the sights 1–4 mm off the axis at rest, because the ADS correction was measured once, at the clip's start. The eye-from-weapon-bone transform is now sampled 64 times over the aimed clip's loop when the pack loads. At ADS the correction is recomputed every frame from the sample at the clip's current time, so the sights stay on the axis through the sway. Walking aimed blends back to the clip's start, so the aimed walk keeps its bob. Fire, reload and equip clips still move the gun, so recoil shows.
+- **Screen muzzle overlay removed (owner follow-up 2026-12-03).** Each local shot drew ADR-056's screen overlay: two hard-edged white rectangles at 28% opacity for 0.09 s, over the middle of the screen. In play it read as a strange rectangle over the sights. The world flash, fire ball, smoke and muzzle light already carry the shot, so the overlay is gone. The "Shot" subtitle stays local-only, and Reduced flash still hides the world flash and light.
+- **AK support hand (owner follow-up 2026-12-03).** The AK pack's aimed clip wraps the support hand over the handguard. From the eye, its middle knuckle sat 1.6 cm above the sight line at 41.5 cm (2.2°) and covered the front post. The optional `licensedView.framing.supportOffsetAtAds` moves the drawn support arm, shoulder to fingertips, at full ADS. It is given in the view frame (x right, y up, z forward; at most 8 cm per axis), because each pack's weapon bone has its own axes. It is blended in by the ADS weight, and the pack's own bones are untouched. The support arm is the one whose hand sits furthest along the sight line in the aimed clip. The AK takes `[0, -0.03, 0]`, which leaves its hand 2.1° below the line near the post. The M4 (−2.9°) and G17 (−9.8°) need none. The View Pose Editor edits and saves it, and sweeps accept `lsupport=`.
+- **Spare magazine (owner follow-up 2026-12-03).** The M4 pack parks a second magazine (`Mag2`, the one its reload brings in) behind the gun, where side views showed it floating. The optional `licensedView.bones.spareMagazine` names that joint. Its renderers draw only while a reload clip plays (`forceRenderingOff` otherwise). It must be its own joint, and loading throws if nothing draws under it.
+
+**Tests.**
+- EditMode:
+  - `LicensedViewModelTests`: at ADS the rear and front sights lie within 0.5 mm of the view axis at the authored eye relief, checked five times across the aimed clip's sway. No drawn hand's triangles rise within 0.5° of the sight line ahead of the rear sight and within 2° of the axis. The M4's spare magazine is hidden at rest and drawn during the reload; packs without one never draw it. A mounted collimator draws on the rail with the view-model bit, the eye is on its axis, and irons hide it again (the M4 unfolds). Every listed slot is drawn with exactly its textures, every named clip exists, and the recovered rail matches the generator. The IK trigger hand is visible on the Golden Eagle and the grenade after a licensed gun.
+  - `WeaponSkinTests`: the Golden Eagle's slot 6 is Metal048A, its mask reads metal with smoothness about .91, other guns keep the factory palette, and every skin texture loads.
+- Pure: `LicensedViewDefinitionTests` and `WeaponSkinTests` (xUnit), plus the generator and setter script tests.
+
+**Consequences.**
+- A licensed gun aims down its own sights, and the long guns take their mounted optics.
+- New licensed weapons and texture changes are data and a generator run, with no C# edit.
+- The procedural Golden Eagle keeps its geometry and wears a pinned PBR gold.
+- Pending:
+  - captures reviewed by the owner in play;
+  - a real-client recording;
+  - GPU time at Low;
+  - not in an installer.
+
+Rollback:
+- **Sight lines:** revert `LicensedViewModel` to the measured bore line.
+- **Licensed packs:** remove a weapon's `licensedView` block (that weapon returns to the procedural gun with IK arms).
+- **Skins:** remove the Golden Eagle's `visual.skin` (back to the numeric gold tint).
+
+Regression tests: `LicensedViewModelTests`, `WeaponSkinTests`, `LicensedViewDefinitionTests`, `Tools/test_generate_weapon_catalog.py`, `Tools/test_set_weapon_view_pose.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-150-sights-licensed-data-and-skins--2026-12-03).
+
+## ADR-152 — Accepted: licensed RGD-5 grenade prop from Trip's model
+
+Date 2026-12-03. **Context.** The grenade was still the procedural M67-style prop (ADR-111). The owner downloaded Trip's "RGD-5 GRENADE" from Sketchfab (CC-BY 4.0; the license, author and source are in the file's glTF asset block).
+- **Content.** One static mesh (3,764 triangles), no rig or clips, one material: base colour, normal and a metallic-roughness map. The occlusion slot points at that same image, whose red channel only repeats the roughness.
+- **Size.** The first download carried 4K maps (57.8 MB, twice the repo's largest art file in a public repo without LFS). The owner re-downloaded Sketchfab's 1K conversion (4.2 MB), which is the one used.
+- **Frame.** Imported, the model is already fuse-up with the spoon on +X, like `LoadoutPropGeometry`'s grenade frame. Its body is 0.55 model units across.
+
+**Decision (presentation, content data and the art track).**
+- **Pack.** `trip-rgd5`: `rgd-5_grenade.glb`, unchanged, under `Art/Weapons/trip-rgd5/Resources/WeaponArt/rgd5/`, pinned with the CC-BY attribution in `Tools/art-sources.json`.
+- **Import (`GlbArtImporter` v3).**
+  - A .glb without skins is a static prop: each mesh node draws its primitives with a `MeshRenderer` in place. A file with skins still imports only its skinned meshes, so the arms pack's preview crosshair stays out.
+  - A metallic-roughness map that varies becomes MapSurface's packed Lit mask (R metal from blue, G occlusion 1, A smoothness from green), BC7 in the art mipmap limit group. The RGD-5's painted body and bare fuse and spoon differ per texel. A flat map (within 8 levels) still only scales the factors, so the arms are unchanged. The glTF occlusion slot is not read.
+- **Prop as data.** A weapon definition's optional `visual.licensedProp` block names a pinned .glb (resource and model), the model-space point that becomes the prop origin, a uniform scale, and an optional rotation: `prop = R · scale · (model − origin)`. Only a built-in prop mesh key (`knife`, `grenade`) takes one; every weapon drawn with that mesh must name the same model, and a licensed prop takes no skin. `Tools/generate_weapon_catalog.py` validates it and emits `LicensedProps.g.cs` (pure, `Presentation.Model`).
+- **Grenade placement.** Origin `[0.001, 0.52, 0.046]`, the body's centre on its axis; scale `0.105`, the RGD-5's 58 mm body; no rotation. The grenade is about 134 mm tall with its fuse and ring.
+- **Drawing.** `LicensedPropMesh` bakes the one mesh into prop space when packaged visuals bind. It replaces the grenade's held and local meshes, so the first-person hand, bots' hands, the armory showcase and thrown grenades all draw the RGD-5. It is drawn with its own imported material, kept apart from the packaged palettes. A model that does not load throws: there is no procedural fallback. The packaged grenade LOD0 still traces the HUD icon. Hand grips, hip pose and throw choreography are unchanged, since the body centre and axes match the old prop.
+
+**Tests.**
+- EditMode `LicensedPropTests`: the import is one readable static mesh with a packed mask (BC7, linear, art mipmap group) and 1K colour; a flat map makes no mask; the baked mesh is centred, 58 mm across, fuse up and spoon on +X; a bound presentation draws the grenade with the RGD-5 material while the knife keeps its packaged mesh. `FirstPersonHandlingTests` now expects the RGD-5 in the grenade slot.
+- Pure: `LicensedPropTests` (xUnit) and the generator tests.
+
+**Consequences.**
+- The grenade is the licensed RGD-5 everywhere it is drawn, at 3,764 triangles on every LOD (the procedural prop had LODs).
+- The HUD and kill-feed icon keep the procedural outline.
+- New licensed props (a knife world model, say) are a pinned .glb and a definition block.
+- Pending:
+  - owner review in play;
+  - a real-client recording;
+  - GPU time at Low;
+  - not in an installer.
+
+Rollback: remove the grenade's `visual.licensedProp` block and rerun the generator (the grenade returns to the ADR-111 prop).
+
+Regression tests: `LicensedPropTests` (EditMode and pure), `FirstPersonHandlingTests`, `GlbArtImporterTests`, `Tools/test_generate_weapon_catalog.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-152-licensed-rgd-5-grenade--2026-12-03).

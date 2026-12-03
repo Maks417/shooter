@@ -76,7 +76,84 @@
     "cycleTravelMeters": 0.07,
     "adsSeconds": 0.17,
     "handlingStyle": "Rifle",
-    "muzzleFlashScale": 0.9
+    "muzzleFlashScale": 0.9,
+    "licensedView": {
+      "resource": "WeaponArt/m4-pilot",
+      "model": "M4",
+      "armRig": "mixamo",
+      "bones": {
+        "camera": "FPS_Camera",
+        "weapon": "Main_j",
+        "magazine": "Mag1_j",
+        "spareMagazine": "Mag2_j"
+      },
+      "clips": {
+        "idle": "Idle",
+        "fire": "Fire",
+        "reload": "Reload",
+        "reloadEmpty": "Reload_Empty",
+        "equip": "Draw"
+      },
+      "slots": {
+        "M4_D": {
+          "albedo": "M4_D",
+          "normal": "M4_N",
+          "metallic": 0.15,
+          "smoothness": 0.35
+        },
+        "Bullet5_56x45mm_D": {
+          "albedo": "Bullet5.56x45mm_D",
+          "normal": "Bullet5.56x45mm_N",
+          "metallic": 0.8,
+          "smoothness": 0.55
+        }
+      },
+      "framing": {
+        "hipOffset": [
+          0.12,
+          -0.05,
+          0.02
+        ],
+        "hipEulerDegrees": [
+          -2,
+          -10,
+          -8
+        ],
+        "modelFovDegrees": 62,
+        "upperArmFrom": 0.85,
+        "hideTriggerArmAtAds": true
+      },
+      "sight": {
+        "rear": [
+          -0.0034,
+          0.0855,
+          -0.0635
+        ],
+        "front": [
+          -0.0034,
+          0.087,
+          0.345
+        ],
+        "eyeReliefMeters": 0.09
+      },
+      "rail": [
+        -0.0034,
+        0.0506,
+        0.03
+      ],
+      "foldWithMountedSight": {
+        "min": [
+          -0.025,
+          0.0515,
+          -0.105
+        ],
+        "max": [
+          0.02,
+          0.1,
+          -0.04
+        ]
+      }
+    }
   },
   "audio": {
     "shot": "M4a1Shot",

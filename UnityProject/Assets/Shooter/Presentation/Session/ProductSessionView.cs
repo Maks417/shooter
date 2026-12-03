@@ -84,7 +84,6 @@ namespace Shooter.Presentation.Session
         private bool reducedCameraMotion;
         private bool reducedFlash;
         private bool subtitlesEnabled;
-        private float muzzleFlashRemaining;
         private string subtitleText = "";
         private float subtitleRemaining;
         private readonly TacticalUi combatUi = new TacticalUi();

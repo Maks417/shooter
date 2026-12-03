@@ -61,6 +61,25 @@ def main() -> int:
         raise AssertionError("bad wrap accepted")
     except tool.catalog.DefinitionError:
         pass
+    # ADR-150: the licensed pack block is merged one level deep and only that block is rewritten.
+    for weapon in ("ak47", "m4a1", "g17", "knife"):
+        real = (tool.ROOT / tool.catalog.DEFINITIONS / (weapon + ".weapon.json")).read_text(encoding="utf-8")
+        check(tool.edit(real, licensed_patch={"framing": {}}) == real, weapon + ": a no-op licensed merge keeps bytes")
+    real = (tool.ROOT / tool.catalog.DEFINITIONS / "m4a1.weapon.json").read_text(encoding="utf-8")
+    out = tool.edit(real, licensed_patch={"framing": {"modelFovDegrees": 60.0, "hipOffset": [0.1, -0.051234, 0.0]},
+                                          "sight": {"eyeReliefMeters": 0.1}, "rail": [0.0, 0.05, 0.031]})
+    lv = json.loads(out)["visual"]["licensedView"]
+    check(lv["framing"]["modelFovDegrees"] == 60 and lv["framing"]["hipOffset"] == [0.1, -0.0512, 0], "framing merged and rounded")
+    check(lv["framing"]["hideTriggerArmAtAds"] is True and lv["framing"]["upperArmFrom"] == 0.85, "unnamed framing keys kept")
+    check(lv["sight"]["eyeReliefMeters"] == 0.1 and lv["sight"]["front"] == [-0.0034, 0.087, 0.345], "sight merged")
+    check(lv["rail"] == [0, 0.05, 0.031], "rail replaced")
+    head = real.split('"licensedView"')[0]
+    check(out.startswith(head) and out.endswith(real.split('"audio"')[1]), "text outside the block is untouched")
+    try:
+        tool.edit(real, licensed_patch={"resource": "WeaponArt/x"})
+        raise AssertionError("resource edit accepted")
+    except SystemExit:
+        pass
     print("set_weapon_view_pose tests passed")
     return 0
 

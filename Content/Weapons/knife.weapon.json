@@ -36,7 +36,45 @@
       -28
     ],
     "cycleTravelMeters": 0,
-    "muzzleFx": "none"
+    "muzzleFx": "none",
+    "licensedView": {
+      "resource": "WeaponArt/knife-pilot",
+      "model": "knife-arms",
+      "armRig": "c4d-arms",
+      "bones": {
+        "camera": "root",
+        "weapon": "knife",
+        "magazine": "knife"
+      },
+      "clips": {
+        "idle": "Idle",
+        "fire": "Slash1",
+        "reload": "Idle",
+        "equip": "Draw"
+      },
+      "alternateFire": "Slash3",
+      "slots": {
+        "knife": {
+          "albedo": "knifeColor",
+          "normal": "knifeNormal",
+          "mask": "knifeRoughness"
+        }
+      },
+      "framing": {
+        "hipOffset": [
+          0.05,
+          -0.1,
+          0.02
+        ],
+        "hipEulerDegrees": [
+          0,
+          -6,
+          -6
+        ],
+        "modelFovDegrees": 56,
+        "upperArmFrom": 0.8
+      }
+    }
   },
   "audio": {
     "shot": "KnifeSwing"

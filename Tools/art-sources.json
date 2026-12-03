@@ -35,6 +35,14 @@
       "notes": "ADR-135 map surfaces: Concrete042A (https://ambientcg.com/view?id=Concrete042A), Plaster007 (https://ambientcg.com/view?id=Plaster007), PaintedMetal012 (https://ambientcg.com/view?id=PaintedMetal012), Ground109 (https://ambientcg.com/view?id=Ground109), Asphalt031 (https://ambientcg.com/view?id=Asphalt031), each from its <Id>_1K-JPG.zip download (2026-12-02). Kept unchanged: _Color, _NormalGL, _AmbientOcclusion, _Roughness and, for PaintedMetal012, _Metalness; the zips' displacement, DirectX normal and scene files were not imported. ambientCG states CC0 1.0 for every asset (https://docs.ambientcg.com/license/)."
     },
     {
+      "id": "ambientcg-weapon-metals",
+      "title": "ambientCG PBR metals for weapon skins (1K JPG)",
+      "author": "Lennart Demes (ambientCG)",
+      "sourceUrl": "https://ambientcg.com/",
+      "license": "CC0-1.0",
+      "notes": "ADR-150 weapon skins: Metal048A (https://ambientcg.com/view?id=Metal048A, clean smooth gold), from https://ambientcg.com/get?file=Metal048A_1K-JPG.zip (2,595,307 bytes, 2026-12-03), the Golden Eagle's gold plating (owner choice 2026-12-03). Kept unchanged: _Color, _NormalGL, _Roughness and _Metalness; the zip's displacement, DirectX normal, preview and scene files were not imported. ambientCG states CC0 1.0 for every asset (https://docs.ambientcg.com/license/)."
+    },
+    {
       "id": "polyhaven",
       "title": "Poly Haven pure-sky HDRIs (2K)",
       "author": "Greg Zaal, Jarod Guest, Sergej Majboroda, Dimitrios Savva (Poly Haven)",
@@ -86,6 +94,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"knife Animated\" by DJMaesen (https://sketchfab.com/bumstrum), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-149 knife pilot: the arms-and-knife FBX (source/arms@knife.fbx, renamed knife-arms.fbx, content unchanged) and the knife's colour, normal, roughness and metallic maps from the owner's Sketchfab download knife-animated.zip (2026-12-02). The FBX was authored in Cinema 4D R19 (created 2020-01-18) with texture paths in the author's own project; no third-party or game-rip markers. The pack's arm textures and AO maps were not imported (the first-person arms are JUST's, ADR-144)."
+    },
+    {
+      "id": "trip-rgd5",
+      "title": "RGD-5 GRENADE",
+      "author": "Trip (Sketchfab @Triptonic)",
+      "sourceUrl": "https://sketchfab.com/3d-models/rgd-5-grenade-b247b511d7824c5eab7353400ae3fffc",
+      "license": "CC-BY-4.0",
+      "attribution": "\"RGD-5 GRENADE\" by Trip (https://sketchfab.com/Triptonic), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-152 grenade prop: Sketchfab's converted GLB download with 1K textures (rgd-5_grenade.glb, 4,165,552 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. One static mesh (3,764 triangles) with one material: base colour, normal and a metallic-roughness map (the occlusion slot points at the same image, whose red channel repeats the roughness, so it is not used as occlusion). The 4K download (57.8 MB) was not used."
     }
   ],
   "files": [
@@ -278,6 +295,26 @@
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Swat.fbx",
       "sha256": "3c5eda6fe78350350363cb1e2ff8be0c7d8a02d58fc60584992b471c04357fa0",
       "pack": "quaternius-umm"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Color.jpg",
+      "sha256": "4e0e8652610853900104071d08bc0b25c833bf5ad2f5512d1b8bb4657b7af424",
+      "pack": "ambientcg-weapon-metals"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Metalness.jpg",
+      "sha256": "df8dc61f61f73683f741161c7f8d96ba84d01de62a481e844ed2aad6794f9f50",
+      "pack": "ambientcg-weapon-metals"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_NormalGL.jpg",
+      "sha256": "34f076458a2fb64db75b3088c3ec011eccf46f390126cf43c7b6af97da20e4a6",
+      "pack": "ambientcg-weapon-metals"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Roughness.jpg",
+      "sha256": "88eb1a5dfb1737755e46c9d83a0280a6b9bd5d6db3cb8258ee7592e908828e1d",
+      "pack": "ambientcg-weapon-metals"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/Bullet5.56x45mm_D.png",
@@ -508,6 +545,11 @@
       "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-pistol/Resources/WeaponArt/pistol-pilot/RIG_UE5_Comando.fbx",
       "sha256": "a1225cdd3a5590bcc7ceb34fc6b84d8683f8636e4d36105e6fdcee4b83a7cb89",
       "pack": "duquecd7-fps-pistol"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/trip-rgd5/Resources/WeaponArt/rgd5/rgd-5_grenade.glb",
+      "sha256": "44fba949099a3d2350fcaadf2f249db5ddb2654c732bffc8a60912d04447dc48",
+      "pack": "trip-rgd5"
     }
   ]
 }

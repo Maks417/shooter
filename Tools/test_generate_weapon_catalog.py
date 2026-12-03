@@ -19,12 +19,21 @@ class SyntheticRepo:
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
         shutil.copytree(REPO / gen.DEFINITIONS, self.root / gen.DEFINITIONS)
+        shutil.copytree(REPO / gen.SKINS, self.root / gen.SKINS)
         shutil.copytree(REPO / gen.FEATURE_RECIPES, self.root / gen.FEATURE_RECIPES)
         for source in gen.ENUM_SOURCES.values():
             (self.root / source).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / source, self.root / source)
         for out in (gen.CATALOG_OUT, gen.PROFILES_OUT, gen.MESHES_OUT):
             (self.root / out).parent.mkdir(parents=True, exist_ok=True)
+        # ADR-150: the licensed packs' file names (empty stand-ins; the generator only checks that named files exist).
+        for source in (REPO / gen.WEAPON_ART).rglob("*"):
+            target = self.root / source.relative_to(REPO)
+            if source.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif source.suffix != ".meta":
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"")
 
     def path(self, name):
         return self.root / gen.DEFINITIONS / name
@@ -58,7 +67,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_write_then_check_is_clean_and_deterministic(self):
         written = gen.run(self.repo.root, check=False)
-        self.assertEqual(14, len(written))  # seven generated files (T195 adds kill-feed glyphs and shot voices) and their .meta
+        self.assertEqual(20, len(written))  # ten generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props) and .meta
         self.assertEqual([], gen.run(self.repo.root, check=True))
         first = (self.repo.root / gen.CATALOG_OUT).read_bytes()
         gen.run(self.repo.root, check=False)
@@ -280,6 +289,158 @@ class GeneratorTests(unittest.TestCase):
         text = self.repo.path("rifle.weapon.json").read_text(encoding="utf-8")
         self.repo.write_raw("rifle.weapon.json", text.replace("\n", "\r\n"))
         self.rejects("LF line endings")
+
+    def test_licensed_view_is_generated_from_the_definition(self):
+        # ADR-150: a licensed first-person pack is data in the weapon file; numbers keep their source text.
+        gen.run(self.repo.root, check=False)
+        packs = (self.repo.root / gen.LICENSED_OUT).read_text(encoding="utf-8")
+        self.assertIn('new LicensedViewDefinition(new DefinitionId("weapons/m4a1"), "WeaponArt/m4-pilot", "M4", "", LicensedArmRig.Mixamo', packs)
+        self.assertIn('new string?[] { "Idle", null, null, null, null, "Fire", null, "Reload", "Reload_Empty", "Draw" }', packs)
+        self.assertIn('new LicensedSlotTextures("M4_D", "M4_D", "M4_N", null, 0.15f, 0.35f)', packs)
+        self.assertIn("rail: new Float3(-0.0034f, 0.0506f, 0.03f)", packs)
+        self.assertIn('alternateFire: "Slash3"', packs)
+        self.assertIn('spareMagazineBone: "Mag2_j"', packs)
+        self.assertEqual(1, packs.count("spareMagazineBone"))
+        self.assertIn("supportOffsetAtAds: new Float3(0f, -0.03f, 0f)", packs)
+        self.assertEqual(1, packs.count("supportOffsetAtAds"))
+        self.assertNotIn("golden-eagle", packs)
+
+    def licensed(self, weapon, change):
+        self.repo.edit(weapon + ".weapon.json", lambda d: change(d["visual"]["licensedView"]))
+
+    def test_licensed_view_files_must_exist(self):
+        self.licensed("m4a1", lambda lv: lv.update(resource="WeaponArt/no-such-pack"))
+        self.rejects("must be exactly one folder")
+
+    def test_licensed_view_model_and_textures_must_exist(self):
+        self.licensed("m4a1", lambda lv: lv.update(model="M5"))
+        self.rejects("M5.fbx not found")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("m4a1", lambda lv: lv["slots"]["M4_D"].update(normal="M4_Normal"))
+        self.rejects("texture M4_Normal not found")
+
+    def test_licensed_view_rig_and_clips_are_validated(self):
+        self.licensed("ak47", lambda lv: lv.update(armRig="blender"))
+        self.rejects("armRig: expected one of")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("ak47", lambda lv: lv["clips"].pop("equip"))
+        self.rejects("clips: missing equip")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("ak47", lambda lv: lv["clips"].update(sprint="AK_Run"))
+        self.rejects("clips: unknown sprint")
+
+    def test_licensed_guns_need_a_sight_line_and_a_rail_for_mounted_sights(self):
+        self.licensed("g17", lambda lv: lv.pop("sight"))
+        self.rejects("sight: required for a gun")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("ak47", lambda lv: lv.pop("rail"))
+        self.rejects("rail: required when visual.sights allows a mounted sight")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("g17", lambda lv: lv.update(rail=[0, 0, 0]))
+        self.rejects("rail: only a gun whose visual.sights allows")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("knife", lambda lv: lv.update(sight={"rear": [0, 0, 0], "front": [0, 0, 0.2], "eyeReliefMeters": 0.2}))
+        self.rejects("the knife has no sights")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("m4a1", lambda lv: lv["sight"].update(front=lv["sight"]["rear"]))
+        self.rejects("at least 5 cm apart")
+
+    def test_licensed_support_offset_is_a_small_view_shift(self):
+        # ADR-150: the AK's support hand drops 3 cm at ADS to clear the front post; larger shifts are refused.
+        self.licensed("ak47", lambda lv: lv["framing"].update(supportOffsetAtAds=[0, -0.2, 0]))
+        self.rejects("supportOffsetAtAds")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("ak47", lambda lv: lv["framing"].update(supportOffsetAtAds=[0, -0.03]))
+        self.rejects("supportOffsetAtAds: expected [x, y, z]")
+
+    def test_licensed_spare_magazine_is_its_own_joint(self):
+        # ADR-150: the M4's second magazine hides outside reloads; it cannot be the seated magazine or a placement bone.
+        self.licensed("m4a1", lambda lv: lv["bones"].update(spareMagazine="Mag1_j"))
+        self.rejects("spareMagazine: must be its own joint")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.licensed("m4a1", lambda lv: lv["bones"].update(spare="Mag2_j"))
+        self.rejects("bones: unknown spare")
+
+    def test_licensed_fold_box_needs_ordered_corners(self):
+        self.licensed("m4a1", lambda lv: lv["foldWithMountedSight"].update(min=[0.1, 0.1, 0.1]))
+        self.rejects("min must be below max")
+
+    def skin(self, change):
+        path = self.repo.root / gen.SKINS / "gold-plate.skin.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        change(doc)
+        path.write_bytes((json.dumps(doc, indent=2) + "\n").encode("utf-8"))
+
+    def test_skin_is_generated_per_mesh(self):
+        # ADR-150: the Golden Eagle's gold slot wears the pinned ambientCG set.
+        gen.run(self.repo.root, check=False)
+        skins = (self.repo.root / gen.SKINS_OUT).read_text(encoding="utf-8")
+        self.assertIn('new WeaponSkinSlot(6, "WeaponSkinArt/Metal048A/Metal048A_1K-JPG", tileMeters: 0.25f', skins)
+        self.assertIn('("golden-eagle", "gold-plate")', skins)
+
+    def test_skin_textures_must_be_pinned(self):
+        self.skin(lambda d: d["slots"]["gold"].update(textures="WeaponSkinArt/Metal999/Metal999_1K-JPG"))
+        self.rejects("_Color.jpg must be exactly one pinned file")
+
+    def test_skin_slot_and_reference_are_validated(self):
+        self.skin(lambda d: d["slots"].update(glass=d["slots"]["gold"]))
+        self.rejects("slots.glass: expected one of")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.repo.edit("golden-eagle.weapon.json", lambda d: d["visual"].update(skin="chrome"))
+        self.rejects("visual.skin: expected one of")
+
+    def test_one_mesh_one_skin(self):
+        doc = json.loads(self.repo.path("golden-eagle.weapon.json").read_text(encoding="utf-8"))
+        doc["id"] = "weapons/plain-eagle"
+        doc["order"] = 99
+        doc["displayLabel"] = "Plain Eagle"
+        del doc["visual"]["skin"]
+        self.repo.write_raw("plain-eagle.weapon.json", json.dumps(doc, indent=2) + "\n")
+        self.rejects("wears a different skin")
+
+    def test_licensed_prop_is_generated_from_the_definition(self):
+        # ADR-152: the RGD-5 replaces the packaged grenade mesh; numbers keep their source text.
+        gen.run(self.repo.root, check=False)
+        props = (self.repo.root / gen.PROPS_OUT).read_text(encoding="utf-8")
+        self.assertIn('new LicensedPropDefinition("grenade", "WeaponArt/rgd5", "rgd-5_grenade",', props)
+        self.assertIn("origin: new Float3(0.001f, 0.52f, 0.046f), scale: 0.105f, rotationDegrees: new Float3(0f, 0f, 0f))", props)
+        self.assertEqual(1, props.count("new LicensedPropDefinition("))
+
+    def prop(self, change):
+        self.repo.edit("grenade.weapon.json", lambda d: change(d["visual"]["licensedProp"]))
+
+    def test_licensed_prop_model_must_exist_and_scale_be_positive(self):
+        self.prop(lambda lp: lp.update(model="f1_grenade"))
+        self.rejects("f1_grenade.glb not found in WeaponArt/rgd5")
+        for bad, fragment in ((0, "must be above 0"), (-1, "is outside")):
+            self.repo.close()
+            self.repo = SyntheticRepo()
+            self.prop(lambda lp: lp.update(scale=bad))
+            self.rejects(fragment)
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.prop(lambda lp: lp.update(rotationDegrees=[0, 270, 0]))
+        self.rejects("rotationDegrees")
+
+    def test_licensed_prop_only_replaces_a_built_in_prop(self):
+        def give(d):
+            d["visual"]["licensedProp"] = {"resource": "WeaponArt/rgd5", "model": "rgd-5_grenade", "origin": [0, 0, 0], "scale": 1}
+        self.repo.edit("m4a1.weapon.json", give)
+        self.rejects("only a built-in prop")
+
+    def test_licensed_prop_takes_no_skin(self):
+        self.repo.edit("grenade.weapon.json", lambda d: d["visual"].update(skin="gold-plate"))
+        self.rejects("not a skin")
 
     def test_meta_guid_is_stable_and_unique(self):
         guids = {gen.meta_for(p) for p in (gen.CATALOG_OUT, gen.PROFILES_OUT, gen.MESHES_OUT)}

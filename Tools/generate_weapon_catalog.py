@@ -1,7 +1,7 @@
 """Generate the frozen in-process weapon catalogs from Content/Weapons/*.weapon.json (ADR-077).
 
 One definition file per weapon holds its combat stats, visual/handling profile, audio voice and kill-feed glyph.
-This script validates every file and writes seven C# files:
+This script validates every file and writes ten C# files:
 
   UnityProject/Assets/Shooter/Simulation/Combat/WeaponCatalog.g.cs              (combat rows, Simulation)
   UnityProject/Assets/Shooter/Simulation/Combat/SightCatalog.g.cs               (ADR-107 sight options, Simulation)
@@ -13,6 +13,11 @@ This script validates every file and writes seven C# files:
                                                                                   silhouettes and the review gallery)
   UnityProject/Assets/Shooter/Presentation/Model/Audio/Runtime/WeaponShotVoices.g.cs (T195 gun-report voices and the
                                                                                   interim derivation of named reports)
+  UnityProject/Assets/Shooter/Presentation/Model/View/LicensedViewDefinitions.g.cs (ADR-150 licensed first-person packs)
+  UnityProject/Assets/Shooter/Presentation/Model/View/WeaponSkins.g.cs           (ADR-150 weapon skins from
+                                                                                  Content/WeaponSkins/*.skin.json)
+  UnityProject/Assets/Shooter/Presentation/Model/View/LicensedProps.g.cs         (ADR-152 licensed models that replace
+                                                                                  a built-in prop mesh)
 
 The catalogs stay compiled C# (ADR-072 forbids runtime JSON combat tables). Numbers are emitted with the exact
 literal text from the JSON file, so the generated expressions are bit-identical to hand-written ones.
@@ -37,6 +42,16 @@ SIGHTS_OUT = ASSETS / "Simulation/Combat/SightCatalog.g.cs"
 SIGHT_CHOICES_OUT = ASSETS / "Presentation/Model/View/WeaponSightChoices.g.cs"
 GLYPHS_OUT = ASSETS / "Presentation/Model/Hud/KillFeedGlyphs.g.cs"
 SHOT_VOICES_OUT = ASSETS / "Presentation/Model/Audio/Runtime/WeaponShotVoices.g.cs"
+LICENSED_OUT = ASSETS / "Presentation/Model/View/LicensedViewDefinitions.g.cs"
+SKINS_OUT = ASSETS / "Presentation/Model/View/WeaponSkins.g.cs"
+PROPS_OUT = ASSETS / "Presentation/Model/View/LicensedProps.g.cs"
+# ADR-150 weapon skins: named texture sets for weapon palette slots (ProductSurfaceMaterial.WeaponFinishes order).
+SKINS = Path("Content/WeaponSkins")
+SKIN_SCHEMA_ID = "shooter.weapon-skin.v1"
+SKIN_SLOTS = ["coated", "polymer", "steel", "recess", "enamel", "wood", "gold", "blade", "bladeEdge", "grenadePaint", "markingBand"]
+SKIN_TEXTURES_PATTERN = re.compile(r"^WeaponSkinArt/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$")
+# ADR-145/150: licensed first-person packs live under Art/Weapons/<pack>/Resources/<resource>/ (ADR-124 art track).
+WEAPON_ART = ASSETS / "Art/Weapons"
 # T195: fallback kill-feed silhouette when the mesh-traced icon is unavailable; defaults by family.
 SILHOUETTES = ["Rifle", "Carbine", "Pistol", "Knife", "Grenade"]
 DEFAULT_SILHOUETTE = {"PrimaryGun": "Rifle", "Sidearm": "Pistol", "Melee": "Knife", "Throwable": "Grenade"}
@@ -81,7 +96,13 @@ VISUAL_OPTIONAL = {"geometryRecipe", "geometryParts", "muzzleFx", "adsSeconds",
                    # ADR-107: rail-mounted sight choices {"default": name, "allowed": [names]}.
                    "sights",
                    # ADR-143: authored first-person support grip and arm placement.
-                   "viewPose"}
+                   "viewPose",
+                   # ADR-150: a licensed first-person pack (art, bones, clips, textures, framing, sight line, rail).
+                   "licensedView",
+                   # ADR-150: a weapon skin (Content/WeaponSkins/<name>.skin.json) its packaged mesh wears.
+                   "skin",
+                   # ADR-152: a licensed static model drawn in place of a built-in prop mesh (the grenade).
+                   "licensedProp"}
 VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "supportSlideMeters", "supportRadiusMeters", "supportThumbOpenDegrees", "supportElbowDegrees", "triggerElbowDegrees",
                   "supportShoulder", "supportElbowPole", "triggerShoulder", "triggerElbowPole"]
 VIEW_POSE_WRAPS = {"Under", "Over"}
@@ -216,6 +237,210 @@ def view_pose(value, where):
     return pose
 
 
+# ADR-150 licensed first-person packs: the arm bone-name presets, the clip roles (LicensedClipRole order) and the blocks.
+LICENSED_ARM_RIGS = {"rigify": "Rigify", "mixamo": "Mixamo", "c4d-arms": "C4dArms"}
+LICENSED_CLIP_ROLES = ["idle", "walk", "run", "idleAim", "walkAim", "fire", "aimFire", "reload", "reloadEmpty", "equip"]
+LICENSED_CLIPS_REQUIRED = ["idle", "fire", "reload", "equip"]
+LICENSED_KEYS = ["resource", "model", "armRig", "bones", "clips", "slots", "framing"]
+LICENSED_OPTIONAL = ["clipFolder", "alternateFire", "sight", "rail", "foldWithMountedSight"]
+LICENSED_FRAMING = ["hipOffset", "hipEulerDegrees", "modelFovDegrees", "upperArmFrom"]
+LICENSED_FRAMING_OPTIONAL = ["actionOffset", "hideTriggerArmAtAds", "supportOffsetAtAds"]
+LICENSED_SLOT_OPTIONAL = ["normal", "mask", "metallic", "smoothness"]
+RESOURCE_PATTERN = re.compile(r"^WeaponArt/[a-z0-9]+(?:-[a-z0-9]+)*$")
+NAME_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+
+
+def name(value, where):
+    if not isinstance(value, str) or not NAME_PATTERN.match(value):
+        raise DefinitionError(where + ": expected a 1-64 character name of letters, digits, '_', '.' or '-'")
+    return value
+
+
+def art_folder(root: Path, resource: str, where: str) -> Path:
+    """The one pinned pack folder that serves Resources path <resource> (ADR-124: art lives under Art/Weapons only)."""
+    matches = sorted(p for p in (root / WEAPON_ART).glob("*/Resources/" + resource) if p.is_dir())
+    if len(matches) != 1:
+        raise DefinitionError(where + ": " + resource + " must be exactly one folder under " + WEAPON_ART.as_posix()
+                              + "/*/Resources (found " + str(len(matches)) + ")")
+    return matches[0]
+
+
+def art_stems(folder: Path) -> set:
+    return {p.stem for p in folder.iterdir() if p.is_file() and p.suffix != ".meta"}
+
+
+def licensed_view(root: Path, value, where, family, sights):
+    """ADR-150 optional licensed first-person pack; every named file must exist in the pinned pack folder."""
+    if value is None:
+        return None
+    keys(value, where, LICENSED_KEYS, LICENSED_OPTIONAL)
+    if family not in ("PrimaryGun", "Sidearm", "Melee"):
+        raise DefinitionError(where + ": only guns and the knife take a licensed pack")
+    resource = value["resource"]
+    if not isinstance(resource, str) or not RESOURCE_PATTERN.match(resource):
+        raise DefinitionError(where + ".resource: expected WeaponArt/<kebab-name>")
+    folder = art_folder(root, resource, where + ".resource")
+    stems = art_stems(folder)
+    model = name(value["model"], where + ".model")
+    if not (folder / (model + ".fbx")).is_file():
+        raise DefinitionError(where + ".model: " + model + ".fbx not found in " + resource)
+    clip_folder = value.get("clipFolder", "")
+    if clip_folder != "":
+        name(clip_folder, where + ".clipFolder")
+        if not (folder / clip_folder).is_dir():
+            raise DefinitionError(where + ".clipFolder: " + clip_folder + " not found in " + resource)
+    rig = LICENSED_ARM_RIGS[choice(value["armRig"], where + ".armRig", set(LICENSED_ARM_RIGS))]
+    bones = value["bones"]
+    # ADR-150: spareMagazine is the joint of a second magazine the reload clip brings in; it draws only while a reload plays.
+    keys(bones, where + ".bones", ["camera", "weapon", "magazine"], ["spareMagazine"])
+    bones = {k: name(bones[k], where + ".bones." + k) for k in ("camera", "weapon", "magazine", "spareMagazine") if k in bones}
+    if bones.get("spareMagazine") in (bones["camera"], bones["weapon"], bones["magazine"]):
+        raise DefinitionError(where + ".bones.spareMagazine: must be its own joint, not the camera, weapon or magazine bone")
+    clips = value["clips"]
+    keys(clips, where + ".clips", LICENSED_CLIPS_REQUIRED, set(LICENSED_CLIP_ROLES) - set(LICENSED_CLIPS_REQUIRED))
+    clips = {role: name(clips[role], where + ".clips." + role) for role in LICENSED_CLIP_ROLES if role in clips}
+    alternate = name(value["alternateFire"], where + ".alternateFire") if "alternateFire" in value else None
+    slots_spec = value["slots"]
+    if not isinstance(slots_spec, dict) or not slots_spec:
+        raise DefinitionError(where + ".slots: expected an object of material slot -> textures")
+    slots = []
+    for slot in sorted(slots_spec):
+        s = where + ".slots." + slot
+        name(slot, s)
+        spec = slots_spec[slot]
+        keys(spec, s, ["albedo"], LICENSED_SLOT_OPTIONAL)
+        textures = {}
+        for key in ("albedo", "normal", "mask"):
+            if key in spec:
+                textures[key] = name(spec[key], s + "." + key)
+                if textures[key] not in stems:
+                    raise DefinitionError(s + "." + key + ": texture " + textures[key] + " not found in " + resource)
+        if "mask" in spec and ("metallic" in spec or "smoothness" in spec):
+            raise DefinitionError(s + ": metallic and smoothness are the factors for a slot without a mask")
+        slots.append({"slot": slot, "albedo": textures["albedo"], "normal": textures.get("normal"), "mask": textures.get("mask"),
+                      "metallic": number(spec.get("metallic", Literal("0")), s + ".metallic", maximum=1),
+                      "smoothness": number(spec.get("smoothness", Literal("0.4")), s + ".smoothness", maximum=1)})
+    framing = value["framing"]
+    f_ = where + ".framing."
+    keys(framing, where + ".framing", LICENSED_FRAMING, LICENSED_FRAMING_OPTIONAL)
+    result = {
+        "resource": resource, "model": model, "clipFolder": clip_folder, "armRig": rig, "bones": bones, "clips": clips,
+        "alternateFire": alternate, "slots": slots,
+        "hipOffset": vector(framing["hipOffset"], f_ + "hipOffset", 1),
+        "hipEulerDegrees": vector(framing["hipEulerDegrees"], f_ + "hipEulerDegrees", 180),
+        "modelFovDegrees": number(framing["modelFovDegrees"], f_ + "modelFovDegrees", minimum=20, maximum=100),
+        "upperArmFrom": number(framing["upperArmFrom"], f_ + "upperArmFrom", maximum=1),
+        "actionOffset": vector(framing["actionOffset"], f_ + "actionOffset", 1) if "actionOffset" in framing else None,
+        "hideTriggerArmAtAds": boolean(framing.get("hideTriggerArmAtAds", False), f_ + "hideTriggerArmAtAds"),
+        # ADR-150: view-frame shift (x right, y up, z forward) of the drawn support arm at full ADS (a clip whose hand covers the post).
+        "supportOffsetAtAds": vector(framing["supportOffsetAtAds"], f_ + "supportOffsetAtAds", 0.08)
+        if "supportOffsetAtAds" in framing else None,
+        "sight": None, "rail": None, "fold": None,
+    }
+    if "sight" in value:
+        if family == "Melee":
+            raise DefinitionError(where + ".sight: the knife has no sights (aiming keeps its hold)")
+        sight = value["sight"]
+        keys(sight, where + ".sight", ["rear", "front", "eyeReliefMeters"])
+        rear = vector(sight["rear"], where + ".sight.rear", 1)
+        front = vector(sight["front"], where + ".sight.front", 1)
+        if sum((float(a) - float(b)) ** 2 for a, b in zip(rear, front)) < 0.05 ** 2:
+            raise DefinitionError(where + ".sight: rear and front must be at least 5 cm apart")
+        result["sight"] = {"rear": rear, "front": front,
+                           "eyeReliefMeters": number(sight["eyeReliefMeters"], where + ".sight.eyeReliefMeters", minimum=0.02, maximum=0.6)}
+    elif family != "Melee":
+        raise DefinitionError(where + ".sight: required for a gun (the rear and front iron sight points ADS lays along the view)")
+    mounts = sights is not None and any(n != "irons" for n in sights["allowed"])
+    if "rail" in value:
+        if not mounts:
+            raise DefinitionError(where + ".rail: only a gun whose visual.sights allows a mounted sight has a rail")
+        result["rail"] = vector(value["rail"], where + ".rail", 1)
+    elif mounts:
+        raise DefinitionError(where + ".rail: required when visual.sights allows a mounted sight")
+    if "foldWithMountedSight" in value:
+        if result["rail"] is None:
+            raise DefinitionError(where + ".foldWithMountedSight: needs a rail")
+        fold = value["foldWithMountedSight"]
+        keys(fold, where + ".foldWithMountedSight", ["min", "max"])
+        low = vector(fold["min"], where + ".foldWithMountedSight.min", 1)
+        high = vector(fold["max"], where + ".foldWithMountedSight.max", 1)
+        if any(float(a) >= float(b) for a, b in zip(low, high)):
+            raise DefinitionError(where + ".foldWithMountedSight: min must be below max on every axis")
+        result["fold"] = {"min": low, "max": high}
+    return result
+
+
+LICENSED_PROP_KEYS = ["resource", "model", "origin", "scale"]
+LICENSED_PROP_OPTIONAL = ["rotationDegrees"]
+
+
+def licensed_prop(root: Path, value, where, mesh_key):
+    """ADR-152 optional licensed .glb drawn in place of a built-in prop: prop = R(rotationDegrees) * scale * (model - origin)."""
+    if value is None:
+        return None
+    keys(value, where, LICENSED_PROP_KEYS, LICENSED_PROP_OPTIONAL)
+    if mesh_key not in PROP_MESH_KEYS:
+        raise DefinitionError(where + ": only a built-in prop (" + ", ".join(sorted(PROP_MESH_KEYS)) + ") takes a licensed prop model")
+    resource = value["resource"]
+    if not isinstance(resource, str) or not RESOURCE_PATTERN.match(resource):
+        raise DefinitionError(where + ".resource: expected WeaponArt/<kebab-name>")
+    folder = art_folder(root, resource, where + ".resource")
+    model = name(value["model"], where + ".model")
+    if not (folder / (model + ".glb")).is_file():
+        raise DefinitionError(where + ".model: " + model + ".glb not found in " + resource)
+    scale = number(value["scale"], where + ".scale", maximum=100)
+    if float(scale) <= 0:
+        raise DefinitionError(where + ".scale: must be above 0")
+    return {"resource": resource, "model": model,
+            "origin": vector(value["origin"], where + ".origin", 100),
+            "scale": scale,
+            "rotationDegrees": vector(value.get("rotationDegrees", [Literal("0"), Literal("0"), Literal("0")]),
+                                      where + ".rotationDegrees", 180)}
+
+
+def load_skins(root: Path) -> dict:
+    """ADR-150 skins by id; every texture file a slot names must be pinned under Art/Weapons/*/Resources."""
+    skins = {}
+    for path in sorted((root / SKINS).glob("*.skin.json")):
+        where = str(path.relative_to(root)).replace("\\", "/")
+        raw = path.read_bytes()
+        if b"\r" in raw:
+            raise DefinitionError(where + ": expected LF line endings")
+        doc = parse(raw.decode("utf-8"), where)
+        keys(doc, where, ["schemaId", "id", "slots"])
+        if doc["schemaId"] != SKIN_SCHEMA_ID:
+            raise DefinitionError(where + ": schemaId must be " + SKIN_SCHEMA_ID)
+        skin_id = doc["id"]
+        if not isinstance(skin_id, str) or not KEY_PATTERN.match(skin_id) or path.name != skin_id + ".skin.json":
+            raise DefinitionError(where + ": id must be a kebab-case key matching the file name")
+        slots_spec = doc["slots"]
+        if not isinstance(slots_spec, dict) or not slots_spec:
+            raise DefinitionError(where + ".slots: expected an object of palette slot -> texture set")
+        slots = []
+        for slot_name in sorted(slots_spec, key=lambda n: SKIN_SLOTS.index(n) if n in SKIN_SLOTS else -1):
+            s = where + ".slots." + str(slot_name)
+            choice(slot_name, s, set(SKIN_SLOTS))
+            spec = slots_spec[slot_name]
+            keys(spec, s, ["textures", "tileMeters"], ["tint", "smoothness", "bumpScale"])
+            textures = spec["textures"]
+            if not isinstance(textures, str) or not SKIN_TEXTURES_PATTERN.match(textures):
+                raise DefinitionError(s + ".textures: expected WeaponSkinArt/<set>/<file prefix>")
+            for suffix in ("_Color", "_NormalGL", "_Roughness"):
+                found = sorted((root / WEAPON_ART).glob("*/Resources/" + textures + suffix + ".jpg"))
+                if len(found) != 1:
+                    raise DefinitionError(s + ".textures: " + textures + suffix + ".jpg must be exactly one pinned file under "
+                                          + WEAPON_ART.as_posix() + "/*/Resources (found " + str(len(found)) + ")")
+            slots.append({"slot": SKIN_SLOTS.index(slot_name), "textures": textures,
+                          "tileMeters": number(spec["tileMeters"], s + ".tileMeters", minimum=0.01, maximum=10),
+                          "tint": vector(spec.get("tint", [Literal("1"), Literal("1"), Literal("1")]), s + ".tint", 4),
+                          "smoothness": number(spec.get("smoothness", Literal("1")), s + ".smoothness", maximum=1),
+                          "bumpScale": number(spec.get("bumpScale", Literal("1")), s + ".bumpScale", maximum=4)})
+            if any(float(x) < 0 for x in slots[-1]["tint"]):
+                raise DefinitionError(s + ".tint: expected non-negative multipliers")
+        skins[skin_id] = {"source": where, "id": skin_id, "slots": slots}
+    return skins
+
+
 def adsfov(value, where):
     text = number(value, where, maximum=80)
     if float(text) != 0 and float(text) < 5:
@@ -223,7 +448,8 @@ def adsfov(value, where):
     return text
 
 
-def validate(root: Path, path: Path, doc, enums) -> dict:
+def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
+    skins = skins or {}
     where = str(path.relative_to(root)).replace("\\", "/")
     keys(doc, where, sorted(TOP_KEYS))
     if doc["schemaId"] != SCHEMA_ID:
@@ -412,11 +638,15 @@ def validate(root: Path, path: Path, doc, enums) -> dict:
         "recipeSource": recipe_source,
         "sights": sights,
         "viewPose": view_pose(visual.get("viewPose"), v + "viewPose"),
+        "licensedView": licensed_view(root, visual.get("licensedView"), v + "licensedView", family, sights),
+        "skin": None if "skin" not in visual else choice(visual["skin"], v + "skin", set(skins)),
+        "licensedProp": licensed_prop(root, visual.get("licensedProp"), v + "licensedProp", mesh_key),
     }
 
 
 def load(root: Path) -> list:
     enums = {name: enum_members(root, name) for name in ENUM_SOURCES}
+    skins = load_skins(root)
     files = sorted((root / DEFINITIONS).glob("*.weapon.json"))
     if not files:
         raise DefinitionError("no weapon definitions under " + str(DEFINITIONS))
@@ -425,7 +655,7 @@ def load(root: Path) -> list:
         raw = path.read_bytes()
         if b"\r" in raw:
             raise DefinitionError(str(path.relative_to(root)) + ": expected LF line endings")
-        weapons.append(validate(root, path, parse(raw.decode("utf-8"), str(path.relative_to(root))), enums))
+        weapons.append(validate(root, path, parse(raw.decode("utf-8"), str(path.relative_to(root))), enums, skins))
     for attr in ("id", "order"):
         seen = {}
         for weapon in weapons:
@@ -438,6 +668,14 @@ def load(root: Path) -> list:
         if previous["recipeSource"] != weapon["recipeSource"]:
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " is built from a different recipe in "
                                   + previous["source"])
+        if previous["skin"] != weapon["skin"]:
+            # ADR-150: a skin dresses the packaged mesh, so every weapon drawn with one mesh wears the same skin.
+            raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " wears a different skin in " + previous["source"])
+        if previous["licensedProp"] != weapon["licensedProp"]:
+            # ADR-152: the licensed model replaces the packaged mesh, so every weapon drawn with it names the same one.
+            raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " has a different licensedProp in " + previous["source"])
+        if weapon["licensedProp"] is not None and weapon["skin"] is not None:
+            raise DefinitionError(weapon["source"] + ": a licensed prop model wears its own textures, not a skin")
     families = {w["family"] for w in weapons}
     for required in sorted(FAMILY_FIRE_MODES):
         if required not in families:
@@ -688,6 +926,98 @@ def render_shot_voices(weapons) -> str:
             "            return source != default(SynthVoiceKind);\n        }\n    }\n}\n")
 
 
+def nullable(text):
+    return "null" if text is None else csharp_string(text)
+
+
+def render_licensed(weapons) -> str:
+    rows = []
+    for w in weapons:
+        lv = w["licensedView"]
+        if lv is None:
+            continue
+        clips = ", ".join(nullable(lv["clips"].get(role)) for role in LICENSED_CLIP_ROLES)
+        slots = ",\n".join(
+            "                    new LicensedSlotTextures(" + csharp_string(s["slot"]) + ", " + csharp_string(s["albedo"]) + ", "
+            + nullable(s["normal"]) + ", " + nullable(s["mask"]) + ", " + f(s["metallic"]) + ", " + f(s["smoothness"]) + ")"
+            for s in lv["slots"])
+        extra = []
+        if lv["alternateFire"] is not None:
+            extra.append("alternateFire: " + csharp_string(lv["alternateFire"]))
+        if "spareMagazine" in lv["bones"]:
+            extra.append("spareMagazineBone: " + csharp_string(lv["bones"]["spareMagazine"]))
+        if lv["actionOffset"] is not None:
+            extra.append("actionOffset: " + float3(lv["actionOffset"]))
+        if lv["supportOffsetAtAds"] is not None:
+            extra.append("supportOffsetAtAds: " + float3(lv["supportOffsetAtAds"]))
+        if lv["hideTriggerArmAtAds"]:
+            extra.append("hidesTriggerArmAtAds: true")
+        if lv["sight"] is not None:
+            s = lv["sight"]
+            extra.append("sight: new LicensedSightLine(" + float3(s["rear"]) + ", " + float3(s["front"]) + ", "
+                         + f(s["eyeReliefMeters"]) + ")")
+        if lv["rail"] is not None:
+            extra.append("rail: " + float3(lv["rail"]))
+        if lv["fold"] is not None:
+            extra.append("foldMin: " + float3(lv["fold"]["min"]) + ", foldMax: " + float3(lv["fold"]["max"]))
+        rows.append(
+            "            // " + w["source"] + "\n"
+            "            new LicensedViewDefinition(new DefinitionId(\"" + w["id"] + "\"), " + csharp_string(lv["resource"]) + ", "
+            + csharp_string(lv["model"]) + ", " + csharp_string(lv["clipFolder"]) + ", LicensedArmRig." + lv["armRig"] + ",\n"
+            "                " + csharp_string(lv["bones"]["camera"]) + ", " + csharp_string(lv["bones"]["weapon"]) + ", "
+            + csharp_string(lv["bones"]["magazine"]) + ",\n"
+            "                new string?[] { " + clips + " },\n"
+            "                new[]\n                {\n" + slots + "\n                },\n"
+            "                hipOffset: " + float3(lv["hipOffset"]) + ", hipEulerDegrees: " + float3(lv["hipEulerDegrees"])
+            + ", modelFovDegrees: " + f(lv["modelFovDegrees"]) + ", upperArmFrom: " + f(lv["upperArmFrom"])
+            + "".join(",\n                " + e for e in extra) + ")")
+    return (HEADER + "#nullable enable\nusing Shooter.Contracts;\n\nnamespace Shooter.Presentation.View\n{\n"
+            "    public static partial class LicensedViewDefinitions\n    {\n"
+            "        private static LicensedViewDefinition[] CreateGeneratedDefinitions() => new LicensedViewDefinition[]\n        {\n"
+            + ",\n".join(rows) + ("\n" if rows else "") + "        };\n    }\n}\n")
+
+
+def render_skins(weapons, skins) -> str:
+    rows = []
+    for skin_id in sorted(skins):
+        skin = skins[skin_id]
+        slots = ",\n".join(
+            "                    new WeaponSkinSlot(" + str(s["slot"]) + ", " + csharp_string(s["textures"]) + ", tileMeters: "
+            + f(s["tileMeters"]) + ", tint: " + float3(s["tint"]) + ", smoothness: " + f(s["smoothness"]) + ", bumpScale: "
+            + f(s["bumpScale"]) + ")" for s in skin["slots"])
+        rows.append("            // " + skin["source"] + "\n"
+                    "            new WeaponSkinDefinition(" + csharp_string(skin_id) + ", new[]\n                {\n" + slots
+                    + "\n                })")
+    worn, seen = [], set()
+    for w in weapons:
+        if w["skin"] is not None and w["meshKey"] not in seen:
+            seen.add(w["meshKey"])
+            worn.append("            // " + w["source"] + "\n            (" + csharp_string(w["meshKey"]) + ", " + csharp_string(w["skin"]) + ")")
+    return (HEADER + "#nullable enable\nusing Shooter.Contracts;\n\nnamespace Shooter.Presentation.View\n{\n"
+            "    public static partial class WeaponSkins\n    {\n"
+            "        private static WeaponSkinDefinition[] CreateGeneratedSkins() => new WeaponSkinDefinition[]\n        {\n"
+            + ",\n".join(rows) + ("\n" if rows else "") + "        };\n\n"
+            "        private static (string meshKey, string skin)[] CreateGeneratedMeshSkins() => new (string meshKey, string skin)[]\n"
+            "        {\n" + ",\n".join(worn) + ("\n" if worn else "") + "        };\n    }\n}\n")
+
+
+def render_props(weapons) -> str:
+    rows, seen = [], set()
+    for w in weapons:
+        lp = w["licensedProp"]
+        if lp is None or w["meshKey"] in seen:
+            continue
+        seen.add(w["meshKey"])
+        rows.append("            // " + w["source"] + "\n"
+                    "            new LicensedPropDefinition(" + csharp_string(w["meshKey"]) + ", " + csharp_string(lp["resource"]) + ", "
+                    + csharp_string(lp["model"]) + ",\n                origin: " + float3(lp["origin"]) + ", scale: " + f(lp["scale"])
+                    + ", rotationDegrees: " + float3(lp["rotationDegrees"]) + ")")
+    return (HEADER + "#nullable enable\nusing Shooter.Contracts;\n\nnamespace Shooter.Presentation.View\n{\n"
+            "    public static partial class LicensedProps\n    {\n"
+            "        private static LicensedPropDefinition[] CreateGeneratedProps() => new LicensedPropDefinition[]\n        {\n"
+            + ",\n".join(rows) + ("\n" if rows else "") + "        };\n    }\n}\n")
+
+
 def meta_for(relative: Path) -> str:
     guid = hashlib.md5(("shooter.weapon-catalog:" + relative.as_posix()).encode("ascii")).hexdigest()
     return META_TEMPLATE.format(guid=guid)
@@ -699,7 +1029,8 @@ def outputs(root: Path) -> dict:
     for relative, text in ((CATALOG_OUT, render_catalog(weapons)), (PROFILES_OUT, render_profiles(weapons)),
                            (MESHES_OUT, render_meshes(weapons)), (SIGHTS_OUT, render_sights(weapons)),
                            (SIGHT_CHOICES_OUT, render_sight_choices(weapons)), (GLYPHS_OUT, render_glyphs(weapons)),
-                           (SHOT_VOICES_OUT, render_shot_voices(weapons))):
+                           (SHOT_VOICES_OUT, render_shot_voices(weapons)), (LICENSED_OUT, render_licensed(weapons)),
+                           (SKINS_OUT, render_skins(weapons, load_skins(root))), (PROPS_OUT, render_props(weapons))):
         result[relative] = text
         result[Path(str(relative) + ".meta")] = meta_for(relative)
     return result

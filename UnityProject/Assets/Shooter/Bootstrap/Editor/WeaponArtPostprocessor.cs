@@ -109,13 +109,20 @@ namespace Shooter.Build
         }
 
         // Texture roles by file-name suffix: "_albedo|_normal|_roughness|_metallic.jpg" (the AK pack), "_D|_N.png" (the M4
-        // pack) and "Color|Normal|Roughness|Metallic.png" (the pistol pack).
-        private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal) || path.EndsWith("Roughness.png", StringComparison.Ordinal);
-        private static bool IsNormal(string path) => path.EndsWith("_normal.jpg", StringComparison.Ordinal) || path.EndsWith("_N.png", StringComparison.Ordinal) || path.EndsWith("Normal.png", StringComparison.Ordinal);
-        private static bool IsColour(string path) => path.EndsWith("_albedo.jpg", StringComparison.Ordinal) || path.EndsWith("_D.png", StringComparison.Ordinal) || path.EndsWith("Color.png", StringComparison.Ordinal);
-        private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal) || path.EndsWith("Metallic.png", StringComparison.Ordinal);
+        // pack), "Color|Normal|Roughness|Metallic.png" (the pistol pack) and ambientCG's
+        // "_Color|_NormalGL|_Roughness|_Metalness.jpg" (ADR-150 weapon skins).
+        private static bool IsMask(string path) => path.EndsWith("_roughness.jpg", StringComparison.Ordinal) || path.EndsWith("Roughness.png", StringComparison.Ordinal)
+            || path.EndsWith("_Roughness.jpg", StringComparison.Ordinal);
+        private static bool IsNormal(string path) => path.EndsWith("_normal.jpg", StringComparison.Ordinal) || path.EndsWith("_N.png", StringComparison.Ordinal) || path.EndsWith("Normal.png", StringComparison.Ordinal)
+            || path.EndsWith("_NormalGL.jpg", StringComparison.Ordinal);
+        private static bool IsColour(string path) => path.EndsWith("_albedo.jpg", StringComparison.Ordinal) || path.EndsWith("_D.png", StringComparison.Ordinal) || path.EndsWith("Color.png", StringComparison.Ordinal)
+            || path.EndsWith("_Color.jpg", StringComparison.Ordinal);
+        private static bool IsMetal(string path) => path.EndsWith("_metallic.jpg", StringComparison.Ordinal) || path.EndsWith("Metallic.png", StringComparison.Ordinal)
+            || path.EndsWith("_Metalness.jpg", StringComparison.Ordinal);
         private static string MetalFor(string maskPath) => maskPath.EndsWith("Roughness.png", StringComparison.Ordinal)
             ? maskPath.Substring(0, maskPath.Length - "Roughness.png".Length) + "Metallic.png"
+            : maskPath.EndsWith("_Roughness.jpg", StringComparison.Ordinal)
+            ? maskPath.Substring(0, maskPath.Length - "Roughness.jpg".Length) + "Metalness.jpg"
             : maskPath.Substring(0, maskPath.Length - "roughness.jpg".Length) + "metallic.jpg";
 
         private void OnPreprocessTexture()

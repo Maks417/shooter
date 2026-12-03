@@ -1135,6 +1135,9 @@ namespace Shooter.Presentation.Rig
             foreach (var r in armRenderers[side]) r.enabled = visible;
         }
 
+        /// <summary>ADR-150: whether any renderer of one first-person arm draws (0 = trigger/right, 1 = support/left).</summary>
+        public bool IsArmVisible(int side) => armRenderers[side].Any(r => r.enabled);
+
         /// <summary>
         /// Poses one first-person arm: the upper arm starts at <paramref name="shoulder"/> (pulled toward the wrist only as
         /// far as the arm cannot reach), the arm is solved onto <paramref name="wrist"/> bending toward

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Shooter.Contracts;
+using Shooter.Presentation.View;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -18,158 +19,115 @@ namespace Shooter.Presentation.Rig
         { Dt = dt; Ads = ads; Speed = speed; Sprint = sprint; ReloadPhase = reloadPhase; EquipBlend = equipBlend; Switching = switching; Shot = shot; Empty = empty; }
     }
 
-    /// <summary>Clip roles a licensed pack can fill; a missing role plays its fallback (see <see cref="LicensedViewPack"/>).</summary>
-    public enum LicensedClipRole { Idle, Walk, Run, IdleAim, WalkAim, Fire, AimFire, Reload, ReloadEmpty, Equip, Count }
-
     /// <summary>
-    /// ADR-145/147: one licensed first-person weapon pack: where it lives, which clip fills each role, its bone names,
-    /// material textures and framing. The framing fields are review hooks (the pose sweep edits them); the product values
-    /// are the initial ones.
+    /// ADR-145/150: one licensed first-person weapon pack, built from its generated <see cref="LicensedViewDefinition"/>
+    /// (the weapon definition's <c>visual.licensedView</c> block). The framing, sight and rail fields are review hooks the
+    /// pose sweep and the View Pose Editor edit live; the definition holds the product values.
     /// </summary>
     public sealed class LicensedViewPack
     {
-        public DefinitionId Weapon { get; }
-        public string Resource { get; }
-        public string Model { get; }
-        public string ClipFolder { get; }
-        public string CameraBone { get; }
-        public string WeaponBone { get; }
-        public string MagazineBone { get; }
-        public IReadOnlyDictionary<string, LicensedWeaponRig.SlotTextures>? Slots { get; }
-        public string?[] Clips { get; }
-        /// <summary>Bone names of one arm ("L" or "R"): upper arm, forearm, hand, then three joints per digit (thumb … little).</summary>
-        public Func<string, (string upper, string lower, string hand, string[][] digits)> ArmBones { get; }
+        public LicensedViewDefinition Definition { get; }
+        public DefinitionId Weapon => Definition.Weapon;
+        public string Resource => Definition.Resource;
+        public string Model => Definition.Model;
+        public string ClipFolder => Definition.ClipFolder;
+        public string CameraBone => Definition.CameraBone;
+        public string WeaponBone => Definition.WeaponBone;
+        public string MagazineBone => Definition.MagazineBone;
+        public string? SpareMagazineBone => Definition.SpareMagazineBone;
+        public IReadOnlyList<LicensedSlotTextures> Slots => Definition.Slots;
+        /// <summary>Bone names of one arm ("L" or "R") under the pack's arm rig: JUST's sleeves ride these.</summary>
+        public LicensedArmBones ArmBones(string side) => LicensedArmBones.For(Definition.ArmRig, side);
+        public float UpperArmFrom => Definition.UpperArmFrom;
+        public bool HidesTriggerArmAtAds => Definition.HidesTriggerArmAtAds;
+        public bool HasRun => Definition.Clips[(int)LicensedClipRole.Run] != null;
+        /// <summary>ADR-149: a second hip fire clip played on every other shot (the knife alternates two cuts).</summary>
+        public string? AlternateFire => Definition.AlternateFire;
+        /// <summary>ADR-149: a pack with no sights (the knife) keeps its hold when aiming: no ADS blend or sight correction.</summary>
+        public bool Aims => Definition.Aims;
+        public bool HasSight => Definition.Aims;
+        /// <summary>ADR-150: eye relief through a mounted collimator or scope (the dot housing a hand's width ahead of the eye).</summary>
+        public const float MountedSightEyeRelief = .14f;
+        /// <summary>
+        /// ADR-150: a box (weapon bone frame, metres) of fixed iron sights that fold away while a mounted sight shows:
+        /// triangles wholly inside it are not drawn (the M4's rear aperture would otherwise stand in the collimator window).
+        /// </summary>
+        public Bounds? FoldedWithMountedSight { get; }
+
         public Vector3 HipOffset { get; set; }
         public Vector3 HipEulerDegrees { get; set; }
         public float ViewModelFieldOfView { get; set; }
-        /// <summary>Camera-local shift added at full ADS (eye relief: a pack whose aimed pose sits the stock at the lens).</summary>
-        public Vector3 AdsOffset { get; set; }
-        public float UpperArmFrom { get; }
-        public readonly Vector3 DefaultHipOffset, DefaultHipEulerDegrees;
-        public readonly float DefaultViewModelFieldOfView;
-        public Vector3 DefaultAdsOffset { get; private set; }
         /// <summary>Camera-local shift blended in while a reload or equip clip plays (a pack framed closer than its own eye,
         /// whose reload lifts the gun to the face, would otherwise reach the lens).</summary>
         public Vector3 ActionOffset { get; set; }
-        public Vector3 DefaultActionOffset { get; private set; }
+        /// <summary>ADR-150: view-frame shift (metres; x right, y up, z forward) of the drawn support arm at full ADS, so its hand clears the sights.</summary>
+        public Vector3 SupportOffsetAtAds { get; set; }
         /// <summary>
-        /// The trigger arm is hidden once aiming passes 60 %: in this pack's cheek weld the forearm runs under the stock a
-        /// few centimetres below the eye, where the licensed sleeve (bulkier than the pack's own arm) would reach the lens.
+        /// ADR-150: eye relief at full ADS through the gun's irons: the distance (metres) from the eye to the authored rear
+        /// sight point along the view.
         /// </summary>
-        public bool HidesTriggerArmAtAds { get; private set; }
-        public LicensedViewPack HidingTriggerArmAtAds() { HidesTriggerArmAtAds = true; return this; }
-        public bool HasRun => Clips[(int)LicensedClipRole.Run] != null;
-        /// <summary>ADR-149: a second hip fire clip played on every other shot (the knife alternates two cuts).</summary>
-        public string? AlternateFire { get; private set; }
-        public LicensedViewPack WithAlternateFire(string clip) { AlternateFire = clip; return this; }
-        /// <summary>ADR-149: a pack with no sights (the knife) keeps its hold when aiming: no ADS blend or sight correction.</summary>
-        public bool Aims { get; private set; } = true;
-        public LicensedViewPack WithoutAds() { Aims = false; return this; }
+        public float EyeRelief { get; set; }
+        /// <summary>
+        /// ADR-150: the gun's own iron sight line (rear notch or aperture centre, front post tip) in the weapon bone's frame:
+        /// bone rotation, metres at the pack's import scale. ADS lays rear-to-front along the view with the rear point on the
+        /// camera ray.
+        /// </summary>
+        public Vector3 SightRear { get; set; }
+        public Vector3 SightFront { get; set; }
+        /// <summary>
+        /// ADR-150: the point (weapon bone frame, metres) that takes the procedural rail's centre top, so the same packaged
+        /// ADR-107 collimator and scopes mount on the licensed gun. Null: the gun always aims through its irons.
+        /// </summary>
+        public Vector3? Rail { get; set; }
 
-        public LicensedViewPack(DefinitionId weapon, string resource, string model, string clipFolder, string cameraBone, string weaponBone, string magazineBone,
-            IReadOnlyDictionary<string, LicensedWeaponRig.SlotTextures>? slots, string?[] clips,
-            Func<string, (string, string, string, string[][])> armBones, Vector3 hipOffset, Vector3 hipEuler, float viewModelFov, float upperArmFrom)
+        public LicensedViewPack(LicensedViewDefinition definition)
         {
-            if (clips.Length != (int)LicensedClipRole.Count || clips[(int)LicensedClipRole.Idle] == null || clips[(int)LicensedClipRole.Fire] == null
-                || clips[(int)LicensedClipRole.Reload] == null || clips[(int)LicensedClipRole.Equip] == null)
-                throw new ArgumentException("A licensed pack needs at least idle, fire, reload and equip clips.");
-            Weapon = weapon; Resource = resource; Model = model; ClipFolder = clipFolder; CameraBone = cameraBone; WeaponBone = weaponBone;
-            MagazineBone = magazineBone; Slots = slots; Clips = clips; ArmBones = armBones; UpperArmFrom = upperArmFrom;
-            HipOffset = DefaultHipOffset = hipOffset; HipEulerDegrees = DefaultHipEulerDegrees = hipEuler;
-            ViewModelFieldOfView = DefaultViewModelFieldOfView = viewModelFov;
+            Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+            if (definition.FoldMin.HasValue && definition.FoldMax.HasValue)
+            {
+                var box = new Bounds();
+                box.SetMinMax(V(definition.FoldMin.Value), V(definition.FoldMax.Value));
+                FoldedWithMountedSight = box;
+            }
+            ResetFraming();
         }
 
-        public void ResetFraming() { HipOffset = DefaultHipOffset; HipEulerDegrees = DefaultHipEulerDegrees; ViewModelFieldOfView = DefaultViewModelFieldOfView; AdsOffset = DefaultAdsOffset; ActionOffset = DefaultActionOffset; }
+        private static Vector3 V(Float3 f) => new Vector3(f.X, f.Y, f.Z);
 
-        public LicensedViewPack WithAdsOffset(Vector3 offset) { AdsOffset = DefaultAdsOffset = offset; return this; }
-        public LicensedViewPack WithActionOffset(Vector3 offset) { ActionOffset = DefaultActionOffset = offset; return this; }
+        /// <summary>Back to the definition's values (the sweep and the editor change the live ones).</summary>
+        public void ResetFraming()
+        {
+            var d = Definition;
+            HipOffset = V(d.HipOffset); HipEulerDegrees = V(d.HipEulerDegrees); ViewModelFieldOfView = d.ModelFovDegrees;
+            ActionOffset = V(d.ActionOffset); SupportOffsetAtAds = V(d.SupportOffsetAtAds);
+            EyeRelief = d.Sight?.EyeReliefMeters ?? 0f;
+            SightRear = d.Sight.HasValue ? V(d.Sight.Value.Rear) : Vector3.zero;
+            SightFront = d.Sight.HasValue ? V(d.Sight.Value.Front) : Vector3.zero;
+            Rail = d.Rail.HasValue ? V(d.Rail.Value) : (Vector3?)null;
+        }
 
         /// <summary>The role that plays when <paramref name="role"/> has no clip.</summary>
-        public static LicensedClipRole Fallback(LicensedClipRole role) => role switch
-        {
-            LicensedClipRole.Walk => LicensedClipRole.Idle,
-            LicensedClipRole.Run => LicensedClipRole.Idle,
-            LicensedClipRole.IdleAim => LicensedClipRole.Idle,
-            LicensedClipRole.WalkAim => LicensedClipRole.IdleAim,
-            LicensedClipRole.AimFire => LicensedClipRole.Fire,
-            LicensedClipRole.ReloadEmpty => LicensedClipRole.Reload,
-            _ => role,
-        };
+        public static LicensedClipRole Fallback(LicensedClipRole role) => LicensedViewDefinition.Fallback(role);
+        public string ClipFor(LicensedClipRole role) => Definition.ClipFor(role);
 
-        public string ClipFor(LicensedClipRole role)
-        {
-            while (Clips[(int)role] == null) role = Fallback(role);
-            return Clips[(int)role]!;
-        }
-
-        /// <summary>ADR-145: DuqueCD7's "FPS Character Animation Pack Ak-47" (Rigify, 11 clips).</summary>
-        public static readonly LicensedViewPack Ak47 = new LicensedViewPack(new DefinitionId("weapons/ak47"), LicensedWeaponRig.AkPilot,
-            "RIG_UE5_Comando", "animations", "Camera", "DEF-Weapon", "Magazine", null,
-            new string?[] { "AK_Idle", "AK_Walk", "AK_Run", "AK_Idle_Aim", "AK_Walk_Aim", "AK_Fire", "AK_Aim_Fire", "AK_Reload", null, "AK_Equip" },
-            s =>
-            {
-                string[] Digit(string d) => new[] { $"DEF-{d}.01.{s}", $"DEF-{d}.02.{s}", $"DEF-{d}.03.{s}" };
-                return ("DEF-upper_arm." + s, "DEF-forearm." + s, "DEF-hand." + s,
-                    new[] { Digit("thumb"), Digit("f_index"), Digit("f_middle"), Digit("f_ring"), Digit("f_pinky") });
-            },
-            new Vector3(.02f, .05f, -.05f), new Vector3(-3f, -9f, -6f), 62f, .5f);
-
-        /// <summary>ADR-147: BarcodeGames' "M4 – FPS Weapon Animations Pack (v.1)" (Mixamo-style arms, 6 takes in one file).</summary>
-        public static readonly LicensedViewPack M4a1 = new LicensedViewPack(new DefinitionId("weapons/m4a1"), LicensedWeaponRig.M4Pilot,
-            "M4", "", "FPS_Camera", "Main_j", "Mag1_j",
-            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
-            {
-                ["M4_D"] = new LicensedWeaponRig.SlotTextures("M4_D", "M4_N", null, .55f, .42f),
-                ["Bullet5_56x45mm_D"] = new LicensedWeaponRig.SlotTextures("Bullet5.56x45mm_D", "Bullet5.56x45mm_N", null, .8f, .55f),
-            },
-            new string?[] { "Idle", null, null, null, null, "Fire", null, "Reload", "Reload_Empty", "Draw" },
-            s =>
-            {
-                string side = s == "L" ? "Left" : "Right";
-                string[] Digit(string d) => new[] { $"{side}Hand{d}1", $"{side}Hand{d}2", $"{side}Hand{d}3" };
-                return (side + "Arm", side + "ForeArm", side + "Hand",
-                    new[] { Digit("Thumb"), Digit("Index"), Digit("Middle"), Digit("Ring"), Digit("Pinky") });
-            },
-            // The pack's idle is a shouldered aim: the hip offset carries the gun low right, ADS adds 6 cm of eye relief,
-            // and only the elbow end of the upper arms is drawn (the trigger upper arm passes the eye at the cheek weld).
-            new Vector3(.12f, -.05f, .02f), new Vector3(-2f, -10f, -8f), 62f, .85f).WithAdsOffset(new Vector3(0f, 0f, .06f)).HidingTriggerArmAtAds();
-
-        /// <summary>ADR-148: DuqueCD7's "FPS Character Animation Pack Pistol" (the AK pack's Rigify rig, 11 clips) on the G17.</summary>
-        public static readonly LicensedViewPack G17 = new LicensedViewPack(new DefinitionId("weapons/g17"), LicensedWeaponRig.PistolPilot,
-            "RIG_UE5_Comando", "animations", "DEF-spine.006", "DEF_Cuerpo", "DEF_Cargador",
-            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
-            {
-                ["HIpistol"] = new LicensedWeaponRig.SlotTextures("HIpistolColor", "HIpistolNormal", "HIpistolRoughness"),
-            },
-            // Its run carries the pistol below the frame (seen in the client recording), so sprinting keeps the procedural carry.
-            new string?[] { "Idle", "Walk", null, "Aim_Idle", "Aim_Walk", "Fire", "Aim_Fire", "Reload", null, "Equip" },
-            Ak47.ArmBones,
-            // No eye bone: its CB-Head is a control parked a metre ahead of the gun, so the head joint (at the neck) stands
-            // in. The rig comes 36 cm back toward the eye and sits low right with the slide canted 10 degrees; ADS brings the
-            // sights 46 cm closer than the neck, and the reload and draw (which lift the gun to the face) step back out.
-            new Vector3(.12f, .06f, -.36f), new Vector3(-8f, -6f, -10f), 56f, .5f)
-            .WithAdsOffset(new Vector3(0f, 0f, -.46f)).WithActionOffset(new Vector3(-.06f, -.12f, .42f));
-
-        /// <summary>ADR-149: DJMaesen's "knife Animated" (Cinema 4D arms rig, one take) on the knife.</summary>
-        public static readonly LicensedViewPack Knife = new LicensedViewPack(new DefinitionId("weapons/knife"), LicensedWeaponRig.KnifePilot,
-            "knife-arms", "", "root", "knife", "knife",
-            new Dictionary<string, LicensedWeaponRig.SlotTextures>(StringComparer.Ordinal)
-            {
-                ["knife"] = new LicensedWeaponRig.SlotTextures("knifeColor", "knifeNormal", "knifeRoughness"),
-            },
-            // No reload (the knife never reloads; the role needs a clip) and no aimed clips (aiming keeps the hold).
-            new string?[] { "Idle", null, null, null, null, "Slash1", null, "Idle", null, "Draw" },
-            s =>
-            {
-                string[] Digit(string d) => new[] { $"{s}_{d}1", $"{s}_{d}2", $"{s}_{d}3" };
-                return (s + "_arm", s + "_elbow", s + "_wrist", new[] { Digit("thumb"), Digit("point"), Digit("middle"), Digit("ring"), Digit("pink") });
-            },
-            // Its root (the eye here) sits at shoulder depth, so the rig drops 10 cm and turns 6 degrees in, and only the elbow
-            // end of the upper arms is drawn (the right shoulder would fill the lower right).
-            new Vector3(.05f, -.10f, .02f), new Vector3(0f, -6f, -6f), 56f, .8f).WithAlternateFire("Slash3").WithoutAds();
-
-        public static readonly LicensedViewPack[] All = { Ak47, M4a1, G17, Knife };
+        /// <summary>One adapter per generated definition (Content/Weapons/*.weapon.json, visual.licensedView).</summary>
+        public static readonly LicensedViewPack[] All = LicensedViewDefinitions.All.Select(d => new LicensedViewPack(d)).ToArray();
         public static LicensedViewPack? For(DefinitionId weapon) => All.FirstOrDefault(p => p.Weapon.Equals(weapon));
+    }
+
+    /// <summary>
+    /// ADR-150: an ADR-107 mounted sight for a licensed gun: its packaged mesh and palette, the procedural rail's centre
+    /// top and the sight's eye point (both in the procedural gun's weapon space, metres). <see cref="Key"/> names the
+    /// mesh, so the view rebuilds its aim only when the sight changes.
+    /// </summary>
+    public readonly struct LicensedMountedSight
+    {
+        public readonly string Key;
+        public readonly Mesh Mesh;
+        public readonly Material[] Materials;
+        public readonly Vector3 Rail, Eye;
+        public LicensedMountedSight(string key, Mesh mesh, Material[] materials, Vector3 rail, Vector3 eye)
+        { Key = key; Mesh = mesh; Materials = materials; Rail = rail; Eye = eye; }
     }
 
     /// <summary>
@@ -180,7 +138,8 @@ namespace Shooter.Presentation.Rig
     /// blend; reload (or the empty reload) and equip at the game's own progress (time-scaled to the authoritative window);
     /// a fire clip restarted on each local shot. Roles a pack lacks play their fallback.</item>
     /// <item>The pack's camera bone is locked to the game camera every frame, so the authored camera motion turns into gun
-    /// motion against a steady eye. An ADS correction measured from the gun mesh lays the aimed bore along the view.</item>
+    /// motion against a steady eye. At ADS the authored sight line (irons, or a mounted ADR-107 sight on the rail) is laid
+    /// along the view with its rear point on the camera ray (ADR-150).</item>
     /// <item>The game's cosmetic layers (look lag, wall lowering, landing, recoil spring) are applied on top as a
     /// camera-local transform of the whole rig.</item>
     /// </list>
@@ -209,10 +168,42 @@ namespace Shooter.Presentation.Rig
         private readonly Transform weaponBone;
         private readonly Vector3 muzzleLocal;
         /// <summary>Eye-space correction that puts the aimed clip's sight line on the camera ray (applied by the ADS blend).</summary>
-        private readonly Quaternion adsRotation = Quaternion.identity;
-        private readonly Vector3 adsOffset;
+        private Quaternion adsRotation = Quaternion.identity;
+        private Vector3 adsOffset;
         public float AdsCorrectionDegrees => Quaternion.Angle(Quaternion.identity, adsRotation);
         public Vector3 AdsCorrectionOffset => adsOffset;
+        /// <summary>ADR-150: weapon-bone local space to the eye's frame in the aimed clip (where the correction is measured).</summary>
+        private Matrix4x4 aimEyeFromBone;
+        /// <summary>
+        /// ADR-150: that matrix sampled over the aimed clip's loop. The clip's breathing sway moved the sights a few millimetres
+        /// off the view axis at rest; the correction now follows the sampled pose at the clip's current time.
+        /// </summary>
+        private readonly Matrix4x4[] aimSway = new Matrix4x4[AimSwaySamples];
+        private const int AimSwaySamples = 64;
+        /// <summary>ADR-150: the irons' rear point and rear-to-front direction, weapon-bone local.</summary>
+        private Vector3 ironsRear, ironsDirection;
+        /// <summary>ADR-150: the mounted sight's frame (procedural weapon space, world metres) on the licensed rail, or null.</summary>
+        private readonly Transform? mount;
+        private readonly MeshFilter? mountFilter;
+        private Vector3 railLocal;
+        private string? mountedKey;
+        private LicensedMountedSight? lastSight;
+        private Vector3 mountUp;
+        /// <summary>ADR-150: renderers whose fixed irons fold while a mounted sight shows: their full and folded meshes.</summary>
+        private readonly List<(Renderer renderer, Mesh full, Mesh folded)> folding = new List<(Renderer, Mesh, Mesh)>();
+        /// <summary>ADR-150: the mounted sight's renderer (drawn only while a mounted sight shows), or null without a rail.</summary>
+        public MeshRenderer? MountRenderer { get; }
+        /// <summary>ADR-150: the sight the view now aims through, weapon-bone local: its rear point and direction.</summary>
+        public Vector3 AimRearLocal { get; private set; }
+        public Vector3 AimDirectionLocal { get; private set; }
+        /// <summary>ADR-150: depth of the aimed rear point after the turn (the eye relief takes it to the pack's distance).</summary>
+        private float aimRearDepth;
+        private bool aimThroughMount;
+        /// <summary>ADR-150: the spare magazine's renderers (parked behind the gun in the pack), drawn only during a reload.</summary>
+        private readonly Renderer[] spareMagazine = Array.Empty<Renderer>();
+        /// <summary>ADR-150: the drawn arm (0: the rig's .R arm, 1: its .L arm) whose hand holds the gun furthest forward.</summary>
+        public int SupportSide { get; }
+        public bool SpareMagazineDrawn => spareMagazine.Length > 0 && !spareMagazine[0].forceRenderingOff;
         private float loopTime, fireTime = 99f, actionWeight;
         private bool fireAimed;
         private uint shots;
@@ -224,7 +215,7 @@ namespace Shooter.Presentation.Rig
             holder = new GameObject("Licensed view model " + pack.Weapon).transform;
             holder.SetParent(camera, false);
             Rig = LicensedWeaponRig.Load(pack.Resource, pack.Model, holder, own, pack.Slots, pack.CameraBone, pack.ClipFolder);
-            foreach (var clip in pack.Clips.Append(pack.AlternateFire))
+            foreach (var clip in pack.Definition.Clips.Append(pack.AlternateFire))
             {
                 if (clip != null && !Rig.Clips.ContainsKey(clip)) throw new InvalidOperationException("ADR-145: " + pack.Weapon + " clip missing: " + clip);
             }
@@ -276,20 +267,55 @@ namespace Shooter.Presentation.Rig
             // The pack's character faces its root +Z; the camera bone's view in its own frame, measured at rest.
             viewToBone = Quaternion.Inverse(cameraBone.rotation) * Quaternion.LookRotation(root.forward, root.up);
             weaponBone = Rig.Bone(pack.WeaponBone) ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no weapon bone " + pack.WeaponBone);
-            muzzleLocal = MeasureMuzzle(root.forward, root.up, out var boreLocal, out var frontSightLocal);
-            // ADS: the pack's camera bone is not on the sight line. In the aimed clip (or the idle when there is none), find
-            // the bore and the front sight in the eye's frame and record the turn and shift that lay the bore along the view
-            // with the post on it.
-            PoseAt(LicensedClipRole.IdleAim);
-            var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
+            muzzleLocal = MeasureMuzzle(root.forward);
+            if (pack.SpareMagazineBone != null)
+            {
+                var spare = Rig.Bone(pack.SpareMagazineBone) ?? throw new InvalidOperationException("ADR-150: " + pack.Weapon + " has no spare magazine joint " + pack.SpareMagazineBone);
+                spareMagazine = Rig.Renderers.Where(r => r.transform.IsChildOf(spare)).ToArray();
+                if (spareMagazine.Length == 0) throw new InvalidOperationException("ADR-150: " + pack.Weapon + " draws nothing under " + pack.SpareMagazineBone);
+                foreach (var r in spareMagazine) r.forceRenderingOff = true;
+            }
+            // ADS (ADR-150): the pack's camera bone is not on the sight line. In the aimed clip (or the idle when there is
+            // none) the authored sight line is taken into the eye's frame; the turn and shift that lay it along the view
+            // with its rear point on the camera ray are applied by the ADS blend.
+            int aim = input[(int)LicensedClipRole.IdleAim];
+            for (int k = AimSwaySamples - 1; k >= 0; k--)
+            {
+                // Last sample first: the pose left behind is the clip's start, where the mount is laid out.
+                PoseAt(LicensedClipRole.IdleAim, lengths[aim] * k / AimSwaySamples);
+                var eye = Quaternion.Inverse(cameraBone.rotation * viewToBone);
+                aimSway[k] = Matrix4x4.Rotate(eye) * Matrix4x4.Translate(-cameraBone.position) * weaponBone.localToWorldMatrix;
+            }
+            aimEyeFromBone = aimSway[0];
             if (pack.Aims)
             {
-                var boreEye = eye * (weaponBone.rotation * boreLocal);
-                var frontEye = eye * (weaponBone.TransformPoint(frontSightLocal) - cameraBone.position);
-                adsRotation = Quaternion.FromToRotation(boreEye, Vector3.forward);
-                var turned = adsRotation * frontEye;
-                adsOffset = new Vector3(-turned.x, -turned.y, 0f);
+                if (!pack.HasSight) throw new InvalidOperationException("ADR-150: " + pack.Weapon + " aims but has no authored sight line.");
+                ironsRear = BoneLocal(pack.SightRear);
+                ironsDirection = BoneLocal(pack.SightFront) - ironsRear;
+                AimAlong(ironsRear, ironsDirection);
+                if (pack.Rail is Vector3 rail)
+                {
+                    // The mount's frame is the procedural gun's weapon space at world scale: forward along the sight line,
+                    // up as the eye's up in the aimed clip.
+                    mountUp = weaponBone.InverseTransformDirection(cameraBone.rotation * viewToBone * Vector3.up);
+                    railLocal = BoneLocal(rail);
+                    mount = new GameObject("ADR-150 sight mount").transform;
+                    mount.SetParent(weaponBone, false);
+                    mount.localRotation = Quaternion.LookRotation(ironsDirection, Vector3.ProjectOnPlane(mountUp, ironsDirection));
+                    mount.localScale = Vector3.one / weaponBone.lossyScale.x;
+                    var sight = new GameObject("Mounted sight");
+                    sight.transform.SetParent(mount, false);
+                    mountFilter = sight.AddComponent<MeshFilter>();
+                    MountRenderer = sight.AddComponent<MeshRenderer>();
+                    MountRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    MountRenderer.enabled = false;
+                    if (pack.FoldedWithMountedSight is Bounds fold) BuildFolded(fold, own);
+                }
             }
+            // The support arm is the one whose hand sits further along the gun in the aimed clip (packs name it either side).
+            PoseAt(LicensedClipRole.IdleAim);
+            float Reach(string side) => Vector3.Dot(weaponBone.InverseTransformPoint(Rig.Bone(pack.ArmBones(side).Hand)!.position), ironsDirection.sqrMagnitude > 0f ? ironsDirection.normalized : Vector3.forward);
+            SupportSide = Reach("L") >= Reach("R") ? 1 : 0;
             PoseAt(LicensedClipRole.Idle);
             Arms = new FirstPersonSkinFollower(armsPrefab, holder, root, new[] { DriverArm("R"), DriverArm("L") }, own, null, pack.UpperArmFrom);
             PoseAt(LicensedClipRole.Idle);
@@ -299,29 +325,157 @@ namespace Shooter.Presentation.Rig
         }
 
         /// <summary>Poses the rig at the start of one role's clip through the graph (measurements; any rig pose).</summary>
-        private void PoseAt(LicensedClipRole role)
+        private void PoseAt(LicensedClipRole role, float time = 0f)
         {
             int index = input[(int)role];
             for (int i = 0; i < playables.Length; i++) mixer.SetInputWeight(i, i == index ? 1f : 0f);
-            playables[index].SetTime(0);
+            playables[index].SetTime(time);
             graph.Evaluate(0f);
         }
 
         private FirstPersonSkinFollower.Arm DriverArm(string s)
         {
             Transform B(string name) => Rig.Bone(name) ?? throw new InvalidOperationException("ADR-145: " + Pack.Weapon + " bone missing: " + name);
-            var (upper, lower, hand, digits) = Pack.ArmBones(s);
-            return new FirstPersonSkinFollower.Arm(B(upper), B(lower), B(hand), digits.Select(d => d.Select(B).ToArray()).ToArray());
+            var bones = Pack.ArmBones(s);
+            return new FirstPersonSkinFollower.Arm(B(bones.Upper), B(bones.Lower), B(bones.Hand), bones.Digits.Select(d => d.Select(B).ToArray()).ToArray());
+        }
+
+        /// <summary>A point given in metres in the weapon bone's frame (bone rotation), in the bone's local units.</summary>
+        private Vector3 BoneLocal(Vector3 metres) => weaponBone.InverseTransformPoint(weaponBone.position + weaponBone.rotation * metres);
+
+        /// <summary>
+        /// ADR-150 editor hook: re-reads the pack's sight line and rail (the View Pose Editor moves them live) and aims again
+        /// through the irons or the sight now mounted.
+        /// </summary>
+        public void RetuneSight()
+        {
+            if (!Pack.Aims) return;
+            ironsRear = BoneLocal(Pack.SightRear);
+            ironsDirection = BoneLocal(Pack.SightFront) - ironsRear;
+            if (mount != null && Pack.Rail is Vector3 rail)
+            {
+                railLocal = BoneLocal(rail);
+                mount.localRotation = Quaternion.LookRotation(ironsDirection, Vector3.ProjectOnPlane(mountUp, ironsDirection));
+            }
+            mountedKey = "(retune)"; // never a mesh key: the next call always applies
+            SetMountedSight(lastSight);
+        }
+
+        /// <summary>ADR-150: records the turn and shift that lay a sight line (weapon-bone local) along the aimed view.</summary>
+        private void AimAlong(Vector3 rearLocal, Vector3 directionLocal)
+        {
+            AimRearLocal = rearLocal; AimDirectionLocal = directionLocal;
+            Correct();
         }
 
         /// <summary>
-        /// The gun's muzzle in the weapon bone's frame (the centre of its vertices furthest along the bore at rest), the
-        /// bore direction and the front sight (the highest vertex within 15 cm behind the muzzle).
+        /// ADR-150: lays the aimed sight line along the view for the aimed clip's pose at <paramref name="time"/>, standing
+        /// still; walking keeps the clip's start (its bob stays visible while moving aimed).
         /// </summary>
-        private Vector3 MeasureMuzzle(Vector3 bore, Vector3 up, out Vector3 boreLocal, out Vector3 frontSightLocal)
+        private void FollowAimSway(float time, float walk)
         {
-            boreLocal = Quaternion.Inverse(weaponBone.rotation) * bore;
-            frontSightLocal = Vector3.zero;
+            float phase = Mathf.Repeat(time, lengths[input[(int)LicensedClipRole.IdleAim]]) / lengths[input[(int)LicensedClipRole.IdleAim]] * AimSwaySamples;
+            int k = Mathf.FloorToInt(phase) % AimSwaySamples;
+            var swaying = Lerp(aimSway[k], aimSway[(k + 1) % AimSwaySamples], phase - Mathf.Floor(phase));
+            aimEyeFromBone = Lerp(swaying, aimSway[0], walk);
+            Correct();
+        }
+
+        /// <summary>Entry-wise blend of two nearby rigid transforms (adjacent samples differ by a tiny turn).</summary>
+        private static Matrix4x4 Lerp(Matrix4x4 a, Matrix4x4 b, float t)
+        {
+            var m = new Matrix4x4();
+            for (int i = 0; i < 16; i++) m[i] = a[i] + (b[i] - a[i]) * t;
+            return m;
+        }
+
+        private void Correct()
+        {
+            var rearLocal = AimRearLocal; var directionLocal = AimDirectionLocal;
+            var rearEye = aimEyeFromBone.MultiplyPoint3x4(rearLocal);
+            var directionEye = aimEyeFromBone.MultiplyVector(directionLocal).normalized;
+            adsRotation = Quaternion.FromToRotation(directionEye, Vector3.forward);
+            var turned = adsRotation * rearEye;
+            adsOffset = new Vector3(-turned.x, -turned.y, 0f);
+            aimRearDepth = turned.z;
+        }
+
+        /// <summary>
+        /// ADR-150: draws an ADR-107 mounted sight on the licensed rail and aims through it, or (null) hides it and aims
+        /// through the gun's own irons. <paramref name="sight"/> is in the procedural gun's weapon space, whose rail centre
+        /// top lands on the pack's rail point. A pack with no rail keeps its irons.
+        /// </summary>
+        public void SetMountedSight(in LicensedMountedSight? sight)
+        {
+            if (!Pack.Aims) return;
+            lastSight = sight;
+            string? key = mount != null && sight.HasValue ? sight.Value.Key : null;
+            if (key == mountedKey) return;
+            mountedKey = key;
+            if (key == null || mount == null)
+            {
+                if (MountRenderer != null) MountRenderer.enabled = false;
+                aimThroughMount = false;
+                Fold(false);
+                AimAlong(ironsRear, ironsDirection);
+                return;
+            }
+            var s = sight!.Value;
+            float scale = mount.localScale.x;
+            mount.localPosition = railLocal - mount.localRotation * (s.Rail * scale);
+            mountFilter!.sharedMesh = s.Mesh;
+            MountRenderer!.sharedMaterials = s.Materials;
+            MountRenderer.enabled = true;
+            aimThroughMount = true;
+            Fold(true);
+            AimAlong(mount.localPosition + mount.localRotation * (s.Eye * scale), ironsDirection);
+        }
+
+        /// <summary>ADR-150: per gun renderer, a mesh copy without the triangles wholly inside <paramref name="box"/>.</summary>
+        private void BuildFolded(Bounds box, Action<UnityEngine.Object> own)
+        {
+            foreach (var r in Rig.Renderers)
+            {
+                Mesh? mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null) continue;
+                Vector3[] world;
+                if (r is SkinnedMeshRenderer s)
+                {
+                    var baked = new Mesh(); s.BakeMesh(baked, false);
+                    world = baked.vertices.Select(v => r.transform.position + r.transform.rotation * v).ToArray();
+                    UnityEngine.Object.DestroyImmediate(baked);
+                }
+                else world = mesh.vertices.Select(r.transform.TransformPoint).ToArray();
+                var inside = world.Select(w => box.Contains(Quaternion.Inverse(weaponBone.rotation) * (w - weaponBone.position))).ToArray();
+                if (!inside.Any(i => i)) continue;
+                var folded = UnityEngine.Object.Instantiate(mesh);
+                folded.name = mesh.name + " (ADR-150 irons folded)";
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    var triangles = mesh.GetTriangles(sub);
+                    var kept = new List<int>(triangles.Length);
+                    for (int t = 0; t < triangles.Length; t += 3)
+                        if (!(inside[triangles[t]] && inside[triangles[t + 1]] && inside[triangles[t + 2]]))
+                        { kept.Add(triangles[t]); kept.Add(triangles[t + 1]); kept.Add(triangles[t + 2]); }
+                    folded.SetTriangles(kept, sub, false);
+                }
+                own(folded);
+                folding.Add((r, mesh, folded));
+            }
+        }
+
+        private void Fold(bool folded)
+        {
+            foreach (var (renderer, full, fold) in folding)
+            {
+                var mesh = folded ? fold : full;
+                if (renderer is SkinnedMeshRenderer skinned) skinned.sharedMesh = mesh; else renderer.GetComponent<MeshFilter>().sharedMesh = mesh;
+            }
+        }
+
+        /// <summary>The gun's muzzle in the weapon bone's frame: the centre of its vertices furthest along the bore at rest.</summary>
+        private Vector3 MeasureMuzzle(Vector3 bore)
+        {
             var points = new List<Vector3>();
             foreach (var r in Rig.Renderers)
             {
@@ -343,8 +497,6 @@ namespace Shooter.Presentation.Rig
             float far = points.Max(p => Vector3.Dot(p, bore));
             var tip = points.Where(p => Vector3.Dot(p, bore) > far - .01f).ToList();
             var centre = tip.Aggregate(Vector3.zero, (a, p) => a + p) / tip.Count;
-            var front = points.Where(p => Vector3.Dot(p, bore) > far - .15f).OrderByDescending(p => Vector3.Dot(p, up)).First();
-            frontSightLocal = weaponBone.InverseTransformPoint(front);
             return weaponBone.InverseTransformPoint(centre);
         }
 
@@ -392,6 +544,8 @@ namespace Shooter.Presentation.Rig
             // The wall lowering was tuned for the procedural guns. A licensed gun sits lower and magnified, so it keeps
             // half of it (the full drop takes it off the screen), and none while its hands are busy (reload, equip).
             bool handsBusy = action == equip || action == reload;
+            bool spareShown = action == reload && actionWeight > 0f;
+            foreach (var r in spareMagazine) r.forceRenderingOff = !spareShown;
             float wallRemoved = Mathf.Max(WallLoweringRemoved, handsBusy ? actionWeight : 0f);
             layerOffset -= wallOffset * wallRemoved;
             layerRotation *= Quaternion.Euler(-wallEuler * wallRemoved);
@@ -402,12 +556,19 @@ namespace Shooter.Presentation.Rig
             var boneRelative = Quaternion.Inverse(root.rotation) * cameraBone.rotation;
             var bonePosition = root.InverseTransformPoint(cameraBone.position);
             float hip = 1f - ads;
-            layerOffset += Pack.HipOffset * hip + (adsOffset + Pack.AdsOffset) * ads + Pack.ActionOffset * (handsBusy ? actionWeight : 0f);
+            // ADR-150: the aimed rear sight point sits on the camera ray at the eye relief, through the clip's sway.
+            if (Pack.Aims && ads > 0f) FollowAimSway(loopTime, walk);
+            var aimed = adsOffset;
+            if (Pack.Aims) aimed.z = (aimThroughMount ? LicensedViewPack.MountedSightEyeRelief : Pack.EyeRelief) - aimRearDepth;
+            layerOffset += Pack.HipOffset * hip + aimed * ads + Pack.ActionOffset * (handsBusy ? actionWeight : 0f);
             layerRotation *= Quaternion.Euler(Pack.HipEulerDegrees * hip) * Quaternion.Slerp(Quaternion.identity, adsRotation, ads);
             var view = camera.rotation * layerRotation;
             var rootRotation = view * Quaternion.Inverse(viewToBone) * Quaternion.Inverse(boneRelative);
             root.rotation = rootRotation;
             root.position = camera.position + camera.rotation * layerOffset - rootRotation * Vector3.Scale(bonePosition, root.lossyScale);
+            // ADR-150: a clip whose support hand wraps over the handguard would cover the front post; at ADS the drawn arm
+            // shifts by the pack's offset (the arm skin moves as one piece; the pack's own bones are untouched).
+            Arms.SetOffset(SupportSide, camera.rotation * (Pack.SupportOffsetAtAds * ads));
             Arms.SyncAll();
             Arms.SetVisible(0, !(Pack.HidesTriggerArmAtAds && ads > .6f));
         }

@@ -62,7 +62,67 @@
     "cycleTravelMeters": 0.038,
     "adsSeconds": 0.13,
     "handlingStyle": "Pistol",
-    "muzzleFlashScale": 0.6
+    "muzzleFlashScale": 0.6,
+    "licensedView": {
+      "resource": "WeaponArt/pistol-pilot",
+      "model": "RIG_UE5_Comando",
+      "clipFolder": "animations",
+      "armRig": "rigify",
+      "bones": {
+        "camera": "DEF-spine.006",
+        "weapon": "DEF_Cuerpo",
+        "magazine": "DEF_Cargador"
+      },
+      "clips": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "idleAim": "Aim_Idle",
+        "walkAim": "Aim_Walk",
+        "fire": "Fire",
+        "aimFire": "Aim_Fire",
+        "reload": "Reload",
+        "equip": "Equip"
+      },
+      "slots": {
+        "HIpistol": {
+          "albedo": "HIpistolColor",
+          "normal": "HIpistolNormal",
+          "mask": "HIpistolRoughness"
+        }
+      },
+      "framing": {
+        "hipOffset": [
+          0.12,
+          0.06,
+          -0.36
+        ],
+        "hipEulerDegrees": [
+          -8,
+          -6,
+          -10
+        ],
+        "modelFovDegrees": 56,
+        "upperArmFrom": 0.5,
+        "actionOffset": [
+          -0.06,
+          -0.12,
+          0.42
+        ]
+      },
+      "sight": {
+        "rear": [
+          0,
+          -0.1186,
+          -0.0754
+        ],
+        "front": [
+          0,
+          0.2005,
+          -0.0768
+        ],
+        "eyeReliefMeters": 0.25
+      }
+    }
   },
   "audio": {
     "shot": "G17Shot",

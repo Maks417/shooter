@@ -1,0 +1,17 @@
+{
+  "schemaId": "shooter.weapon-skin.v1",
+  "id": "gold-plate",
+  "slots": {
+    "gold": {
+      "textures": "WeaponSkinArt/Metal048A/Metal048A_1K-JPG",
+      "tileMeters": 0.25,
+      "tint": [
+        1,
+        1,
+        1
+      ],
+      "smoothness": 1,
+      "bumpScale": 1
+    }
+  }
+}
