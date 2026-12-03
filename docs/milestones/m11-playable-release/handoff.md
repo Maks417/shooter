@@ -2,6 +2,41 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-153 licensed arsenal — 2026-12-03
+
+The owner asked for every weapon to use licensed models with the AK's JUST hands. They downloaded the art into a local folder; the models in use are listed with their pins in [ADR-153](../../decisions.md#adr-153--accepted-licensed-arsenal-static-guns-held-by-donor-packs). Developed on top of `c3e8d02`.
+
+**Change:**
+- Eight static CC-BY guns are imported, pinned and placed in weapon space: AK-102, M16A4, Mk 16 (SCAR-L), Mk 14 EBR, M24, Orsis T-5000M (id `weapons/mtac338`), M870 and the Golden Eagle (ELIZION's Desert Eagle with a gold `finish` on its slide and frame).
+- Each is held by a donor pack's rig in first person: the AK rig for the AK-102, M24, Orsis and M870, the M4 rig for the M16A4, Mk 16 and Mk 14, and the G17 rig for the Golden Eagle. Magazine and bolt, slide or pump parts ride the donor's bones.
+- Third person, dropped guns and icons draw the licensed model for these eight and for the four pack guns (`fromView`).
+- The 2×, 4× and 8× scopes draw 3DYAROSLAV2's Leupold VX-6 on its cantilever mount (`Content/Sights/leupold-vx6.sight.json`) in first and third person and in icons. The collimator stays procedural.
+- The Orsis file's magazine lies beside the rifle: it is cut by a box and moved under the receiver (`move`); its stand and loose round are hidden.
+- The M-TAC 338 is labelled Orsis T-5000M.
+- From the captures: the Deagle sits 2.5 cm lower so the G17 rig's trigger finger reaches its trigger, and its gold is toned down. From EditMode: the Mk 14's iron line is 1.5 cm higher so the M4 rig's support hand stays below it at ADS.
+
+**Results (on the tree committed as the ADR-153 commit; pruned when superseded):**
+- Pure `Test-All.ps1` PASS (`test-all-20261203T195613735Z-f72e1d90`).
+- Unity EditMode 171/171 (`tests-editmode-20261203T200701325Z-10d05f19`), PlayMode 39/39 (`tests-playmode-20261203T201357404Z-2d7613fe`). The first EditMode run failed 1 of 171 (the Mk 14 support hand 1.0° over the sight line), fixed by the higher Mk 14 line (−1.68°).
+- `Test-SourceProvenance.ps1` PASS (1,682 asset entries).
+- `generate_weapon_catalog.py --check` PASS; `test_generate_weapon_catalog.py` 60/60; asmdef graph, C0 lock and fixtures PASS.
+
+**Captures** (`Artifacts/visual-design/adr-153-licensed-arsenal`), editor captures, not a client:
+- `first-person-sheet.png`: hip, side, mid-reload and aimed views for the first six guns.
+- `aim-views-ak47-ak102-m870-m24-mk14-mk16.png`: aimed views against the AK-47 pack.
+- `golden-eagle-first-person.png`: the Golden Eagle hip, side, mid-reload and aimed after the placement and gold fixes. `golden-eagle-orsis-first-person-before.png`: the Orsis views and the Golden Eagle before them.
+- `leupold-scope-first-person.png`, `leupold-scope-m16-close.png`: the scope at the hip on the Orsis, M24 and M16. At full ADS the analytic scope overlay hides the gun, as before.
+- `third-person-sheet.png`, `third-person-front-sheet.png`: every weapon held by a soldier.
+
+**Downloads that could not be used:** the first Desert Eagle archive (Prabhath077's dragon-engraved model, CC-BY-SA, which ADR-124 does not allow) and a different `orsis-t-5000m` archive. The owner then downloaded the correct models. No red dot was downloaded.
+
+**Pending:**
+- The licensed red dot (not downloaded).
+- The AKM reload pack for the AK-102.
+- The legacy weapons, the fallbacks and the completeness gate.
+- The M24 and the Orsis are over the 15k triangle budget.
+- Real-client recordings, owner review in play and GPU time at Low.
+
 ## ADR-152 HUD grenade icon — 2026-12-03
 
 After 0.3.32 the owner asked for the HUD grenade icon to show the RGD-5 outline. Recorded as an amendment to [ADR-152](../../decisions.md#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model). The source is on `1f4ecfa`.

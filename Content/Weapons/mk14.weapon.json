@@ -80,7 +80,67 @@
     "adsSeconds": 0.26,
     "handlingStyle": "Rifle",
     "muzzleFlashScale": 1.0,
-    "muzzleFlashSideJets": true
+    "muzzleFlashSideJets": true,
+    "licensedProp": {
+      "resource": "WeaponArt/mk14",
+      "model": "mk._14_ebr_low_poly_model",
+      "origin": [
+        4.3216,
+        -6.1405,
+        0.2512
+      ],
+      "scale": 0.01417,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "support": [
+        0,
+        0.0377,
+        0.33
+      ],
+      "sightEye": [
+        0,
+        0.127,
+        -0.05
+      ],
+      "rail": [
+        0,
+        0.0983,
+        0.11
+      ],
+      "magazine": {
+        "box": {
+          "min": [
+            -0.03,
+            -0.07,
+            0.11
+          ],
+          "max": [
+            0.03,
+            0.03,
+            0.195
+          ]
+        }
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/m4a1",
+      "sight": {
+        "rear": [
+          0,
+          0.127,
+          0.055
+        ],
+        "front": [
+          0,
+          0.127,
+          0.64
+        ],
+        "eyeReliefMeters": 0.09
+      }
+    }
   },
   "audio": {
     "shot": "Mk14Shot",

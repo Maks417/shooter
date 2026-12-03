@@ -103,7 +103,7 @@ namespace Shooter.Presentation.View
                 new DefinitionId("weapons/mtac338"), WeaponVisualFamily.PrimaryGun, "mtac338",
                 WeaponOpticMode.ScopedPip, hasMagazineCycle: true, shotVoice: SynthVoiceKind.Tac338Shot, killFeedGlyph: KillFeedWeapon.Mtac338,
                 nearFieldScale: 1.12f, nearFieldHipBias: new Float3(0.08f, -0.01f, -0.1f),
-                hipRotationDegrees: new Float3(0f, -12f, -12f), cycleTravelMeters: 0.09f, displayLabel: "M-TAC 338", muzzleFx: "rifle",
+                hipRotationDegrees: new Float3(0f, -12f, -12f), cycleTravelMeters: 0.09f, displayLabel: "Orsis T-5000M", muzzleFx: "rifle",
                 recoilPitchDegrees: 2.5f, recoilYawHalfDegrees: 0.4f,
                 equipTicks: 34, fireIntervalTicks: 72, reloadTicks: 210, fuseTicks: 0, adsSeconds: 0.34f,
                 handlingStyle: WeaponHandlingStyle.Bolt, adsFovDegrees: 10f, muzzleFlashScale: 1.4f, muzzleFlashSideJets: true,

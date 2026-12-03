@@ -10,11 +10,15 @@ using Object = UnityEngine.Object;
 
 namespace Shooter.Tests
 {
-    /// <summary>ADR-150: weapon skins re-dress palette slots with pinned CC0 texture sets (the Golden Eagle's gold plating).</summary>
+    /// <summary>ADR-150: weapon skins re-dress palette slots with pinned CC0 texture sets; ADR-153 dresses licensed guns by finish.</summary>
     public sealed class WeaponSkinTests
     {
+        /// <summary>
+        /// ADR-153: the Golden Eagle is ELIZION's licensed Desert Eagle with a gold finish on its slide and frame; no packaged
+        /// mesh wears the ADR-150 gold-plate skin any more, and other guns keep their own licensed materials.
+        /// </summary>
         [Test]
-        public void GoldenEagleWearsThePinnedGoldAndOtherGunsKeepTheFactoryPalette()
+        public void GoldenEagleIsTheLicensedDeagleWithAGoldFinish()
         {
             var root = new GameObject("Weapon skin test");
             try
@@ -24,35 +28,24 @@ namespace Shooter.Tests
                 presentation.BindPackagedVisuals(PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "low",
                     ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("weapon-skin")))));
                 var eagle = presentation.WeaponPaletteFor("golden-eagle");
-                Assert.That(eagle.Length, Is.GreaterThan(6), "the Golden Eagle draws its gold plating slot");
-                var gold = eagle[6];
-                Assert.That(gold.GetTexture("_BaseMap").name, Is.EqualTo("Metal048A_1K-JPG_Color"));
-                Assert.That(gold.GetTexture("_BumpMap").name, Is.EqualTo("Metal048A_1K-JPG_NormalGL"));
-                Assert.That(gold.GetTexture("_MetallicGlossMap").name, Is.EqualTo("Metal048A_1K-JPG_Roughness"));
-                Assert.That(gold.IsKeywordEnabled("_NORMALMAP") && gold.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
-                Assert.That(gold.GetTextureScale("_BaseMap").x, Is.EqualTo(4f).Within(1e-4f), "metre UVs: one repeat per 25 cm");
-
-                // The roughness file imported as the packed Lit mask: metalness in red, 1 - roughness in alpha.
-                var mask = (Texture2D)gold.GetTexture("_MetallicGlossMap");
-                var target = RenderTexture.GetTemporary(8, 8, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-                var read = new Texture2D(8, 8, TextureFormat.RGBA32, false, true);
-                try
+                Assert.That(eagle, Is.Not.Empty);
+                var finished = eagle.Where(m => m.name.EndsWith("(ADR-153 finish)")).ToArray();
+                Assert.That(finished.Select(m => m.name.Split(' ')[0]).OrderBy(n => n), Is.EqualTo(new[] { "MainBody", "Slide" }),
+                    "the slide and frame wear the gold finish");
+                foreach (var gold in finished)
                 {
-                    Graphics.Blit(mask, target);
-                    var previous = RenderTexture.active; RenderTexture.active = target;
-                    read.ReadPixels(new Rect(0, 0, 8, 8), 0, 0); read.Apply();
-                    RenderTexture.active = previous;
-                    var pixels = read.GetPixels();
-                    Assert.That(pixels.Average(p => p.r), Is.GreaterThan(.95f), "gold is metal");
-                    Assert.That(pixels.Average(p => p.a), Is.InRange(.85f, .95f), "smoothness is 1 - the set's roughness (~.09)");
+                    var c = gold.GetColor("_BaseColor");
+                    Assert.That(c.r > c.g && c.g > c.b, "gold: red over green over blue, " + gold.name + " " + c);
+                    Assert.That(c.r, Is.GreaterThan(.35f), gold.name + " is bright");
                 }
-                finally { RenderTexture.ReleaseTemporary(target); Object.DestroyImmediate(read); }
+                Assert.That(eagle.Any(m => m.name.Contains("Metal048A")), Is.False, "no ADR-150 skin texture");
+                Assert.That(WeaponSkins.ForMeshKey("golden-eagle"), Is.Null);
 
-                // Only the skinned slot changes; other guns keep the factory palette, gold included.
-                var m870 = presentation.WeaponPaletteFor("m870");
-                Assert.That(eagle[0], Is.SameAs(m870[0]), "unskinned slots are the shared factory finishes");
-                Assert.That(m870.Any(m => m.name.Contains("Metal048A")), Is.False, "the skin dresses only its own mesh");
-                Assert.That(WeaponSkins.ForMeshKey("m870"), Is.Null);
+                var orsis = presentation.WeaponPaletteFor("mtac338");
+                Assert.That(orsis, Is.Not.Empty);
+                Assert.That(orsis.Any(m => m.name.Contains("ADR-153 finish") || m.name.Contains("Metal048A")), Is.False,
+                    "a finish dresses only its own gun");
+                Assert.That(orsis.Intersect(eagle), Is.Empty);
                 presentation.ClearAll();
             }
             finally { Object.DestroyImmediate(root); }

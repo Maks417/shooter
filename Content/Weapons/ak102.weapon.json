@@ -77,7 +77,78 @@
     "cycleTravelMeters": 0.08,
     "adsSeconds": 0.18,
     "handlingStyle": "Ak",
-    "muzzleFlashScale": 1.3
+    "muzzleFlashScale": 1.3,
+    "licensedProp": {
+      "resource": "WeaponArt/ak102",
+      "model": "low-poly_ak-102",
+      "origin": [
+        0,
+        -0.0798,
+        0.1392
+      ],
+      "scale": 1,
+      "rotationDegrees": [
+        0,
+        180,
+        0
+      ],
+      "support": [
+        0,
+        0.0664,
+        0.26
+      ],
+      "sightEye": [
+        0,
+        0.142,
+        -0.03
+      ],
+      "rail": [
+        0,
+        0.121,
+        0.08
+      ],
+      "magazine": {
+        "nodes": [
+          "magazine_22"
+        ]
+      },
+      "cycle": {
+        "nodes": [
+          "bolt_carrier_20",
+          "bolt_21"
+        ]
+      },
+      "hide": {
+        "nodes": [
+          "casing_23",
+          "cartridge_24"
+        ]
+      },
+      "finish": {
+        "finish": {
+          "smoothness": 0.4
+        },
+        "finish_milled": {
+          "smoothness": 0.42
+        }
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/ak47",
+      "sight": {
+        "rear": [
+          0,
+          0.142,
+          0.235
+        ],
+        "front": [
+          0,
+          0.142,
+          0.48
+        ],
+        "eyeReliefMeters": 0.38
+      }
+    }
   },
   "audio": {
     "shot": "Ak102Shot",

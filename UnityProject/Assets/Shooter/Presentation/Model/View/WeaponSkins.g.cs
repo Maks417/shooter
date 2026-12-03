@@ -20,8 +20,6 @@ namespace Shooter.Presentation.View
 
         private static (string meshKey, string skin)[] CreateGeneratedMeshSkins() => new (string meshKey, string skin)[]
         {
-            // Content/Weapons/golden-eagle.weapon.json
-            ("golden-eagle", "gold-plate")
         };
     }
 }

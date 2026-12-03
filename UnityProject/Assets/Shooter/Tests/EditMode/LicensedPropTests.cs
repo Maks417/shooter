@@ -153,6 +153,47 @@ namespace Shooter.Tests
         }
 
         [Test]
+        public void ThePackWeaponsBakeIntoTheirRecipeFrame()
+        {
+            // ADR-153: a fromView model is its own first-person pack at rest, placed so third-person hands, sockets and
+            // the recipe shoulder line still fit: the pistol grip where the recipe's is, the muzzle near the recipe's.
+            var owned = new List<Object>();
+            try
+            {
+                var baked = LicensedProps.All.Where(p => p.FromView.HasValue).ToArray();
+                Assert.That(baked.Select(p => p.MeshKey), Is.EquivalentTo(new[] { "ak47", "m4a1", "g17", "knife" }));
+                foreach (var definition in baked)
+                {
+                    var art = LicensedPropMesh.Load(definition, owned.Add);
+                    var bounds = art.Mesh.bounds;
+                    Assert.That(art.Materials, Is.Not.Empty, definition.MeshKey);
+                    if (!definition.IsGun)
+                    {
+                        Assert.That(bounds.max.z, Is.GreaterThan(.12f), "blade forward");
+                        Assert.That(bounds.min.z, Is.LessThan(-.04f), "handle behind the grip");
+                        continue;
+                    }
+                    var source = WeaponMeshCatalog.All.Single(s => s.MeshKey == definition.MeshKey);
+                    var sockets = WeaponGeometry.Sockets(source.Recipe!);
+                    var procedural = WeaponGeometry.Build(source.Recipe!).Lods[0];
+                    var trigger = sockets.Single(s => s.Id == "right-hand-grip").Position;
+                    var (want, _, _) = AuthoredHandGrip.MeasurePistolGrip(procedural, trigger);
+                    var (have, _, _) = AuthoredHandGrip.MeasurePistolGrip(art.Body, trigger);
+                    Assert.That(Distance(want, have), Is.LessThan(.015f), $"{definition.MeshKey} pistol grip ({have.X:F3},{have.Y:F3},{have.Z:F3}) vs ({want.X:F3},{want.Y:F3},{want.Z:F3})");
+                    var muzzle = sockets.Single(s => s.Id == "muzzle").Position;
+                    Assert.That(Distance(muzzle, art.Muzzle), Is.LessThan(.08f), definition.MeshKey + " muzzle");
+                    Assert.That(art.Magazine, Is.Not.Null, definition.MeshKey + " magazine part");
+                    Assert.That(art.Magazine!.bounds.center.y, Is.LessThan(bounds.center.y), definition.MeshKey + " magazine below");
+                    Assert.That(definition.SightEye!.Value.Y, Is.GreaterThan(art.Muzzle.Y - .01f), definition.MeshKey + " eye over the bore");
+                }
+            }
+            finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
+        private static float Distance(Float3 a, Float3 b) =>
+            Mathf.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+
+        [Test]
         public void HandsAndFlightDrawTheLicensedGrenade()
         {
             var root = new GameObject("Licensed prop test");
@@ -167,9 +208,16 @@ namespace Shooter.Tests
                 var imported = AssetDatabase.LoadAssetAtPath<GameObject>(GrenadePath).GetComponentInChildren<MeshRenderer>().sharedMaterial;
                 Assert.That(materials, Is.EqualTo(new[] { imported }), "the RGD-5's own pinned textures, no packaged palette");
                 Assert.That(presentation.WeaponPaletteFor("grenade"), Is.EqualTo(new[] { imported }));
-                // The knife keeps its packaged mesh and palette.
-                Assert.That(presentation.TryGetPropVisual("knife", out var knife, out _), Is.True);
-                Assert.That(knife!.name, Does.Not.StartWith("Licensed prop"));
+                // ADR-153: the knife and the pack guns draw their own licensed packs in every hand, dropped and as icons.
+                foreach (var prop in LicensedProps.All)
+                {
+                    Assert.That(presentation.TryGetPropVisual(prop.MeshKey, out var held, out var palette), Is.True, prop.MeshKey);
+                    Assert.That(held!.name, Does.StartWith("Licensed prop " + prop.MeshKey), prop.MeshKey);
+                    Assert.That(palette, Has.Length.EqualTo(held.subMeshCount), prop.MeshKey);
+                    var traced = UiIconAtlas.RegisteredWeapons!.Single(w => w.MeshKey == prop.MeshKey);
+                    // The icon traces the body with its magazine and cycle parts.
+                    Assert.That(traced.Meshes.Sum(m => m.Positions.Count), Is.GreaterThanOrEqualTo(held.vertexCount), prop.MeshKey + " icon");
+                }
                 // The HUD and kill-feed icon is traced from the RGD-5 too.
                 var icon = UiIconAtlas.RegisteredWeapons!.Single(w => w.MeshKey == "grenade");
                 Assert.That(icon.Meshes.Single().Positions.Count, Is.EqualTo(mesh.vertexCount));

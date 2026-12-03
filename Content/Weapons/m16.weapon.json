@@ -80,7 +80,82 @@
     "cycleTravelMeters": 0.07,
     "adsSeconds": 0.2,
     "handlingStyle": "Rifle",
-    "muzzleFlashScale": 0.85
+    "muzzleFlashScale": 0.85,
+    "licensedProp": {
+      "resource": "WeaponArt/m16a4",
+      "model": "low-poly_m16a4_remade_from_scratch",
+      "origin": [
+        0,
+        -0.0771,
+        0.1286
+      ],
+      "scale": 1,
+      "rotationDegrees": [
+        0,
+        180,
+        0
+      ],
+      "support": [
+        0,
+        0.0587,
+        0.34
+      ],
+      "sightEye": [
+        0,
+        0.1367,
+        -0.05
+      ],
+      "rail": [
+        0,
+        0.107,
+        0.07
+      ],
+      "magazine": {
+        "nodes": [
+          "magazine_3",
+          "follower_13"
+        ]
+      },
+      "cycle": {
+        "nodes": [
+          "bolt_carrier_19",
+          "bolt_20"
+        ]
+      },
+      "hide": {
+        "nodes": [
+          "M855 - light AP_5"
+        ]
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/m4a1",
+      "sight": {
+        "rear": [
+          0,
+          0.1376,
+          0.008
+        ],
+        "front": [
+          0,
+          0.1455,
+          0.51
+        ],
+        "eyeReliefMeters": 0.09
+      },
+      "foldWithMountedSight": {
+        "min": [
+          -0.035,
+          0.108,
+          -0.035
+        ],
+        "max": [
+          0.035,
+          0.16,
+          0.16
+        ]
+      }
+    }
   },
   "audio": {
     "shot": "M16Shot",

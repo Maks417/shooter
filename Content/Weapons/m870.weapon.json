@@ -80,7 +80,65 @@
     "cycleTravelMeters": 0.06,
     "adsSeconds": 0.2,
     "handlingStyle": "Pump",
-    "muzzleFlashScale": 1.5
+    "muzzleFlashScale": 1.5,
+    "licensedProp": {
+      "resource": "WeaponArt/m870",
+      "model": "m870",
+      "origin": [
+        5.45,
+        -2.6147,
+        -0.0021
+      ],
+      "scale": 0.02605,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "support": [
+        0,
+        0.0487,
+        0.36
+      ],
+      "sightEye": [
+        0,
+        0.11,
+        -0.06
+      ],
+      "rail": [
+        0,
+        0.0942,
+        0.15
+      ],
+      "cycle": {
+        "nodes": [
+          "handguard_low"
+        ]
+      },
+      "slots": {
+        "remington_material": {
+          "albedo": "m870_BaseColor",
+          "normal": "m870_Normal",
+          "mask": "m870_Roughness"
+        }
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/ak47",
+      "sight": {
+        "rear": [
+          0,
+          0.11,
+          0.1
+        ],
+        "front": [
+          0,
+          0.11,
+          0.63
+        ],
+        "eyeReliefMeters": 0.3
+      }
+    }
   },
   "audio": {
     "shot": "M870Shot",

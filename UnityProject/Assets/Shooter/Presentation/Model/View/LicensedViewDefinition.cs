@@ -96,6 +96,31 @@ namespace Shooter.Presentation.View
     }
 
     /// <summary>
+    /// ADR-153: a licensed static gun model (the weapon's <see cref="LicensedPropDefinition"/>, by mesh key) held by a pack's
+    /// hands in place of the pack's own gun: where the gun's weapon space (pistol grip at the origin, bore +Z, up +Y,
+    /// metres) lies in the pack's weapon-bone frame, as <c>weapon = R(RotationDegrees) · Scale · (bone − Origin)</c> (the
+    /// placement form of <see cref="LicensedPropDefinition"/>). A donor view (<c>rigFrom</c>) takes the donor pack's own
+    /// baked placement, so the attached gun's grip lands where the donor gun's grip was.
+    /// </summary>
+    public sealed class LicensedGunMount
+    {
+        public string MeshKey { get; }
+        public Float3 Origin { get; }
+        public float Scale { get; }
+        public Float3 RotationDegrees { get; }
+        /// <summary>The pack joint that carries the gun's cycle part (bolt, slide, pump), or null: it rides the weapon bone.</summary>
+        public string? CycleBone { get; }
+
+        public LicensedGunMount(string meshKey, Float3 origin, float scale, Float3 rotationDegrees, string? cycleBone = null)
+        {
+            if (string.IsNullOrEmpty(meshKey)) throw new ArgumentException("ADR-153: a mounted gun names its licensed model's mesh key.", nameof(meshKey));
+            if (!(scale > 0f) || float.IsInfinity(scale)) throw new ArgumentOutOfRangeException(nameof(scale), "ADR-153: scale must be positive.");
+            if (cycleBone != null && cycleBone.Length == 0) throw new ArgumentException("ADR-153: empty cycle bone.", nameof(cycleBone));
+            MeshKey = meshKey; Origin = origin; Scale = scale; RotationDegrees = rotationDegrees; CycleBone = cycleBone;
+        }
+    }
+
+    /// <summary>
     /// ADR-145/150: one licensed first-person weapon pack as data, generated from the weapon definition's
     /// <c>visual.licensedView</c> block (Tools/generate_weapon_catalog.py): where its art lives, its bones and clips, the
     /// textures of its drawn slots, its framing, its iron sight line and the rail point an ADR-107 sight mounts on.
@@ -135,19 +160,26 @@ namespace Shooter.Presentation.View
         /// <summary>Box (weapon bone frame) of fixed irons that fold away while a mounted sight shows.</summary>
         public Float3? FoldMin { get; }
         public Float3? FoldMax { get; }
+        /// <summary>
+        /// ADR-153: the licensed gun the pack's hands hold in place of its own (whose slots are then not drawn), or null.
+        /// With a gun, <see cref="Sight"/>, <see cref="Rail"/> and the fold box are in the gun's weapon space (metres).
+        /// </summary>
+        public LicensedGunMount? Gun { get; }
 
         public LicensedViewDefinition(DefinitionId weapon, string resource, string model, string clipFolder, LicensedArmRig armRig,
             string cameraBone, string weaponBone, string magazineBone, string?[] clips, LicensedSlotTextures[] slots,
             Float3 hipOffset, Float3 hipEulerDegrees, float modelFovDegrees, float upperArmFrom,
             string? alternateFire = null, Float3 actionOffset = default, bool hidesTriggerArmAtAds = false,
             LicensedSightLine? sight = null, Float3? rail = null, Float3? foldMin = null, Float3? foldMax = null,
-            string? spareMagazineBone = null, Float3 supportOffsetAtAds = default)
+            string? spareMagazineBone = null, Float3 supportOffsetAtAds = default, LicensedGunMount? gun = null)
         {
             if (!weapon.IsValid) throw new ArgumentException("Weapon id required.", nameof(weapon));
             if (clips == null || clips.Length != (int)LicensedClipRole.Count || clips[(int)LicensedClipRole.Idle] == null
                 || clips[(int)LicensedClipRole.Fire] == null || clips[(int)LicensedClipRole.Reload] == null || clips[(int)LicensedClipRole.Equip] == null)
                 throw new ArgumentException("A licensed pack needs at least idle, fire, reload and equip clips.", nameof(clips));
-            if (slots == null || slots.Length == 0) throw new ArgumentException("A licensed pack draws at least one textured slot.", nameof(slots));
+            if (slots == null || (slots.Length == 0 && gun == null)) throw new ArgumentException("A licensed pack draws at least one textured slot or holds a licensed gun.", nameof(slots));
+            if (gun != null && gun.CycleBone != null && (gun.CycleBone == cameraBone || gun.CycleBone == magazineBone))
+                throw new ArgumentException("ADR-153: the cycle part rides its own joint or the weapon bone.", nameof(gun));
             if (rail.HasValue && !sight.HasValue) throw new ArgumentException("A rail needs the gun's sight line.", nameof(rail));
             if (foldMin.HasValue != foldMax.HasValue || (foldMin.HasValue && !rail.HasValue))
                 throw new ArgumentException("A fold box needs both corners and a rail.", nameof(foldMin));
@@ -159,7 +191,7 @@ namespace Shooter.Presentation.View
             Clips = (string?[])clips.Clone(); AlternateFire = alternateFire; Slots = (LicensedSlotTextures[])slots.Clone();
             HipOffset = hipOffset; HipEulerDegrees = hipEulerDegrees; ModelFovDegrees = modelFovDegrees; UpperArmFrom = upperArmFrom;
             ActionOffset = actionOffset; HidesTriggerArmAtAds = hidesTriggerArmAtAds; Sight = sight; Rail = rail; FoldMin = foldMin; FoldMax = foldMax;
-            SpareMagazineBone = spareMagazineBone; SupportOffsetAtAds = supportOffsetAtAds;
+            SpareMagazineBone = spareMagazineBone; SupportOffsetAtAds = supportOffsetAtAds; Gun = gun;
         }
 
         public bool Aims => Sight.HasValue;

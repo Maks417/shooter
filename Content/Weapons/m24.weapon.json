@@ -78,7 +78,63 @@
     "cycleTravelMeters": 0.09,
     "adsSeconds": 0.32,
     "handlingStyle": "Bolt",
-    "muzzleFlashScale": 1.1
+    "muzzleFlashScale": 1.1,
+    "licensedProp": {
+      "resource": "WeaponArt/m24",
+      "model": "sniper_rifle_m24",
+      "origin": [
+        -9.235,
+        -2.0528,
+        -0.0004
+      ],
+      "scale": 0.03664,
+      "rotationDegrees": [
+        0,
+        -90,
+        0
+      ],
+      "support": [
+        0,
+        0.0552,
+        0.33
+      ],
+      "sightEye": [
+        0,
+        0.115,
+        -0.06
+      ],
+      "rail": [
+        0,
+        0.1012,
+        0.13
+      ],
+      "cycle": {
+        "nodes": [
+          "Body.001"
+        ]
+      },
+      "hide": {
+        "nodes": [
+          "Cylinder"
+        ]
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/ak47",
+      "sight": {
+        "rear": [
+          0,
+          0.115,
+          0.07
+        ],
+        "front": [
+          0,
+          0.115,
+          0.8
+        ],
+        "eyeReliefMeters": 0.3
+      }
+    }
   },
   "audio": {
     "shot": "M24Shot",

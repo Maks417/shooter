@@ -11,9 +11,123 @@ namespace Shooter.Presentation.View
     {
         private static LicensedPropDefinition[] CreateGeneratedProps() => new LicensedPropDefinition[]
         {
+            // Content/Weapons/knife.weapon.json
+            new LicensedPropDefinition("knife", null, null,
+                origin: new Float3(0.0129f, -0.0012f, 0.002f), scale: 1f, rotationDegrees: new Float3(-9.87f, 82.11f, 87.81f),
+                fromView: new DefinitionId("weapons/knife")),
             // Content/Weapons/grenade.weapon.json
             new LicensedPropDefinition("grenade", "WeaponArt/rgd5", "rgd-5_grenade",
-                origin: new Float3(0.001f, 0.52f, 0.046f), scale: 0.105f, rotationDegrees: new Float3(0f, 0f, 0f))
+                origin: new Float3(0.001f, 0.52f, 0.046f), scale: 0.105f, rotationDegrees: new Float3(0f, 0f, 0f)),
+            // Content/Weapons/ak47.weapon.json
+            new LicensedPropDefinition("ak47", null, null,
+                origin: new Float3(-0.0057f, 0.0257f, -0.0439f), scale: 1f, rotationDegrees: new Float3(-82.56f, -90.9f, 90.89f),
+                fromView: new DefinitionId("weapons/ak47"),
+                support: new Float3(0f, 0.0288f, 0.2461f),
+                sightEye: new Float3(-0.0086f, 0.1103f, -0.1246f),
+                rail: new Float3(-0.0073f, 0.1005f, 0.0755f)),
+            // Content/Weapons/ak102.weapon.json
+            new LicensedPropDefinition("ak102", "WeaponArt/ak102", "low-poly_ak-102",
+                origin: new Float3(0f, -0.0798f, 0.1392f), scale: 1f, rotationDegrees: new Float3(0f, 180f, 0f),
+                support: new Float3(0f, 0.0664f, 0.26f),
+                sightEye: new Float3(0f, 0.142f, -0.03f),
+                rail: new Float3(0f, 0.121f, 0.08f),
+                finish: new[]
+                {
+                    new LicensedFinish("finish", null, null, 0.4f),
+                    new LicensedFinish("finish_milled", null, null, 0.42f)
+                },
+                magazine: LicensedPartSelector.Nodes("magazine_22"),
+                cycle: LicensedPartSelector.Nodes("bolt_carrier_20", "bolt_21"),
+                hide: LicensedPartSelector.Nodes("casing_23", "cartridge_24")),
+            // Content/Weapons/m16.weapon.json
+            new LicensedPropDefinition("m16", "WeaponArt/m16a4", "low-poly_m16a4_remade_from_scratch",
+                origin: new Float3(0f, -0.0771f, 0.1286f), scale: 1f, rotationDegrees: new Float3(0f, 180f, 0f),
+                support: new Float3(0f, 0.0587f, 0.34f),
+                sightEye: new Float3(0f, 0.1367f, -0.05f),
+                rail: new Float3(0f, 0.107f, 0.07f),
+                magazine: LicensedPartSelector.Nodes("magazine_3", "follower_13"),
+                cycle: LicensedPartSelector.Nodes("bolt_carrier_19", "bolt_20"),
+                hide: LicensedPartSelector.Nodes("M855 - light AP_5")),
+            // Content/Weapons/mk14.weapon.json
+            new LicensedPropDefinition("mk14", "WeaponArt/mk14", "mk._14_ebr_low_poly_model",
+                origin: new Float3(4.3216f, -6.1405f, 0.2512f), scale: 0.01417f, rotationDegrees: new Float3(0f, 90f, 0f),
+                support: new Float3(0f, 0.0377f, 0.33f),
+                sightEye: new Float3(0f, 0.127f, -0.05f),
+                rail: new Float3(0f, 0.0983f, 0.11f),
+                magazine: LicensedPartSelector.Box(new Float3(-0.03f, -0.07f, 0.11f), new Float3(0.03f, 0.03f, 0.195f))),
+            // Content/Weapons/mtac338.weapon.json
+            new LicensedPropDefinition("mtac338", "WeaponArt/orsis", "orsis_t-5000",
+                origin: new Float3(1.1242f, 0.3491f, 0f), scale: 0.2f, rotationDegrees: new Float3(0f, 90f, -8.3f),
+                support: new Float3(0f, 0.0468f, 0.33f),
+                sightEye: new Float3(0f, 0.112f, -0.06f),
+                rail: new Float3(0f, 0.1064f, 0.16f),
+                magazine: LicensedPartSelector.Box(new Float3(0.04f, -0.07f, 0.085f), new Float3(0.1f, 0.035f, 0.18f)).Moved(new Float3(0.0626f, -0.003f, 0.1231f), new Float3(0f, -0.015f, 0.134f), new Float3(0f, -6.5f, -19.1f)),
+                hide: LicensedPartSelector.NodesAndBox(new Float3(0.04f, -0.06f, 0.24f), new Float3(0.1f, 0.12f, 0.29f), "Object_4")),
+            // Content/Weapons/g17.weapon.json
+            new LicensedPropDefinition("g17", null, null,
+                origin: new Float3(-0.0162f, -0.0373f, 0.0435f), scale: 0.496f, rotationDegrees: new Float3(69.51f, 90.72f, 90.67f),
+                fromView: new DefinitionId("weapons/g17"),
+                support: new Float3(0f, 0f, -0.005f),
+                sightEye: new Float3(-0.0132f, 0.0582f, -0.2901f)),
+            // Content/Weapons/golden-eagle.weapon.json
+            new LicensedPropDefinition("golden-eagle", "WeaponArt/deagle", "desert_eagle",
+                origin: new Float3(0.0002f, 17.7252f, -7.5569f), scale: 0.01f, rotationDegrees: new Float3(0f, 0f, 0f),
+                support: new Float3(0f, -0.0624f, -0.01f),
+                sightEye: new Float3(0f, 0.084f, -0.07f),
+                finish: new[]
+                {
+                    new LicensedFinish("MainBody", new Float3(3.0f, 2.2f, 0.85f), null, null),
+                    new LicensedFinish("Slide", new Float3(2.6f, 1.9f, 0.75f), null, null)
+                },
+                magazine: LicensedPartSelector.Nodes("Magazine_low", "MagazineBase_low", "BaseInside_low"),
+                cycle: LicensedPartSelector.Nodes("Group001"),
+                hide: LicensedPartSelector.Nodes("BulletCase_low", "Bullet_low")),
+            // Content/Weapons/m4a1.weapon.json
+            new LicensedPropDefinition("m4a1", null, null,
+                origin: new Float3(0f, -0.0519f, -0.0456f), scale: 1f, rotationDegrees: new Float3(0.21f, 0f, 0f),
+                fromView: new DefinitionId("weapons/m4a1"),
+                support: new Float3(0f, 0.0141f, 0.2373f),
+                sightEye: new Float3(-0.0034f, 0.1374f, -0.1074f),
+                rail: new Float3(-0.0034f, 0.1022f, 0.076f)),
+            // Content/Weapons/m24.weapon.json
+            new LicensedPropDefinition("m24", "WeaponArt/m24", "sniper_rifle_m24",
+                origin: new Float3(-9.235f, -2.0528f, -0.0004f), scale: 0.03664f, rotationDegrees: new Float3(0f, -90f, 0f),
+                support: new Float3(0f, 0.0552f, 0.33f),
+                sightEye: new Float3(0f, 0.115f, -0.06f),
+                rail: new Float3(0f, 0.1012f, 0.13f),
+                cycle: LicensedPartSelector.Nodes("Body.001"),
+                hide: LicensedPartSelector.Nodes("Cylinder")),
+            // Content/Weapons/mk16.weapon.json
+            new LicensedPropDefinition("mk16", "WeaponArt/scar-l", "low-poly_fn_scar_l",
+                origin: new Float3(1.5349f, -0.5371f, 0f), scale: 0.10435f, rotationDegrees: new Float3(0f, 90f, 0f),
+                support: new Float3(0f, 0.0637f, 0.3f),
+                sightEye: new Float3(0f, 0.1649f, -0.05f),
+                rail: new Float3(0f, 0.1307f, 0.08f),
+                magazine: LicensedPartSelector.Nodes("55645 ar15 30rnd mag empty (steel)_18"),
+                cycle: LicensedPartSelector.Nodes("scarlstd bolt carrier_1"),
+                hide: LicensedPartSelector.Nodes("55645_15", "55645 case_16", "55645 ar15 30rnd mag (steel)_17")),
+            // Content/Weapons/m870.weapon.json
+            new LicensedPropDefinition("m870", "WeaponArt/m870", "m870",
+                origin: new Float3(5.45f, -2.6147f, -0.0021f), scale: 0.02605f, rotationDegrees: new Float3(0f, 90f, 0f),
+                support: new Float3(0f, 0.0487f, 0.36f),
+                sightEye: new Float3(0f, 0.11f, -0.06f),
+                rail: new Float3(0f, 0.0942f, 0.15f),
+                slots: new[]
+                {
+                    new LicensedSlotTextures("remington_material", "m870_BaseColor", "m870_Normal", "m870_Roughness", 0f, 0.4f)
+                },
+                cycle: LicensedPartSelector.Nodes("handguard_low"))
+        };
+    }
+
+    public static partial class LicensedSights
+    {
+        private static LicensedSightDefinition[] CreateGeneratedSights() => new LicensedSightDefinition[]
+        {
+            // Content/Sights/leupold-vx6.sight.json
+            new LicensedSightDefinition("leupold-vx6", new[] { "scope2", "scope4", "scope8" }, new Float3(0f, 0.05f, -0.0957f),
+                new LicensedPropDefinition("sight-leupold-vx6", "WeaponArt/leupold-vx6", "leupold_vx-6_sight__vortex_cantieliver_30mm",
+                origin: new Float3(-1.0f, -0.7f, 0f), scale: 0.0714f, rotationDegrees: new Float3(0f, -90f, 0f)))
         };
     }
 }

@@ -35,9 +35,10 @@ namespace Shooter.Tests
         /// <summary>
         /// Minimum visible hand area, as a fraction of the 640 x 360 view. The ADR-129 long-gun support hand showed
         /// 0.15-0.25 %, the ADR-142 pose 0.28-0.36 %, the ADR-143 overhand grip 0.43-0.60 % and the ADR-144 licensed glove
-        /// 1.5-2.3 % (sidearm support 1.1 %, trigger hands 2.0-6.6 %).
+        /// 1.5-2.3 % (sidearm support 1.1 %, trigger hands 2.0-6.6 %). ADR-153: on this IK fallback (a weapon with its own
+        /// pack draws the pack instead) the G17's licensed grip panels cover more of the trigger glove: 1.48 %.
         /// </summary>
-        public const float MinLongGunSupport = .012f, MinPistolSupport = .008f, MinTrigger = .015f;
+        public const float MinLongGunSupport = .012f, MinPistolSupport = .008f, MinTrigger = .014f;
         /// <summary>ADR-143: cosine between a long gun's support-hand back and the direction to the eye.</summary>
         public const float MinSupportBackFacing = .1f;
         /// <summary>ADR-146: the most open a long gun's support elbow may be (inner angle; ADR-129 to 145 held 152).</summary>

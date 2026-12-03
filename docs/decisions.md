@@ -165,6 +165,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-150](#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins) | Accepted | aimed sight lines, licensed weapons as data and weapon skins | amends ADR-145/147/148 ADS and ADR-102 gold; extends ADR-077 definitions |
 | [ADR-151](#adr-151--accepted-0331-play-log-fixes-music-decoded-at-load-shader-warm-up-gpu-attribution-and-stuck-sites) | Accepted | 0.3.31 play-log fixes: music decoded at load, shader warm-up, GPU attribution and stuck sites | presentation, bootstrap diagnostics and AI counters; no authority or content change |
 | [ADR-152](#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model) | Accepted | licensed RGD-5 grenade prop from Trip's model | replaces the ADR-111 grenade mesh where it is drawn; extends ADR-144 .glb import and ADR-150 definitions |
+| [ADR-153](#adr-153--accepted-licensed-arsenal-static-guns-held-by-donor-packs) | Accepted | licensed arsenal: static guns held by donor packs | replaces procedural guns where drawn; extends ADR-150 licensed views and ADR-152 licensed props |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3114,3 +3115,71 @@ Date 2026-12-03. **Context.** The grenade was still the procedural M67-style pro
 Rollback: remove the grenade's `visual.licensedProp` block and rerun the generator (the grenade returns to the ADR-111 prop).
 
 Regression tests: `LicensedPropTests` (EditMode and pure), `FirstPersonHandlingTests`, `GlbArtImporterTests`, `Tools/test_generate_weapon_catalog.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-152-licensed-rgd-5-grenade--2026-12-03).
+
+## ADR-153 — Accepted: licensed arsenal, static guns held by donor packs
+
+Date 2026-12-03. **Context.** Only the AK-47, M4A1, G17 and knife had licensed first-person packs (ADR-144 to ADR-150), and only the grenade was licensed everywhere (ADR-152). The Golden Eagle was procedural with a licensed gold texture (ADR-150 skin). The AK-102, M16A4, Mk 16, Mk 14 EBR, M24, M-TAC 338 and M870 were procedural in first person. Every gun and mounted optic was procedural in third person, dropped and in icons. The owner asked for no procedurally drawn weapon anywhere, with the same JUST hands as the AK.
+
+Owner decisions (2026-12-03):
+- guns are replaced everywhere: first and third person, dropped guns, the Armory and icons;
+- a gun without its own animated pack is a static licensed model held by an existing pack's rig (a donor);
+- Claude shortlists, the owner downloads, Claude imports;
+- the M4 pack stays;
+- the M-TAC 338, for which no model was found, becomes the Orsis T-5000M (label only; the id stays `weapons/mtac338`);
+- the Golden Eagle is a Desert Eagle with a gold finish;
+- licensed optics in this round (the owner downloaded the scope, not the red dot);
+- an installer of about 250 MB is acceptable.
+
+**Art (CC-BY 4.0, Sketchfab, owner downloads 2026-12-03, files unchanged except the M870 renames):**
+
+| Gun | Pack | Model | Triangles | Donor rig |
+|---|---|---|---|---|
+| AK-102 | `notcplkerry-ak102` | notcplkerry, "Low-Poly AK-102" (GLB, flat PBR colours) | 10,079 | AK |
+| M16A4 | `notcplkerry-m16a4` | notcplkerry, "low-poly M16A4 [remade from scratch]" (GLB) | 14,846 | M4 |
+| Mk 16 | `du1701-scar-l` | D_U, "low-poly FN SCAR L" (GLB) | 22,442 | M4 |
+| Mk 14 EBR | `majoroff-mk14` | Majoroff, "Mk. 14 EBR Low Poly Model" (GLB, one 256 px texture) | 3,908 | M4 |
+| M24 | `wonky-m24` | Wonky, "Sniper Rifle M24" (GLB, 2K PBR) | 36,783 | AK |
+| M870 | `abr-ammo-v-m870` | abr-AMMO-v, "Remington M870" (FBX, 4K PBR imported at 2048) | 3,593 | AK |
+| Orsis T-5000M (`weapons/mtac338`) | `3dyaroslav2-orsis-t5000` | 3DYAROSLAV2, "ORSIS T-5000" (GLB) | 24,152 | AK |
+| Golden Eagle | `elizion-deagle` | ELIZION, "Desert Eagle" (GLB) with a gold `finish` | 13,279 | G17 |
+| 2×, 4×, 8× scopes | `3dyaroslav2-leupold-vx6` | 3DYAROSLAV2, "LEUPOLD VX-6 SIGHT & VORTEX CANTIELIVER 30mm" (GLB) | 11,769 | (rail) |
+
+Each pack is pinned with its attribution in `Tools/art-sources.json` under `Art/Weapons/<pack>/Resources/WeaponArt/<gun>/`.
+
+**Decision (presentation and content data only).** Simulation, hit volumes, content packages, `feature-content-lock.json` and the C0 and Game-v1 contracts are unchanged.
+- **`visual.licensedProp` (ADR-152) covers guns.**
+  - A gun names a .glb, or an .fbx with material `slots`, placed in procedural weapon space: pistol grip at the recipe grip, bore along +Z, metres, `prop = R · scale · (model − origin)`. Models keep their real-world size.
+  - It names its `magazine`, optional `cycle` (bolt, carrier or pump) and optional `hide` parts, each by node names, a weapon-space box, or both. Hidden parts (loose rounds, a model's own scope, the Orsis display stand) are not drawn.
+  - A drawn part may carry a rigid `move` (`from`, `to`, `rotationDegrees`) for a part modelled out of place: the Orsis file's magazine lies beside the rifle and is moved under the receiver.
+  - It names the `support` hand point, the `sightEye` point and the `rail` point (required when the gun takes a mounted sight).
+  - An optional per-material `finish` (tint, metallic, smoothness) tames flat-colour metals or, on the Golden Eagle, gilds the slide and frame. It applies only to a .glb without slots. A licensed prop takes no ADR-150 `skin`.
+  - **`fromView: true`** (AK-47, M4A1, G17 and knife) bakes the weapon's own first-person pack at rest, so third person, dropped guns and icons draw the pack's gun.
+- **Donor views.** `visual.licensedView.rigFrom` names a weapon with its own pack. The view copies that pack's rig, clips and framing, draws none of its gun slots, and attaches the gun's licensed prop to the weapon bone where the donor gun's grip was. Its magazine and cycle parts ride the donor's magazine and bolt bones. Per gun it sets its own iron `sight` line (rear, front and eye relief), `rail` and the fold box for a mounted sight. `resource`, `model`, `clipFolder`, `armRig`, `bones`, `clips`, `slots` and `alternateFire` are rejected next to `rigFrom`. Chains are rejected.
+- **Licensed optics.** `Content/Sights/<id>.sight.json` (`shooter.licensed-sight.v1`) names the mounted sights a pinned .glb draws and places it in rail space: the origin is the model point on the rail's top centre, plus the `eye` point the aimed view looks from. Each mounted sight has at most one model. The Leupold VX-6 with its cantilever mount draws the 2×, 4× and 8× scopes. Magnification stays the analytic overlay at full ADS, and the reticle and lens overlay stay code-generated.
+- **Generator.** `Tools/generate_weapon_catalog.py` validates every new key and the sight files and emits `LicensedProps.g.cs` (with `LicensedSights`) and `LicensedViewDefinitions.g.cs`. `WeaponMeshCatalog.g.cs` is unchanged.
+- **Runtime.**
+  - `LicensedPropMesh` bakes a gun into body, magazine and cycle meshes, applies finishes, measures the muzzle and keeps CPU copies for grip measurement and the icon trace.
+  - `LicensedWeaponRig` and `LicensedViewModel` attach the baked gun to a donor rig.
+  - `ProductActorPresentation` uses the baked gun for the held and local meshes, magazine and cycle parts, sockets (sight eye, muzzle, support, measured support and trigger grips) and the icon trace. Mounted sights move onto the licensed rail (`RailOffset`), held and dropped. A licensed scope replaces the packaged scope mesh in first and third person and in icons, and its eye replaces `WeaponSights.EyeFor`. Dropped guns carry their magazine.
+- **Sight lines.** Each donor gun's iron line sits 1–2 cm above its receiver, so the receiver does not fill the aimed view. The AK-102 uses an eye relief of 0.38 m. The Deagle sits 2.5 cm lower than its grip origin so the G17 rig's trigger finger reaches its trigger. The Mk 14's line sits 1.5 cm higher than the others so the M4 rig's support hand stays below it at ADS.
+- **Editor tool.** `ShooterLicensedArsenalTools` (Editor) describes a model's nodes, materials and bounds (`-shooterDescribe`). It surveys a static gun into weapon space and writes slice profiles used to place the support, rail and sight points.
+
+**Not done in this decision (Pending):**
+- **Red dot.** valterjherson1's "Generic Red Dot" was not downloaded. The collimator is still the packaged ADR-107 mesh, now on the licensed rails.
+- **Unused art.** The first downloads (Prabhath077's CC-BY-SA Desert Eagle, a different `orsis-t-5000m` archive) were not imported. The ADR-150 `gold-plate` skin and its Metal048A textures stay pinned but no weapon wears them.
+- **AK-102 pack.** The AK-102 keeps the AK-47's donor rig. The AKM reload pack the owner chose has only reload and rest takes, so it needs its own arm-rig mapping.
+- **Legacy weapons.** `weapons/rifle`, `rifle-carbine` and `pistol` (weight 0) are still procedural. So are the `MeshSetForProfile` and kill-feed rifle fallbacks. The generator's completeness gate is not on yet.
+- **Budget.** The M24 (36,783 triangles) and the Orsis (24,152) are over the planned 15k per gun. The Mk 14's stock ends about 10 cm, and the Orsis stock about 16 cm, ahead of the recipe shoulder (real-world size kept).
+
+**Consequences.**
+- Every primary and sidearm draws licensed art in first person, in third person, dropped and in icons, and so do the 2×, 4× and 8× scopes. All of them use JUST's hands in first person. Only the collimator and the weight-0 legacy weapons are still procedural.
+- Procedural gun generators, recipes, packaged meshes and goldens stay; recipes still give the trigger grip and `SoldierMotion` sockets.
+- Pending:
+  - owner review in play;
+  - real-client recordings;
+  - GPU time at Low with up to 29 bots carrying licensed guns;
+  - not in an installer.
+
+Rollback: remove a gun's `visual.licensedProp` and donor `visual.licensedView` blocks and rerun the generator; it returns to its procedural mesh.
+
+Regression tests: pure `LicensedPropTests`, `LicensedViewDefinitionTests` and `WeaponSkinTests`, `Tools/test_generate_weapon_catalog.py`, and EditMode `LicensedPropTests`, `LicensedViewModelTests`, `WeaponSkinTests`, `FirstPersonHandlingTests` and `FirstPersonHandVisibilityTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-153-licensed-arsenal--2026-12-03).

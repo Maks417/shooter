@@ -77,7 +77,82 @@
     "cycleTravelMeters": 0.06,
     "adsSeconds": 0.19,
     "handlingStyle": "Rifle",
-    "muzzleFlashScale": 0.95
+    "muzzleFlashScale": 0.95,
+    "licensedProp": {
+      "resource": "WeaponArt/scar-l",
+      "model": "low-poly_fn_scar_l",
+      "origin": [
+        1.5349,
+        -0.5371,
+        0
+      ],
+      "scale": 0.10435,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "support": [
+        0,
+        0.0637,
+        0.3
+      ],
+      "sightEye": [
+        0,
+        0.1649,
+        -0.05
+      ],
+      "rail": [
+        0,
+        0.1307,
+        0.08
+      ],
+      "magazine": {
+        "nodes": [
+          "55645 ar15 30rnd mag empty (steel)_18"
+        ]
+      },
+      "cycle": {
+        "nodes": [
+          "scarlstd bolt carrier_1"
+        ]
+      },
+      "hide": {
+        "nodes": [
+          "55645_15",
+          "55645 case_16",
+          "55645 ar15 30rnd mag (steel)_17"
+        ]
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/m4a1",
+      "sight": {
+        "rear": [
+          0,
+          0.165,
+          -0.045
+        ],
+        "front": [
+          0,
+          0.17,
+          0.38
+        ],
+        "eyeReliefMeters": 0.09
+      },
+      "foldWithMountedSight": {
+        "min": [
+          -0.035,
+          0.132,
+          -0.07
+        ],
+        "max": [
+          0.035,
+          0.19,
+          -0.02
+        ]
+      }
+    }
   },
   "audio": {
     "shot": "Mk16Shot",

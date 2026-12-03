@@ -10,16 +10,17 @@ namespace Shooter.Simulation.Tests.View
     public sealed class WeaponSkinTests
     {
         [Fact]
-        public void The_golden_eagle_wears_the_gold_plate_skin_on_its_gold_slot()
+        public void The_gold_plate_skin_keeps_its_pinned_set_but_no_weapon_mesh_wears_it()
         {
-            var skin = WeaponSkins.ForMeshKey("golden-eagle");
+            // ADR-150 skin data stays; ADR-153 draws the Golden Eagle as a gold-finished licensed Desert Eagle instead.
+            var skin = WeaponSkins.Get("gold-plate");
             Assert.NotNull(skin);
-            Assert.Equal("gold-plate", skin!.Id);
-            Assert.True(skin.TryGetSlot(6, out var gold));
+            Assert.True(skin!.TryGetSlot(6, out var gold));
             Assert.Equal("WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Color", gold.ColorTexture);
             Assert.Equal("WeaponSkinArt/Metal048A/Metal048A_1K-JPG_NormalGL", gold.NormalTexture);
             Assert.Equal("WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Roughness", gold.MaskTexture);
             Assert.False(skin.TryGetSlot(0, out _));
+            Assert.Null(WeaponSkins.ForMeshKey("golden-eagle"));
             Assert.Null(WeaponSkins.ForMeshKey("ak47"));
         }
 

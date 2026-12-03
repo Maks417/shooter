@@ -83,14 +83,29 @@ namespace Shooter.Presentation.Rig
         public LicensedViewPack(LicensedViewDefinition definition)
         {
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+            if (definition.Gun is LicensedGunMount gun)
+            {
+                var o = gun.Origin; var r = gun.RotationDegrees;
+                BoneFromWeapon = (Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(r.X, r.Y, r.Z), Vector3.one * gun.Scale)
+                    * Matrix4x4.Translate(new Vector3(-o.X, -o.Y, -o.Z))).inverse;
+            }
             if (definition.FoldMin.HasValue && definition.FoldMax.HasValue)
             {
-                var box = new Bounds();
-                box.SetMinMax(V(definition.FoldMin.Value), V(definition.FoldMax.Value));
+                // A held gun's fold box is in its weapon space: the bone-frame box bounds its eight corners.
+                var low = V(definition.FoldMin.Value); var high = V(definition.FoldMax.Value);
+                var box = new Bounds(BoneFromWeapon.MultiplyPoint3x4(low), Vector3.zero);
+                for (int c = 1; c < 8; c++)
+                    box.Encapsulate(BoneFromWeapon.MultiplyPoint3x4(new Vector3((c & 1) != 0 ? high.x : low.x, (c & 2) != 0 ? high.y : low.y, (c & 4) != 0 ? high.z : low.z)));
                 FoldedWithMountedSight = box;
             }
             ResetFraming();
         }
+
+        /// <summary>
+        /// ADR-153: a held licensed gun's weapon space (metres) to the pack's weapon-bone frame (bone rotation, metres);
+        /// identity for a pack drawing its own gun, whose sight, rail and fold box are given in the bone frame already.
+        /// </summary>
+        public Matrix4x4 BoneFromWeapon { get; } = Matrix4x4.identity;
 
         private static Vector3 V(Float3 f) => new Vector3(f.X, f.Y, f.Z);
 
@@ -101,9 +116,9 @@ namespace Shooter.Presentation.Rig
             HipOffset = V(d.HipOffset); HipEulerDegrees = V(d.HipEulerDegrees); ViewModelFieldOfView = d.ModelFovDegrees;
             ActionOffset = V(d.ActionOffset); SupportOffsetAtAds = V(d.SupportOffsetAtAds);
             EyeRelief = d.Sight?.EyeReliefMeters ?? 0f;
-            SightRear = d.Sight.HasValue ? V(d.Sight.Value.Rear) : Vector3.zero;
-            SightFront = d.Sight.HasValue ? V(d.Sight.Value.Front) : Vector3.zero;
-            Rail = d.Rail.HasValue ? V(d.Rail.Value) : (Vector3?)null;
+            SightRear = d.Sight.HasValue ? BoneFromWeapon.MultiplyPoint3x4(V(d.Sight.Value.Rear)) : Vector3.zero;
+            SightFront = d.Sight.HasValue ? BoneFromWeapon.MultiplyPoint3x4(V(d.Sight.Value.Front)) : Vector3.zero;
+            Rail = d.Rail.HasValue ? BoneFromWeapon.MultiplyPoint3x4(V(d.Rail.Value)) : (Vector3?)null;
         }
 
         /// <summary>The role that plays when <paramref name="role"/> has no clip.</summary>
@@ -262,6 +277,12 @@ namespace Shooter.Presentation.Rig
             output.SetSourcePlayable(mixer);
 
             PoseAt(LicensedClipRole.Idle);
+            if (pack.Definition.Gun is LicensedGunMount gun)
+            {
+                // ADR-153: the pack's own gun is not drawn (no slots); its hands hold the weapon's licensed static model.
+                var model = LicensedProps.ForMeshKey(gun.MeshKey) ?? throw new InvalidOperationException("ADR-153: " + pack.Weapon + " holds " + gun.MeshKey + ", which has no licensed model.");
+                Rig.AttachGun(LicensedPropMesh.Load(model, own), gun, pack.WeaponBone, pack.MagazineBone, pack.SpareMagazineBone);
+            }
             var root = Rig.Root.transform;
             var cameraBone = Rig.CameraBone ?? throw new InvalidOperationException("ADR-145: " + pack.Weapon + " has no camera bone " + pack.CameraBone);
             // The pack's character faces its root +Z; the camera bone's view in its own frame, measured at rest.

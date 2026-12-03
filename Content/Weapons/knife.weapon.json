@@ -74,6 +74,20 @@
         "modelFovDegrees": 56,
         "upperArmFrom": 0.8
       }
+    },
+    "licensedProp": {
+      "fromView": true,
+      "origin": [
+        0.0129,
+        -0.0012,
+        0.002
+      ],
+      "scale": 1,
+      "rotationDegrees": [
+        -9.87,
+        82.11,
+        87.81
+      ]
     }
   },
   "audio": {

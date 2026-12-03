@@ -161,7 +161,7 @@ namespace Shooter.Game.Settings
             new RankDefinition(20, "First Lieutenant", "1LT", CareerRankBand.Officer, CareerRewardKind.Weapon, "weapons/m24", "M24 SWS sniper"),
             new RankDefinition(21, "Captain", "CPT", CareerRankBand.Officer, CareerRewardKind.Buff, BuffSlickAction1, "Slick Action I · bolt/pump cycle -8%"),
             new RankDefinition(22, "Major", "MAJ", CareerRankBand.Bronze, CareerRewardKind.Buff, BuffFastHands2, "Fast Hands II · reload -15%"),
-            new RankDefinition(23, "Lieutenant Colonel", "LTC", CareerRankBand.Officer, CareerRewardKind.Weapon, "weapons/mtac338", "M-TAC 338 sniper"),
+            new RankDefinition(23, "Lieutenant Colonel", "LTC", CareerRankBand.Officer, CareerRewardKind.Weapon, "weapons/mtac338", "Orsis T-5000M sniper"),
             new RankDefinition(24, "Colonel", "COL", CareerRankBand.Officer, CareerRewardKind.Buff, BuffRecoil2, "Recoil Control II · recoil -15%"),
             new RankDefinition(25, "Brigadier General", "BG", CareerRankBand.General, CareerRewardKind.Buff, BuffLightLoad, "Light Load · move speed +3%"),
             new RankDefinition(26, "Major General", "MG", CareerRankBand.General, CareerRewardKind.Buff, BuffExtraMag2, "Extra Mag II · +2 spare magazines"),

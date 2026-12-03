@@ -14,11 +14,13 @@ namespace Shooter.Simulation.Tests.View
             LicensedViewDefinitions.For(new DefinitionId("weapons/" + weapon)) ?? throw new InvalidOperationException(weapon + " has no licensed pack");
 
         [Fact]
-        public void The_four_licensed_weapons_are_generated_once_each()
+        public void The_licensed_weapons_are_generated_once_each()
         {
-            Assert.Equal(new[] { "weapons/ak47", "weapons/g17", "weapons/knife", "weapons/m4a1" },
+            // ADR-145..150 packs of their own; ADR-153 guns held by a donor pack's rig.
+            Assert.Equal(new[] { "weapons/ak102", "weapons/ak47", "weapons/g17", "weapons/golden-eagle", "weapons/knife", "weapons/m16",
+                    "weapons/m24", "weapons/m4a1", "weapons/m870", "weapons/mk14", "weapons/mk16", "weapons/mtac338" },
                 LicensedViewDefinitions.All.Select(d => d.Weapon.ToString()).OrderBy(s => s, StringComparer.Ordinal).ToArray());
-            Assert.Null(LicensedViewDefinitions.For(new DefinitionId("weapons/golden-eagle")));
+            Assert.Null(LicensedViewDefinitions.For(new DefinitionId("weapons/rifle")));
         }
 
         [Fact]
@@ -29,7 +31,8 @@ namespace Shooter.Simulation.Tests.View
                 foreach (var role in new[] { LicensedClipRole.Idle, LicensedClipRole.Fire, LicensedClipRole.Reload, LicensedClipRole.Equip })
                     Assert.NotNull(d.Clips[(int)role]);
                 for (int r = 0; r < (int)LicensedClipRole.Count; r++) Assert.False(string.IsNullOrEmpty(d.ClipFor((LicensedClipRole)r)));
-                Assert.NotEmpty(d.Slots);
+                // A pack draws its own gun's slots; a donor view draws none of them and holds its own gun.
+                Assert.Equal(d.Gun == null, d.Slots.Count > 0);
                 Assert.StartsWith("WeaponArt/", d.Resource);
             }
             Assert.False(Get("knife").Aims);

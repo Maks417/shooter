@@ -266,7 +266,8 @@ namespace Shooter.Tests
                     var mesh = weapon.GetComponent<MeshFilter>().sharedMesh;
                     var materials = weapon.GetComponent<MeshRenderer>().sharedMaterials;
                     Assert.That(materials.Length, Is.EqualTo(mesh.subMeshCount), "Extra materials would redraw the last submesh.");
-                    if (slot == 2) Assert.That(materials[2].name, Does.Contain("Machined steel"));
+                    // ADR-153: the knife is its own licensed pack baked at rest, drawn with the pack's pinned textures.
+                    if (slot == 2) Assert.That(mesh.name, Does.StartWith("Licensed prop knife"));
                     // ADR-152: the grenade is the licensed RGD-5, drawn with its own pinned textures.
                     if (slot == 3) Assert.That(mesh.name, Does.StartWith("Licensed prop grenade"));
                     if (slot == 3) Assert.That(materials.Single().IsKeywordEnabled("_METALLICSPECGLOSSMAP"), "RGD-5 packed mask, not the packaged enamel");
@@ -423,9 +424,26 @@ namespace Shooter.Tests
                     // ADR-144: the drawn glove's padded palm and cuff may sink a little into the handguard, never float.
                     float skinPalm = arms.SupportSkinPalmGap(held.forward);
                     Assert.That(skinPalm, Is.InRange(-.025f, .01f), $"{name}: glove palm {skinPalm:F3} m off the handguard");
-                    // The fallback cylinder (25 mm at the near-field scale) means the handguard was not found.
-                    Assert.That(Math.Abs(arms.SupportGripRadius - AuthoredHandGrip.DefaultRadius * held.lossyScale.x), Is.GreaterThan(.0005f),
-                        name + ": handguard not measured (fallback radius)");
+                    var licensed = LicensedProps.ForMeshKey(profile.MeshAssetKey);
+                    if (licensed != null && licensed.IsGun)
+                    {
+                        // ADR-153: a licensed gun's handguard is measured on its baked model. The fallback returns the raw
+                        // support point; a real handguard can measure close to the 25 mm fallback radius (the Mk 14's does).
+                        var owned = new List<UnityEngine.Object>();
+                        try
+                        {
+                            var art = LicensedPropMesh.Load(licensed, owned.Add);
+                            var support = licensed.Support!.Value;
+                            var (axis, _) = AuthoredHandGrip.MeasureHandguard(art.Body, support, art.CycleData);
+                            Assert.That(axis.X == support.X && axis.Y == support.Y && axis.Z == support.Z, Is.False,
+                                name + ": handguard not measured (fallback)");
+                        }
+                        finally { foreach (var o in owned) if (o != null) UnityEngine.Object.DestroyImmediate(o); }
+                    }
+                    else
+                        // The fallback cylinder (25 mm at the near-field scale) means the handguard was not found.
+                        Assert.That(Math.Abs(arms.SupportGripRadius - AuthoredHandGrip.DefaultRadius * held.lossyScale.x), Is.GreaterThan(.0005f),
+                            name + ": handguard not measured (fallback radius)");
                 }
                 Assert.That(entity, Is.GreaterThanOrEqualTo(5));
             }

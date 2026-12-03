@@ -23,7 +23,6 @@
   },
   "visual": {
     "meshKey": "golden-eagle",
-    "skin": "gold-plate",
     "geometryRecipe": "golden-eagle",
     "magazineCycle": true,
     "nearFieldScale": 1.15,
@@ -63,7 +62,82 @@
     "cycleTravelMeters": 0.045,
     "adsSeconds": 0.17,
     "handlingStyle": "Pistol",
-    "muzzleFlashScale": 1.1
+    "muzzleFlashScale": 1.1,
+    "licensedProp": {
+      "resource": "WeaponArt/deagle",
+      "model": "desert_eagle",
+      "origin": [
+        0.0002,
+        17.7252,
+        -7.5569
+      ],
+      "scale": 0.01,
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        -0.0624,
+        -0.01
+      ],
+      "sightEye": [
+        0,
+        0.084,
+        -0.07
+      ],
+      "magazine": {
+        "nodes": [
+          "Magazine_low",
+          "MagazineBase_low",
+          "BaseInside_low"
+        ]
+      },
+      "cycle": {
+        "nodes": [
+          "Group001"
+        ]
+      },
+      "hide": {
+        "nodes": [
+          "BulletCase_low",
+          "Bullet_low"
+        ]
+      },
+      "finish": {
+        "Slide": {
+          "tint": [
+            2.6,
+            1.9,
+            0.75
+          ]
+        },
+        "MainBody": {
+          "tint": [
+            3.0,
+            2.2,
+            0.85
+          ]
+        }
+      }
+    },
+    "licensedView": {
+      "rigFrom": "weapons/g17",
+      "sight": {
+        "rear": [
+          0,
+          0.084,
+          -0.035
+        ],
+        "front": [
+          0,
+          0.084,
+          0.173
+        ],
+        "eyeReliefMeters": 0.25
+      }
+    }
   },
   "audio": {
     "shot": "EagleShot",

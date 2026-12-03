@@ -1,0 +1,29 @@
+{
+  "schemaId": "shooter.licensed-sight.v1",
+  "id": "leupold-vx6",
+  "sights": [
+    "scope2",
+    "scope4",
+    "scope8"
+  ],
+  "licensedProp": {
+    "resource": "WeaponArt/leupold-vx6",
+    "model": "leupold_vx-6_sight__vortex_cantieliver_30mm",
+    "origin": [
+      -1.0,
+      -0.7,
+      0
+    ],
+    "scale": 0.0714,
+    "rotationDegrees": [
+      0,
+      -90,
+      0
+    ],
+    "eye": [
+      0,
+      0.05,
+      -0.0957
+    ]
+  }
+}

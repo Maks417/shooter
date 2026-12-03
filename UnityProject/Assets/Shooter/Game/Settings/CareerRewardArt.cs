@@ -63,7 +63,7 @@ namespace Shooter.Game.Settings
             Art(20, CareerRewardKind.Weapon, "weapon.m24", "M24 SWS", "", "Sniper rifle", true),
             Art(21, CareerRewardKind.Buff, "reward-buff-slick-action", "Slick Action", "I", "Bolt/pump cycle -8%", false),
             Art(22, CareerRewardKind.Buff, "reward-buff-fast-hands", "Fast Hands", "II", "Reload -15%", false),
-            Art(23, CareerRewardKind.Weapon, "weapon.mtac338", "M-TAC 338", "", "Sniper rifle", true),
+            Art(23, CareerRewardKind.Weapon, "weapon.mtac338", "Orsis T-5000M", "", "Sniper rifle", true),
             Art(24, CareerRewardKind.Buff, "reward-buff-recoil", "Recoil Control", "II", "Recoil -15%", false),
             Art(25, CareerRewardKind.Buff, "reward-buff-light-load", "Light Load", "", "Move speed +3%", false),
             Art(26, CareerRewardKind.Buff, "reward-buff-extra-mag", "Extra Mag", "II", "+2 spare magazines", false),

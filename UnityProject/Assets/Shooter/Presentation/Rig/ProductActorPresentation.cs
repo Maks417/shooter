@@ -145,6 +145,10 @@ namespace Shooter.Presentation.Rig
             /// <summary>ADR-129 pistol grip from the gun's own vertices: axis point under the receiver, axis up the grip, half width.</summary>
             public Float3 TriggerGripTop, TriggerGripUp = new Float3(0, 1, 0);
             public float TriggerGripRadius = .017f;
+            /// <summary>ADR-153: a licensed gun model's rail minus the procedural rail, so packaged ADR-107 sights sit on it.</summary>
+            public Vector3 RailOffset;
+            /// <summary>ADR-153: the gun is drawn by a licensed model (its sight eye always overrides the recipe's).</summary>
+            public bool Licensed;
         }
         private readonly Dictionary<string, WeaponMeshSet> weaponMeshes = new Dictionary<string, WeaponMeshSet>(StringComparer.Ordinal);
         /// <summary>ADR-107 rail-mounted sight meshes by key (<c>sight-&lt;sight&gt;-&lt;kind&gt;</c>): world LOD and arm's-length LOD0.</summary>
@@ -197,6 +201,8 @@ namespace Shooter.Presentation.Rig
         private readonly Dictionary<Mesh, Material[]> weaponPalettes = new Dictionary<Mesh, Material[]>();
         /// <summary>ADR-152: licensed prop meshes (the RGD-5) and their own imported materials; not a packaged palette.</summary>
         private readonly Dictionary<Mesh, Material[]> licensedPropPalettes = new Dictionary<Mesh, Material[]>();
+        /// <summary>ADR-153: licensed optic models baked once per bind, in rail space, by sight definition id.</summary>
+        private readonly Dictionary<string, LicensedPropMesh> licensedSightArt = new Dictionary<string, LicensedPropMesh>(StringComparer.Ordinal);
         /// <summary>ADR-150: the packaged mesh key of every uploaded gun mesh (held, local, magazine, cycle), for its skin.</summary>
         private readonly Dictionary<Mesh, string> weaponMeshKeys = new Dictionary<Mesh, string>();
         /// <summary>ADR-150: one material per (skin, palette slot), shared by every mesh that wears the skin.</summary>
@@ -348,6 +354,38 @@ namespace Shooter.Presentation.Rig
             return new Vector3(0f, collimator.Y - CollimatorEyeAboveRail, collimator.Z + CollimatorEyeBehindRail);
         }
 
+        /// <summary>
+        /// ADR-153: a mounted sight's eye on a mount kind, in the procedural gun's weapon space: a licensed optic's own eye
+        /// on that kind's rail, else the ADR-107 sight's.
+        /// </summary>
+        private static Vector3 MountedSightEye(string mountKind, string sight)
+        {
+            var licensed = LicensedSights.ForSight(sight);
+            return licensed != null ? ProceduralRail(mountKind) + V(licensed.Eye) : V(WeaponSights.EyeFor(mountKind, sight));
+        }
+
+        /// <summary>ADR-153: the licensed optic model for <paramref name="sight"/>, baked once per bind (rail space), or null.</summary>
+        private LicensedPropMesh? LicensedSightArt(string? sight)
+        {
+            var definition = sight == null ? null : LicensedSights.ForSight(sight);
+            if (definition == null) return null;
+            if (!licensedSightArt.TryGetValue(definition.Id, out var art))
+                licensedSightArt[definition.Id] = art = LicensedPropMesh.Load(definition.Model, value => owned.Add(value));
+            return art;
+        }
+
+        /// <summary>ADR-153: an owned copy of <paramref name="source"/> moved by <paramref name="offset"/> (an optic onto a rail).</summary>
+        private Mesh RailShifted(Mesh source, Vector3 offset)
+        {
+            var mesh = Own(UnityEngine.Object.Instantiate(source));
+            mesh.name = source.name + " on rail";
+            var vertices = mesh.vertices;
+            for (int i = 0; i < vertices.Length; i++) vertices[i] += offset;
+            mesh.vertices = vertices;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         /// <summary>ADR-150: the mounted sight a licensed gun draws on its rail, or null for its own irons.</summary>
         private LicensedMountedSight? LicensedSightFor(DefinitionId weapon, DefinitionId sight)
         {
@@ -356,15 +394,25 @@ namespace Shooter.Presentation.Rig
             string? key = choice.MeshKeyFor(effective);
             if (key == null || !sightMeshes.TryGetValue(key, out var meshes)) return null;
             return new LicensedMountedSight(key, meshes.local, WeaponPalette(meshes.local), ProceduralRail(choice.MountKind),
-                V(WeaponSights.EyeFor(choice.MountKind, optic.Name)));
+                MountedSightEye(choice.MountKind, optic.Name));
         }
 
         /// <summary>Line of sight in weapon space through the mounted sight (ADR-107), else the gun's own sight-eye socket.</summary>
         private Float3 SightEyeFor(in WeaponVisualProfile profile, DefinitionId sight)
         {
             var effective = EffectiveSight(profile.DefinitionId, sight, out var choice);
+            weaponMeshes.TryGetValue(profile.MeshAssetKey, out var set);
+            bool licensed = set != null && set.Licensed;
+            // ADR-153: a licensed gun aims its irons along its own sight eye.
+            if (licensed && (choice == null || effective.Equals(WeaponSightChoices.IronsId))) return set!.SightSocket;
             if (choice != null && WeaponSightChoices.TryGetSight(effective, out var optic))
-                return WeaponSights.EyeFor(choice.MountKind, optic.Name);
+            {
+                var eyeAt = MountedSightEye(choice.MountKind, optic.Name);
+                var eye = new Float3(eyeAt.x, eyeAt.y, eyeAt.z);
+                // ADR-153: a licensed gun carries the mounted sight on its own rail.
+                var shift = licensed ? set!.RailOffset : Vector3.zero;
+                return new Float3(eye.X + shift.x, eye.Y + shift.y, eye.Z + shift.z);
+            }
             return SightSocketForProfile(profile);
         }
 
@@ -453,7 +501,7 @@ namespace Shooter.Presentation.Rig
             visualsBound=false;
             ClearAll();
             foreach(var value in owned)DestroyObject(value);owned.Clear();
-            bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();licensedPropPalettes.Clear();weaponMeshKeys.Clear();skinMaterials.Clear();
+            bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();licensedPropPalettes.Clear();licensedSightArt.Clear();weaponMeshKeys.Clear();skinMaterials.Clear();
             weaponMaterials=Array.Empty<Material>();team1Palette=null;team2Palette=null;firstPersonHandMaterials=null;
             // ADR-133: authored-variant prototypes depend only on the licensed models, not on the packaged visuals, so
             // they survive a rebind (menu -> match -> menu); only the first-person arm cuts, owned per bind, are dropped.
@@ -498,6 +546,15 @@ namespace Shooter.Presentation.Rig
                 {
                     if (source.IsSight)
                     {
+                        // ADR-153: a licensed optic model sits on this mount kind's rail in every hand, dropped and in icons.
+                        var licensedSight = LicensedSightArt(source.Sight);
+                        if (licensedSight != null)
+                        {
+                            var onRail = RailShifted(licensedSight.Mesh, ProceduralRail(source.MountKind!));
+                            licensedPropPalettes[onRail] = licensedSight.Materials;
+                            sightMeshes[source.MeshKey] = (onRail, onRail);
+                            continue;
+                        }
                         // ADR-107: sights parent to the gun at its origin; same LOD policy as the gun meshes.
                         var heldSight = MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, weaponLod);
                         Mesh held = Own(Upload(heldSight, false));
@@ -513,13 +570,16 @@ namespace Shooter.Presentation.Rig
                     var localData = weaponLod == 0 ? heldData : MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, 0);
                     var licensedProp = LicensedProps.ForMeshKey(source.MeshKey);
                     MeshData iconData = localData;
+                    LicensedPropMesh? licensedArt = null;
                     if (licensedProp != null)
                     {
-                        // ADR-152: a licensed model (the RGD-5) draws the prop in every hand and in flight, with its own
-                        // pinned textures, and traces the HUD and kill-feed icon in profile.
-                        var art = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
+                        // ADR-152/153: a licensed model draws the weapon in every hand, dropped and in flight, with its own
+                        // pinned textures, and traces the HUD and kill-feed icon. A gun brings its own magazine and cycle part.
+                        var art = licensedArt = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
                         set.Held = set.Local = art.Mesh;
                         licensedPropPalettes[art.Mesh] = art.Materials;
+                        if (art.Magazine != null) { set.Magazine = art.Magazine; licensedPropPalettes[art.Magazine] = art.MagazineMaterials!; }
+                        if (art.Cycle != null) { set.Cycle = art.Cycle; licensedPropPalettes[art.Cycle] = art.CycleMaterials!; }
                         iconData = art.Silhouette;
                     }
                     else
@@ -528,21 +588,50 @@ namespace Shooter.Presentation.Rig
                         set.Local = weaponLod == 0 ? set.Held : Own(Upload(localData, false));
                     }
                     var silhouetteParts = new List<MeshData> { iconData };
-                    var magazine = MapVisualClosure.DecodeWeaponMagazine(visuals, source.MeshKey);
-                    if (magazine != null) { set.Magazine = Own(Upload(magazine, false)); silhouetteParts.Add(magazine); }
-                    var cycle = MapVisualClosure.DecodeWeaponCycle(visuals, source.MeshKey);
-                    if (cycle != null) { set.Cycle = Own(Upload(cycle, false)); silhouetteParts.Add(cycle); }
+                    MeshData? cycle = null;
+                    if (licensedArt == null)
+                    {
+                        var magazine = MapVisualClosure.DecodeWeaponMagazine(visuals, source.MeshKey);
+                        if (magazine != null) { set.Magazine = Own(Upload(magazine, false)); silhouetteParts.Add(magazine); }
+                        cycle = MapVisualClosure.DecodeWeaponCycle(visuals, source.MeshKey);
+                        if (cycle != null) { set.Cycle = Own(Upload(cycle, false)); silhouetteParts.Add(cycle); }
+                    }
                     // ADR-107: a gun's icon includes its factory sight, decoded straight from the package.
                     foreach (var row in WeaponVisualProfiles.All)
                     {
                         if (row.MeshAssetKey != source.MeshKey || !WeaponSightChoices.TryGet(row.DefinitionId, out var factory)) continue;
                         string? sightKey = factory.MeshKeyFor(factory.Default);
-                        if (sightKey != null) silhouetteParts.Add(MapVisualClosure.DecodeWeaponLod(visuals, sightKey, 0));
+                        if (sightKey != null)
+                        {
+                            var sightSource = WeaponMeshCatalog.Require(sightKey);
+                            var licensedSightModel = LicensedSightArt(sightSource.Sight);
+                            var sightData = licensedSightModel != null
+                                ? Shifted(licensedSightModel.Body, ProceduralRail(sightSource.MountKind!))
+                                : MapVisualClosure.DecodeWeaponLod(visuals, sightKey, 0);
+                            // ADR-153: on a licensed gun the factory sight sits on the licensed rail.
+                            if (licensedProp?.Rail is Float3 rail) sightData = Shifted(sightData, V(rail) - ProceduralRail(factory.MountKind));
+                            silhouetteParts.Add(sightData);
+                        }
                         break;
                     }
                     // ADR-085: HUD weapon icons are traced from these same packaged LOD0 meshes.
                     silhouettes.Add(new WeaponSilhouetteSource(source.MeshKey, WeaponSilhouetteSource.SpanFor(source.MeshKey), silhouetteParts));
-                    if (source.Recipe != null) { var sockets = WeaponGeometry.Sockets(source.Recipe); set.SightSocket = FindSocket(sockets, "sight-eye"); set.MuzzleSocket = FindSocket(sockets, "muzzle"); set.SupportSocket = FindSocket(sockets, "left-hand-grip"); set.HasSupportSocket = true; (set.SupportAxis, set.SupportRadius) = AuthoredHandGrip.MeasureHandguard(localData, set.SupportSocket, cycle); set.TriggerSocket = FindSocket(sockets, "right-hand-grip"); set.HasTriggerSocket = true; (set.TriggerGripTop, set.TriggerGripUp, set.TriggerGripRadius) = AuthoredHandGrip.MeasurePistolGrip(localData, set.TriggerSocket);  }
+                    if (licensedProp != null && licensedProp.IsGun && licensedArt != null)
+                    {
+                        // ADR-153: the licensed gun's own points replace the recipe's sockets: the trigger hand keeps the
+                        // recipe grip (the model is placed so its pistol grip sits there), the rest come from the definition.
+                        var trigger = source.Recipe != null ? FindSocket(WeaponGeometry.Sockets(source.Recipe), "right-hand-grip") : default;
+                        set.Licensed = true;
+                        set.SightSocket = licensedProp.SightEye!.Value; set.MuzzleSocket = licensedArt.Muzzle;
+                        set.SupportSocket = licensedProp.Support!.Value; set.HasSupportSocket = true;
+                        (set.SupportAxis, set.SupportRadius) = AuthoredHandGrip.MeasureHandguard(licensedArt.Body, set.SupportSocket, licensedArt.CycleData);
+                        set.TriggerSocket = trigger; set.HasTriggerSocket = true;
+                        (set.TriggerGripTop, set.TriggerGripUp, set.TriggerGripRadius) = AuthoredHandGrip.MeasurePistolGrip(licensedArt.Body, set.TriggerSocket);
+                        foreach (var row in WeaponVisualProfiles.All)
+                            if (row.MeshAssetKey == source.MeshKey && WeaponSightChoices.TryGet(row.DefinitionId, out var mount) && licensedProp.Rail is Float3 r)
+                            { set.RailOffset = V(r) - ProceduralRail(mount.MountKind); break; }
+                    }
+                    else if (source.Recipe != null) { var sockets = WeaponGeometry.Sockets(source.Recipe); set.SightSocket = FindSocket(sockets, "sight-eye"); set.MuzzleSocket = FindSocket(sockets, "muzzle"); set.SupportSocket = FindSocket(sockets, "left-hand-grip"); set.HasSupportSocket = true; (set.SupportAxis, set.SupportRadius) = AuthoredHandGrip.MeasureHandguard(localData, set.SupportSocket, cycle); set.TriggerSocket = FindSocket(sockets, "right-hand-grip"); set.HasTriggerSocket = true; (set.TriggerGripTop, set.TriggerGripUp, set.TriggerGripRadius) = AuthoredHandGrip.MeasurePistolGrip(localData, set.TriggerSocket);  }
                     weaponMeshes[source.MeshKey] = set;
                     foreach (var part in new[] { set.Held, set.Local, set.Magazine, set.Cycle })
                         if (part != null) weaponMeshKeys[part] = source.MeshKey;
@@ -1663,14 +1752,15 @@ namespace Shooter.Presentation.Rig
             var profile = WeaponVisualProfiles.Resolve(weaponId, slot);
             var meshDefinition=WeaponMeshCatalog.Require(profile.MeshAssetKey);
             // ADR-107: the head solves onto the mounted sight's line, not the bare rail.
+            bool licensedGun = weaponMeshes.TryGetValue(profile.MeshAssetKey, out var heldSet) && heldSet.Licensed;
             if(meshDefinition.Recipe!=null)avatar.Motion.SetVisualWeapon(meshDefinition.Recipe,
-                WeaponSightChoices.TryGet(profile.DefinitionId,out _)?SightEyeFor(profile,avatar.Sight):(Float3?)null);
+                licensedGun||WeaponSightChoices.TryGet(profile.DefinitionId,out _)?SightEyeFor(profile,avatar.Sight):(Float3?)null);
             if (avatar.SightFilter != null && avatar.SightPart != null)
             {
                 avatar.SightFilter.sharedMesh = slot == ProductAuthorityActionView.RifleSlot ? SightMeshFor(profile.DefinitionId, avatar.Sight, false) : null;
                 if (avatar.SightRenderer != null) avatar.SightRenderer.sharedMaterials = WeaponPalette(avatar.SightFilter.sharedMesh);
                 avatar.SightPart.gameObject.SetActive(avatar.SightFilter.sharedMesh != null);
-                avatar.SightPart.localPosition = Vector3.zero;
+                avatar.SightPart.localPosition = licensedGun ? heldSet!.RailOffset : Vector3.zero;
             }
             avatar.Weapon.name = WeaponDisplayName(profile, false);
             avatar.WeaponFilter.sharedMesh = HeldMeshForProfile(profile);
@@ -1906,6 +1996,14 @@ namespace Shooter.Presentation.Rig
             return child.gameObject.AddComponent<MeshFilter>();
         }
 
+        /// <summary>ADR-153: a copy of <paramref name="data"/> moved by <paramref name="offset"/> (icon trace of a sight on a licensed rail).</summary>
+        private static MeshData Shifted(MeshData data, Vector3 offset)
+        {
+            var positions = new Float3[data.Positions.Count];
+            for (int i = 0; i < positions.Length; i++) { var p = data.Positions[i]; positions[i] = new Float3(p.X + offset.x, p.Y + offset.y, p.Z + offset.z); }
+            return new MeshData(positions, data.Normals, data.Tangents, data.Uv, data.Indices, data.Submeshes);
+        }
+
         private static Float3 FindSocket(FrozenList<WeaponSocket> sockets, string id)
         {
             for (int i = 0; i < sockets.Count; i++)
@@ -2031,6 +2129,8 @@ namespace Shooter.Presentation.Rig
             public MeshFilter Filter = null!;
             public MeshRenderer Renderer = null!;
             public MeshFilter SightFilter = null!;
+            /// <summary>ADR-153: the gun's magazine, a part of its own (the held mesh leaves it out).</summary>
+            public MeshFilter MagazineFilter = null!;
             public Transform SightPart = null!;
         }
 
@@ -2063,6 +2163,12 @@ namespace Shooter.Presentation.Rig
                     visual.SightFilter.sharedMesh = sightMesh;
                     visual.SightPart.GetComponent<MeshRenderer>().sharedMaterials = WeaponPalette(sightMesh);
                     visual.SightPart.gameObject.SetActive(sightMesh != null);
+                    var dropSet = MeshSetForProfile(profile);
+                    visual.SightPart.localPosition = dropSet != null && dropSet.Licensed ? dropSet.RailOffset : Vector3.zero;
+                    var magazine = FirstPersonWeaponMechanics.HasMagazinePart(profile) ? dropSet?.Magazine : null;
+                    visual.MagazineFilter.sharedMesh = magazine;
+                    visual.MagazineFilter.GetComponent<MeshRenderer>().sharedMaterials = WeaponPalette(magazine);
+                    visual.MagazineFilter.gameObject.SetActive(magazine != null);
                     visual.Id = view.Id;
                     // Lying on its side; the yaw varies by drop so several guns never stack identically.
                     float yaw = (view.Id * 137.5f) % 360f;
@@ -2089,8 +2195,10 @@ namespace Shooter.Presentation.Rig
             var filter = root.gameObject.AddComponent<MeshFilter>();
             var sightFilter = CreateWeaponChild(root, "Dropped sight", out var sightPart);
             sightPart.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            var magazineFilter = CreateWeaponChild(root, "Dropped magazine", out var magazinePart);
+            magazinePart.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             root.gameObject.SetActive(false);
-            return new DroppedWeaponVisual { Root = root, Filter = filter, Renderer = renderer, SightFilter = sightFilter, SightPart = sightPart };
+            return new DroppedWeaponVisual { Root = root, Filter = filter, Renderer = renderer, SightFilter = sightFilter, SightPart = sightPart, MagazineFilter = magazineFilter };
         }
 
         private void ClearDroppedWeapons()

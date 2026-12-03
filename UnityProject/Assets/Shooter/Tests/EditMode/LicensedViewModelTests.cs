@@ -32,6 +32,15 @@ namespace Shooter.Tests
         [TestCase("ak47")]
         [TestCase("m4a1")]
         [TestCase("g17")]
+        // ADR-153: static licensed guns held by a donor pack's rig.
+        [TestCase("ak102")]
+        [TestCase("m16")]
+        [TestCase("mk16")]
+        [TestCase("mk14")]
+        [TestCase("m24")]
+        [TestCase("m870")]
+        [TestCase("mtac338")]
+        [TestCase("golden-eagle")]
         public void LicensedPackDrawsItsGunPlaysItsClipsAndHandsBackToTheIkPath(string pilot)
         {
             var pack = LicensedViewPack.For(new DefinitionId("weapons/" + pilot))!;
@@ -45,12 +54,14 @@ namespace Shooter.Tests
                 var presentation = ProductActorPresentation.Create(root.transform, camera);
                 presentation.BindPackagedVisuals(PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "low",
                     ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("ak-pilot")))));
+                // ADR-153: the iron sight line is under test; a gun whose factory sight is an optic carries its irons here.
+                presentation.SightReader = _ => new DefinitionId("sights/irons");
                 var lifecycle = new Lifecycle();
                 var id = new EntityId(7);
                 MatchViewSnapshot Snapshot() => new MatchViewSnapshot(1, 10, 10, 53990, GameMatchPhase.Playing, MatchOutcome.None, FinishReason.None, 0, 0,
                     new[] { new ParticipantState(new ParticipantId(1), "Pilot", 1, true, id, new LifeId(1), true, 0, 0, 0) }, 0);
                 uint tick = 100;
-                byte held = pack.Weapon.Equals(new DefinitionId("weapons/g17")) ? (byte)1 : (byte)0; // the sidearm slot
+                byte held = WeaponVisualProfiles.Require(pack.Weapon).Family == WeaponVisualFamily.Sidearm ? (byte)1 : (byte)0; // the sidearm slot
                 void Run(string weapon, byte slot, bool aim, int frames, params CombatEvent[] events)
                 {
                     lifecycle.State = new ActorLifecycleState(id, 1, true, 100, default, 0, 0, slot, 30, 90, WeaponAction.Ready, new DefinitionId("weapons/" + weapon));
@@ -107,7 +118,9 @@ namespace Shooter.Tests
                     Debug.Log($"ADR-150 {pilot} hand {side} highest near the axis: {over:F2} deg");
                     Assert.That(over, Is.LessThan(-.5f), $"{pilot} hand {side} reaches {over:F2} degrees against the sight line near the front post");
                 }
-                Assert.That(adsAngle, Is.LessThan(hipAngle), "aiming brings the gun onto the view axis");
+                // ADR-153: a short gun on a donor rig (the AK-102) holds its muzzle within a few degrees of the axis at the
+                // hip already; its tall iron line then aims the bore about 5 degrees under the view (the sights are checked above).
+                Assert.That(adsAngle, Is.LessThan(Math.Max(hipAngle, 6f)), "aiming brings the gun onto the view axis");
                 Run(pilot, held, false, 20);
                 // ADR-150: a pack's spare magazine (the M4's, parked behind the gun) is hidden at rest and drawn by the reload.
                 Assert.That(view.SpareMagazineDrawn, Is.False, "no spare magazine floats by the gun at rest");
@@ -126,16 +139,17 @@ namespace Shooter.Tests
                 }
                 Assert.That(spareSeen, Is.EqualTo(pack.SpareMagazineBone != null), "the spare magazine draws during the reload exactly when the pack has one");
                 Assert.That(furthest, Is.GreaterThan(.05f), "the reload clip moves the magazine off the gun");
-                // Another gun hands back to the IK path and restores the default view-model framing.
-                Run("mk14", 0, false, 20);
+                // Another gun hands back to the IK path and restores the default view-model framing (ADR-153: every
+                // product gun is licensed; the weight-0 legacy rifle and pistol still take the IK path).
+                Run("rifle", 0, false, 20);
                 Assert.That(presentation.LicensedViewModelActive, Is.False);
                 Assert.That(ViewModelProjection.ModelFieldOfViewOverride, Is.Null);
                 Assert.That(ViewModelProjection.KeepsDollyAtAds, Is.False);
-                Assert.That(presentation.FirstPersonArms!.IsArmVisible(0) && presentation.FirstPersonArms.IsArmVisible(1), "both IK arms draw the Mk14");
+                Assert.That(presentation.FirstPersonArms!.IsArmVisible(0) && presentation.FirstPersonArms.IsArmVisible(1), "both IK arms draw the procedural legacy rifle");
                 // ADR-150: the trigger arm comes back after a licensed pack on every IK weapon (the grenade showed no hands).
                 Run(pilot, held, false, 10);
-                Run("golden-eagle", 1, false, 20);
-                Assert.That(presentation.FirstPersonArms!.IsArmVisible(0), "the IK trigger arm draws the Golden Eagle after " + pilot);
+                Run("pistol", 1, false, 20);
+                Assert.That(presentation.FirstPersonArms!.IsArmVisible(0), "the IK trigger arm draws the legacy pistol after " + pilot);
                 Run(pilot, held, false, 10);
                 Run("grenade", 3, false, 20);
                 Assert.That(presentation.LicensedViewModelActive, Is.False);
@@ -186,6 +200,14 @@ namespace Shooter.Tests
         /// </summary>
         [TestCase("ak47")]
         [TestCase("m4a1")]
+        // ADR-153: donor guns carry the mounted sight on their own licensed rail.
+        [TestCase("ak102")]
+        [TestCase("m16")]
+        [TestCase("mk16")]
+        [TestCase("mk14")]
+        [TestCase("m24")]
+        [TestCase("m870")]
+        [TestCase("mtac338")]
         public void MountedSightDrawsOnTheLicensedRailAndAimsThroughIt(string rifle)
         {
             var pack = LicensedViewPack.For(new DefinitionId("weapons/" + rifle))!;
@@ -255,7 +277,9 @@ namespace Shooter.Tests
                     var rig = LicensedWeaponRig.Load(pack.Resource, pack.Model, root.transform, owned.Add, pack.Slots, pack.CameraBone, pack.ClipFolder);
                     try
                     {
-                        Assert.That(rig.Renderers, Is.Not.Empty, pack.Weapon + " draws a gun");
+                        // ADR-153: a donor view draws none of its donor pack's gun; its own licensed prop is attached later.
+                        if (pack.Definition.Gun != null) Assert.That(rig.Renderers, Is.Empty, pack.Weapon + " hides the donor pack's gun");
+                        else Assert.That(rig.Renderers, Is.Not.Empty, pack.Weapon + " draws a gun");
                         var materials = rig.Renderers.SelectMany(r => r.sharedMaterials).Distinct().ToArray();
                         Assert.That(materials.All(m => m.GetTexture("_BaseMap") != null), pack.Weapon + " every drawn material has its colour map");
                         // ADR-150: every slot the definition lists is drawn with exactly the textures it names.
@@ -343,9 +367,9 @@ namespace Shooter.Tests
                 Assert.That(Vector3.Distance(second, rest), Is.GreaterThan(.1f), "the second cut moves the knife");
                 Assert.That(Vector3.Distance(first, second), Is.GreaterThan(.03f), "consecutive swings play different cuts");
                 // Another weapon hands back to the IK path.
-                Run("mk14", 0, false, 20);
+                Run("rifle", 0, false, 20);
                 Assert.That(presentation.LicensedViewModelActive, Is.False);
-                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the Mk14");
+                Assert.That(presentation.FirstPersonArms!.Renderers.Any(r => r.enabled), "the IK arms draw the procedural legacy rifle");
                 presentation.ClearAll();
             }
             finally

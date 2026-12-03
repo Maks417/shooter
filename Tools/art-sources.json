@@ -103,6 +103,87 @@
       "license": "CC-BY-4.0",
       "attribution": "\"RGD-5 GRENADE\" by Trip (https://sketchfab.com/Triptonic), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-152 grenade prop: Sketchfab's converted GLB download with 1K textures (rgd-5_grenade.glb, 4,165,552 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. One static mesh (3,764 triangles) with one material: base colour, normal and a metallic-roughness map (the occlusion slot points at the same image, whose red channel repeats the roughness, so it is not used as occlusion). The 4K download (57.8 MB) was not used."
+    },
+    {
+      "id": "notcplkerry-ak102",
+      "title": "Low-Poly AK-102",
+      "author": "notcplkerry (Sketchfab @notcplkerry)",
+      "sourceUrl": "https://sketchfab.com/3d-models/low-poly-ak-102-bb1f3e1f66e24599a72192eed0de7ca8",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Low-Poly AK-102\" by notcplkerry (https://sketchfab.com/notcplkerry), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 AK-102 static gun: Sketchfab's converted GLB download (low-poly_ak-102.glb, 1,070,940 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 36 meshes (10,079 triangles) with flat-colour PBR materials and no textures; one node per part (the magazine and bolt carrier are drawn as parts, a loose casing and cartridge are not drawn). Held by the AK pack's rig (ADR-153 donor view)."
+    },
+    {
+      "id": "notcplkerry-m16a4",
+      "title": "low-poly M16A4 [remade from scratch]",
+      "author": "notcplkerry (Sketchfab @notcplkerry)",
+      "sourceUrl": "https://sketchfab.com/3d-models/low-poly-m16a4-remade-from-scratch-ccfef9f2093c46ba95e71d4a0f417c74",
+      "license": "CC-BY-4.0",
+      "attribution": "\"low-poly M16A4 [remade from scratch]\" by notcplkerry (https://sketchfab.com/notcplkerry), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 M16A4 static gun: Sketchfab's converted GLB download (low-poly_m16a4_remade_from_scratch.glb, 1,583,416 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 48 meshes (14,846 triangles), flat-colour PBR materials, no textures; the chambered M855 round is not drawn. Held by the M4 pack's rig."
+    },
+    {
+      "id": "du1701-scar-l",
+      "title": "low-poly FN SCAR L",
+      "author": "D_U (Sketchfab @DU1701)",
+      "sourceUrl": "https://sketchfab.com/3d-models/low-poly-fn-scar-l-0206ca31c26d40d58678130e8414dcf5",
+      "license": "CC-BY-4.0",
+      "attribution": "\"low-poly FN SCAR L\" by D_U (https://sketchfab.com/DU1701), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 Mk 16 (SCAR-L) static gun: Sketchfab's converted GLB download (low-poly_fn_scar_l.glb, 1,738,760 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 22,442 triangles, flat-colour PBR materials, no textures; the display cartridge, case and second (loose) magazine are not drawn. Held by the M4 pack's rig."
+    },
+    {
+      "id": "majoroff-mk14",
+      "title": "Mk. 14 EBR Low Poly Model",
+      "author": "Majoroff (Sketchfab @Naskavetz)",
+      "sourceUrl": "https://sketchfab.com/3d-models/mk-14-ebr-low-poly-model-f047c22bd9ee451d986ace9ba5bcaa0d",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Mk. 14 EBR Low Poly Model\" by Majoroff (https://sketchfab.com/Naskavetz), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 Mk 14 EBR static gun: Sketchfab's converted GLB download (mk._14_ebr_low_poly_model.glb, 351,160 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. One merged mesh (3,908 triangles) with one 256 px colour texture; the magazine is cut out by a weapon-space box. Held by the M4 pack's rig."
+    },
+    {
+      "id": "wonky-m24",
+      "title": "Sniper Rifle M24",
+      "author": "Wonky (Sketchfab @karpenkoilya2003)",
+      "sourceUrl": "https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Sniper Rifle M24\" by Wonky (https://sketchfab.com/karpenkoilya2003), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 M24 static gun: Sketchfab's converted GLB download at 2K (sniper_rifle_m24.glb, 5,881,800 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 36,783 triangles with 2K colour, metallic-roughness and normal maps; its own scope (node Cylinder) is not drawn because the game's mounted sights replace it, and the bolt (Body.001) is the cycle part. Held by the AK pack's rig."
+    },
+    {
+      "id": "abr-ammo-v-m870",
+      "title": "Remington M870",
+      "author": "abr-AMMO-v (Sketchfab @abr-AMMO-v)",
+      "sourceUrl": "https://sketchfab.com/3d-models/remington-m870-8d9d974ec5c34832a5d288e7966b3ec9",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Remington M870\" by abr-AMMO-v (https://sketchfab.com/abr-AMMO-v), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 M870 static gun: the FBX (source/remingtonM870_mesh_ams.fbx, renamed m870.fbx, content unchanged, dated 2023-02-05 like the model's publication) and its 4K base colour, normal, metallic and roughness maps (remingtonM8705_low_ams_DefaultMaterial_Bas|Nor|Met|Rou.png, renamed m870_BaseColor|Normal|Metallic|Roughness.png, content unchanged; imported at 2048 px) from the owner's Sketchfab download remington-m870.zip (2026-12-03). 3,593 triangles in one material slot (remington_material); the pump (handguard_low) is the cycle part. No third-party or game-rip markers. Held by the AK pack's rig."
+    },
+    {
+      "id": "elizion-deagle",
+      "title": "Desert Eagle",
+      "author": "ELIZION (Sketchfab @ELIZION)",
+      "sourceUrl": "https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Desert Eagle\" by ELIZION (https://sketchfab.com/ELIZION), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 Golden Eagle static gun: Sketchfab's converted GLB download at 1K (desert_eagle.glb, 11,502,692 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 13,279 triangles in four PBR materials (slide, frame, magazine, round), one node per part: the slide group is the cycle part, the magazine nodes the magazine, and the loose case and bullet are not drawn. Gold is a finish tint on the slide and frame materials. Held by the pistol pack's rig."
+    },
+    {
+      "id": "3dyaroslav2-orsis-t5000",
+      "title": "ORSIS T-5000",
+      "author": "3DYAROSLAV2 (Sketchfab @3DYAROSLAV2)",
+      "sourceUrl": "https://sketchfab.com/3d-models/orsis-t-5000-df65f8e441ae4adabaa9eae4096660fd",
+      "license": "CC-BY-4.0",
+      "attribution": "\"ORSIS T-5000\" by 3DYAROSLAV2 (https://sketchfab.com/3DYAROSLAV2), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 Orsis T-5000M (weapon id weapons/mtac338) static gun: Sketchfab's converted GLB download at 1K (orsis_t-5000.glb, 8,212,136 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 24,152 triangles in four PBR materials; the magazine is cut out by a weapon-space box. Held by the AK pack's rig."
+    },
+    {
+      "id": "3dyaroslav2-leupold-vx6",
+      "title": "LEUPOLD VX-6 SIGHT & VORTEX CANTIELIVER 30mm",
+      "author": "3DYAROSLAV2 (Sketchfab @3DYAROSLAV2)",
+      "sourceUrl": "https://sketchfab.com/3d-models/leupold-vx-6-sight-vortex-cantieliver-30mm-041dc567a599473a96feed32f95b92cb",
+      "license": "CC-BY-4.0",
+      "attribution": "\"LEUPOLD VX-6 SIGHT & VORTEX CANTIELIVER 30mm\" by 3DYAROSLAV2 (https://sketchfab.com/3DYAROSLAV2), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-153 rifle scope: Sketchfab's converted GLB download at 1K (leupold_vx-6_sight__vortex_cantieliver_30mm.glb, 8,077,348 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 11,769 triangles in two PBR materials (scope and cantilever mount)."
     }
   ],
   "files": [
@@ -297,6 +378,41 @@
       "pack": "quaternius-umm"
     },
     {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/3dyaroslav2-leupold-vx6/Resources/WeaponArt/leupold-vx6/leupold_vx-6_sight__vortex_cantieliver_30mm.glb",
+      "sha256": "df6b4b31da4f95a6e4ecc20d45ffff652eb7f826f3538392f3254a14bec37251",
+      "pack": "3dyaroslav2-leupold-vx6"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/3dyaroslav2-orsis-t5000/Resources/WeaponArt/orsis/orsis_t-5000.glb",
+      "sha256": "8e89b6b74653fdb3b04ece440389f51b89d4593e37accbf34cb117bc3b340e8a",
+      "pack": "3dyaroslav2-orsis-t5000"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870_BaseColor.png",
+      "sha256": "97a2c8bf24ea2cf3ec6a34e44144e51980c05b0cacf859896603012c63e15e4f",
+      "pack": "abr-ammo-v-m870"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870_Metallic.png",
+      "sha256": "2d3338449a0b8d42c15d96f21224d339c70bdc2cd8a646e2beef9307b8339277",
+      "pack": "abr-ammo-v-m870"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870_Normal.png",
+      "sha256": "87af8356512996f2dc6605aa184faa039ebc04d8f62dd123959a693a5b6e7b07",
+      "pack": "abr-ammo-v-m870"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870_Roughness.png",
+      "sha256": "e11886025175217bf8bccd1314434fd8e5d5da0fabf6e01b889198a5f4d430bd",
+      "pack": "abr-ammo-v-m870"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870.fbx",
+      "sha256": "2b44db7fa67726847edfb35e83b0c5ab91c82591b42060f55a0df5cc6cb923e8",
+      "pack": "abr-ammo-v-m870"
+    },
+    {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Color.jpg",
       "sha256": "4e0e8652610853900104071d08bc0b25c833bf5ad2f5512d1b8bb4657b7af424",
       "pack": "ambientcg-weapon-metals"
@@ -365,6 +481,11 @@
       "path": "UnityProject/Assets/Shooter/Art/Weapons/djmaesen-knife/Resources/WeaponArt/knife-pilot/knifeRoughness.png",
       "sha256": "9f3d01a0569b2fab4785dfc481208859241253de261b204349ba2bbca71ab6e1",
       "pack": "djmaesen-knife"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/du1701-scar-l/Resources/WeaponArt/scar-l/low-poly_fn_scar_l.glb",
+      "sha256": "9d75807e25061c1c70711375adf2732938e6ffb6ddef2c03f32aae96dbb4c203",
+      "pack": "du1701-scar-l"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/duquecd7-fps-ak47/Resources/WeaponArt/ak47-pilot/animations/RIG_UE5_Comando_AK__Run.fbx",
@@ -547,9 +668,34 @@
       "pack": "duquecd7-fps-pistol"
     },
     {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/elizion-deagle/Resources/WeaponArt/deagle/desert_eagle.glb",
+      "sha256": "87b22c44a9b58d0a3aaee72232480de35008d95534f11ad84c8ae9a2cf4f9063",
+      "pack": "elizion-deagle"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/majoroff-mk14/Resources/WeaponArt/mk14/mk._14_ebr_low_poly_model.glb",
+      "sha256": "f2f5c5f09de4ef1124856909696cc4dac4940fc2859f512a005b3c324047a229",
+      "pack": "majoroff-mk14"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/notcplkerry-ak102/Resources/WeaponArt/ak102/low-poly_ak-102.glb",
+      "sha256": "fc50962141e8be6711ac30cdf2335bae2c4c570629cff3e51350b97a238b888a",
+      "pack": "notcplkerry-ak102"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/notcplkerry-m16a4/Resources/WeaponArt/m16a4/low-poly_m16a4_remade_from_scratch.glb",
+      "sha256": "5af6a17d14890aa874187d5c1553c90c2c7b00c2254e5089b57af25dd450e50c",
+      "pack": "notcplkerry-m16a4"
+    },
+    {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/trip-rgd5/Resources/WeaponArt/rgd5/rgd-5_grenade.glb",
       "sha256": "44fba949099a3d2350fcaadf2f249db5ddb2654c732bffc8a60912d04447dc48",
       "pack": "trip-rgd5"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Weapons/wonky-m24/Resources/WeaponArt/m24/sniper_rifle_m24.glb",
+      "sha256": "517da9299b0ba68f06679e9ba96fe19dfdf0883ce8e5b60a3c0e2732a7295c75",
+      "pack": "wonky-m24"
     }
   ]
 }
