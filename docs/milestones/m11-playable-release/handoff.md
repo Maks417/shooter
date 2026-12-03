@@ -2,6 +2,32 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## Delivery 0.3.33 — 2026-12-03
+
+`Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.33` on clean `3bc5a9c` PASS (`m11-playable-release/3bc5a9c…/deliver-20261203T201744470Z-4efc31fb`). It carries the ADR-152 HUD grenade icon (`c3e8d02`) and ADR-153 on top of 0.3.32.
+
+**Steps:**
+- Native content and IL2CPP Client: `m8-runtime-composition/3bc5a9c…/compile-gamecontent-20261203T201744714Z-d852dc74`, `m0-foundation/3bc5a9c…/build-client-20261203T201826588Z-37198271`.
+- Smoke PASS (`smoke-client-20261203T202312979Z-8849171b`). Shader warm-up: Depot Yard 5 materials in 52.8 ms, Oil Depot 4 in 48.7 ms, Training Compound 4 in 101.1 ms.
+- Package PASS (`package-20261203T202359931Z-245c1ace`). Its `LICENSES.txt` lists every pinned pack, including the eight ADR-153 guns and the Leupold scope.
+- Installer `Shooter-Setup-0.3.33.exe`: 205,126,533 bytes (170,381,428 for 0.3.32), SHA-256 `2af6b1a6949c43350efea42ce761abf47e48096f95c2b06869b0576d7c169be6`, workspace clean (`installer-20261203T202407157Z-c0fe72fe`). It is copied with its report to `Artifacts/deliveries/`.
+
+**Published:** GitHub pre-release `v0.3.33` (tag on `3bc5a9c`) with the installer and its `.sha256`. The site and README point at it. The release notes credit every CC-BY pack and keep the DuqueCD7 upstream credit under known issues. They list the borrowed animations (magazine-style reloads on the bolt-action rifles and the shotgun) and the procedural red dot as known issues.
+
+**Tests on the delivered source (`3bc5a9c`):**
+- Unity EditMode 171/171 (`tests-editmode-20261203T202640135Z-81a8a4ab`), PlayMode 39/39 (`tests-playmode-20261203T203413381Z-c0bf1095`).
+- Pure `Test-All.ps1` PASS (`test-all-20261203T202639304Z-75203cca`); docs and provenance PASS.
+- The earlier runs cited in the ADR-153 record were on the uncommitted tree and were pruned when these superseded them.
+
+**Pending / NotClaimed:**
+- an install and upgrade over 0.3.32;
+- owner review in play of every licensed gun and the scopes, in first and third person;
+- GPU time at Low with up to 29 bots carrying licensed guns;
+- a real-client play log at High showing no match-start freeze (ADR-151);
+- the upstream credit of the DuqueCD7 gun meshes;
+- the TDM-5v5 Low benchmark;
+- REL01–REL06.
+
 ## ADR-153 licensed arsenal — 2026-12-03
 
 The owner asked for every weapon to use licensed models with the AK's JUST hands. They downloaded the art into a local folder; the models in use are listed with their pins in [ADR-153](../../decisions.md#adr-153--accepted-licensed-arsenal-static-guns-held-by-donor-packs). Developed on top of `c3e8d02`.
@@ -15,7 +41,7 @@ The owner asked for every weapon to use licensed models with the AK's JUST hands
 - The M-TAC 338 is labelled Orsis T-5000M.
 - From the captures: the Deagle sits 2.5 cm lower so the G17 rig's trigger finger reaches its trigger, and its gold is toned down. From EditMode: the Mk 14's iron line is 1.5 cm higher so the M4 rig's support hand stays below it at ADS.
 
-**Results (on the tree committed as the ADR-153 commit; pruned when superseded):**
+**Results (uncommitted tree, committed as `3bc5a9c`; pruned by the runs on the delivered source, see [Delivery 0.3.33](#delivery-0333--2026-12-03)):**
 - Pure `Test-All.ps1` PASS (`test-all-20261203T195613735Z-f72e1d90`).
 - Unity EditMode 171/171 (`tests-editmode-20261203T200701325Z-10d05f19`), PlayMode 39/39 (`tests-playmode-20261203T201357404Z-2d7613fe`). The first EditMode run failed 1 of 171 (the Mk 14 support hand 1.0° over the sight line), fixed by the higher Mk 14 line (−1.68°).
 - `Test-SourceProvenance.ps1` PASS (1,682 asset entries).
