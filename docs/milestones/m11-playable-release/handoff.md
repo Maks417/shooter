@@ -2,6 +2,31 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## Delivery 0.3.32 — 2026-12-03
+
+`Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.32` on clean `b3bdd3e` PASS (`m11-playable-release/b3bdd3e…/deliver-20261203T095305109Z-9c92937b`). It carries ADR-150 to ADR-152 on top of 0.3.31: the `fix/play-log-0331` branch (ADR-151) was merged into `main` with ADR-150 and ADR-152 at the owner's request.
+
+**Steps:**
+- Native content and IL2CPP Client: `m8-runtime-composition/b3bdd3e…/compile-gamecontent-20261203T095305353Z-99cba166`, `m0-foundation/b3bdd3e…/build-client-20261203T095339827Z-81cbb671`.
+- Smoke PASS (`smoke-client-20261203T095933725Z-4895d615`). Each map logs its ADR-151 `shader-warmup` phase: Depot Yard 5 materials in 68.0 ms, Oil Depot 4 in 50.7 ms, Training Compound 4 in 124.0 ms.
+- Package PASS (`package-20261203T100018592Z-ee46ca76`). Its `LICENSES.txt` lists every pinned pack, including Trip's CC-BY RGD-5.
+- Installer `Shooter-Setup-0.3.32.exe`: 170,381,428 bytes, SHA-256 `fa09d2ea83013464695c78a1623ed641a21e580d0ba2a006a1b7f880d0b36f19`, workspace clean (`installer-20261203T100025843Z-cd5264ad`). It is copied with its report to `Artifacts/deliveries/`.
+
+**Published:** GitHub pre-release `v0.3.32` (tag on `b3bdd3e`) with the installer and its `.sha256`. The site and README point at it. The release notes credit every CC-BY pack, including the RGD-5, and keep the DuqueCD7 upstream credit under known issues. They describe the ADR-151 freeze and hitch fixes as not yet confirmed by a real play log.
+
+**Tests on the delivered source (`b3bdd3e`):**
+- Unity EditMode 154/154 (`tests-editmode-20261203T094341499Z-ba85508d`), PlayMode 39/39 (`tests-playmode-20261203T095023586Z-31b314fe`).
+- Pure `Test-All.ps1` PASS (`test-all-20261203T094340448Z-cf7f5e48`); docs, fixtures, contract lock, asmdef graph and provenance PASS.
+- The earlier runs cited in the ADR-150 and ADR-152 records were on the uncommitted tree and were pruned when these superseded them.
+
+**Pending / NotClaimed:**
+- an install and upgrade over 0.3.31;
+- a real-client play log at High showing no match-start freeze (ADR-151);
+- owner review in play of the aimed sights, mounted optics, Golden Eagle gold and RGD-5;
+- the upstream credit of the DuqueCD7 gun meshes;
+- the TDM-5v5 Low benchmark;
+- REL01–REL06.
+
 ## ADR-152 licensed RGD-5 grenade — 2026-12-03
 
 The owner downloaded Trip's CC-BY 4.0 "RGD-5 GRENADE" from Sketchfab to replace the procedural grenade. Recorded in [ADR-152](../../decisions.md#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model). The source sits on top of the uncommitted ADR-150 work, on `0030b46`.
@@ -23,6 +48,7 @@ The owner downloaded Trip's CC-BY 4.0 "RGD-5 GRENADE" from Sketchfab to replace 
 - `Test-All.ps1`: 4 pure suites PASS (`test-all-20261203T092346049Z-08bb1d0b`; Simulation 814 including the 3 new `LicensedPropTests`).
 - EditMode 154/154 PASS (`tests-editmode-20261203T092347051Z-255f4d65`), including the 4 new `LicensedPropTests` and `FirstPersonHandlingTests`.
 - PlayMode 39/39 PASS (`tests-playmode-20261203T093030791Z-cb36e93c`).
+- These three runs were on the uncommitted tree and were pruned by the runs on the delivered source; see [Delivery 0.3.32](#delivery-0332--2026-12-03).
 - `test_generate_weapon_catalog.py` 44 tests, `test_set_weapon_view_pose.py`, generator `--check`, `Test-SourceProvenance.ps1` (after the PlayMode lane, which leaves a transient init scene while it runs), fixtures, contract lock and asmdef graph: all PASS.
 - No client build, smoke or installer.
 
