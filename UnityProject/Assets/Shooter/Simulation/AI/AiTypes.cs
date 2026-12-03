@@ -188,6 +188,9 @@ namespace Shooter.Simulation.AI
         public int CoverReleases;
         public int OrphanReleases;
         public int StuckEvents;
+        /// <summary>Diagnostics: feet of the first <see cref="MaxStuckSites"/> stuck events, so play logs name the spots.</summary>
+        public readonly System.Collections.Generic.List<Float3> StuckSites = new System.Collections.Generic.List<Float3>(MaxStuckSites);
+        public const int MaxStuckSites = 512;
         public int DeferredSenses;
         public int MaxPathQueue;
         public int SenseOpportunitiesThisTick;

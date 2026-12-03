@@ -156,6 +156,9 @@ namespace Shooter.Simulation.Tests.AI
             }
             Assert.True(bot.NeedsRelocation);
             Assert.True(bot.StuckFailures >= 3);
+            // Play logs name the spot: every stuck event records the feet it happened at.
+            Assert.Equal(ai.Counters.StuckEvents, ai.Counters.StuckSites.Count);
+            Assert.All(ai.Counters.StuckSites, site => Assert.Equal(new Float3(0, 0, 0), site));
             var pending = new List<EntityId>();
             Assert.Equal(1, ai.CollectRelocationRequests(pending));
             Assert.Equal(new EntityId(1), pending[0]);

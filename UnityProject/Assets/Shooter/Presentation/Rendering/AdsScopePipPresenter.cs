@@ -61,6 +61,9 @@ namespace Shooter.Presentation.Rendering
         /// <summary>True while the optical lens camera renders this frame (diagnostics/tests).</summary>
         public bool LensCameraActive => lensCamera != null && lensCamera.enabled;
 
+        /// <summary>True while the gameplay camera renders into the PiP target (scoped ADS), with or without the lens camera.</summary>
+        public bool PipActive => strength > 0.01f;
+
         private void OnEnable()
         {
             if (!subscribed)

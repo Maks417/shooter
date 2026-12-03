@@ -59,7 +59,7 @@ Bots plan behind the frozen `ITeamBotPlanner` seam ([combat AI](ai.md)). Their r
 - **Real state.** Bots read real health, ammo and reload state. A blackboard refill is never a reload.
 - **Commands.** Command sequences persist for each life.
 
-**Navigation.** Native NavMesh packages are installed face-up (`UnityNavMeshBakeCodec.BuildUpFacingTriangleIndices`). Product composition enables `CompoundMapRuntime.AllowPackagedPathFallback`, so a sample miss or native failure falls back to the packaged graph, capped at 120 corners. Counters (`Nav*`) and a `SHOOTER_AI_SUMMARY` line every 300 ticks go to Player.log.
+**Navigation.** Native NavMesh packages are installed face-up (`UnityNavMeshBakeCodec.BuildUpFacingTriangleIndices`). Product composition enables `CompoundMapRuntime.AllowPackagedPathFallback`, so a sample miss or native failure falls back to the packaged graph, capped at 120 corners. Counters (`Nav*`) and a `SHOOTER_AI_SUMMARY` line every 300 ticks go to Player.log; at the end of each match `SHOOTER_AI_STUCK_SITES` lists the busiest 4 m cells where bots got stuck (`AiCounters.StuckSites`, ADR-151).
 
 ## HUD and results data
 

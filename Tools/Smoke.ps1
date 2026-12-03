@@ -52,12 +52,13 @@ try {
                 '-shooterMapCache',$cache,'-shooterToolchainLock',(Join-Path (Get-ShooterRoot) 'toolchain-lock.json'))
             Invoke-ShooterProcess -Executable $player -ProcessArguments $mapArguments -WorkingDirectory (Split-Path -Parent $player) -LogPath (Join-Path $mapOut 'process.log') -TimeoutSeconds $MapTimeoutSeconds
             if (!(Test-Path -LiteralPath $mapLog -PathType Leaf)) { throw "Player produced no map smoke log for $mapId." }
-            $complete = $false; $navLines = @(); $environmentLines = @()
+            $complete = $false; $navLines = @(); $environmentLines = @(); $warmupLines = @()
             foreach ($line in (Get-Content -LiteralPath $mapLog)) {
                 if ($line.Contains('SHOOTER_FAILURE')) { throw "Player reported SHOOTER_FAILURE loading $mapId." }
                 if ($line.StartsWith('SHOOTER_BENCHMARK_COMPLETE ')) { $complete = $true }
                 if ($line.StartsWith("SHOOTER_LOAD_PHASE phase=navmesh-install map=$mapId ")) { $navLines += $line }
                 if ($line.StartsWith("SHOOTER_MAP_ENVIRONMENT map=$mapId ")) { $environmentLines += $line }
+                if ($line.StartsWith("SHOOTER_LOAD_PHASE phase=shader-warmup map=$mapId ")) { $warmupLines += $line }
             }
             if (!$complete) { throw "Map smoke for $mapId did not complete its diagnostic run." }
             if (!$navLines.Count) { throw "Map smoke for $mapId has no NavMesh install line." }
@@ -71,7 +72,10 @@ try {
             foreach ($line in $environmentLines) {
                 if ($line -cnotmatch ('^SHOOTER_MAP_ENVIRONMENT map=' + [regex]::Escape($mapId) + ' sky=licensed surfaces=licensed probes=[1-9][0-9]* realtimeProbes=on fog=Linear$')) { throw "Map $mapId environment is not the product setup: $line" }
             }
-            $mapReports += [ordered]@{ mapId = $mapId; workload = $maps[$mapId]; navInstallMs = $navMs; navSource = $(if ($requirePrebuilt) { 'prebuilt' } else { 'any' }) }
+            # ADR-151: the map's shader programs are built at load, not on the first playing frame.
+            if ($warmupLines.Count -ne 1 -or $warmupLines[0] -cnotmatch ('^SHOOTER_LOAD_PHASE phase=shader-warmup map=' + [regex]::Escape($mapId) + ' materials=([1-9][0-9]*) ms=([0-9]+(\.[0-9]+)?)$')) { throw "Map $mapId has no single shader warm-up line with materials." }
+            $warmup = [ordered]@{ materials = [int]$Matches[1]; ms = [double]$Matches[2] }
+            $mapReports += [ordered]@{ mapId = $mapId; workload = $maps[$mapId]; navInstallMs = $navMs; navSource = $(if ($requirePrebuilt) { 'prebuilt' } else { 'any' }); shaderWarmup = $warmup }
         }
         $run.Report['mapCacheRoot'] = $cache
         $run.Report['requirePrebuiltNav'] = $requirePrebuilt

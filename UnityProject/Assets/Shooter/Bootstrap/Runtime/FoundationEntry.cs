@@ -332,10 +332,46 @@ namespace Shooter.Bootstrap
             LastStepAllocatedBytes = before < 0 ? -1 : AllocationMeter.ThreadBytes - before;
             LastStepMilliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
             if (!IsServer && !diagnosticMode && tick % AiSummaryIntervalTicks == 0 && tick != 0) LogAiSummary(tick);
+            if (!IsServer && !diagnosticMode && productSession != null && productSession.Phase == GameMatchPhase.Finished
+                && !ReferenceEquals(stuckSitesLoggedFor, productSession))
+            {
+                stuckSitesLoggedFor = productSession;
+                LogStuckSites();
+            }
             StepCompleted?.Invoke(tick, LastStepMilliseconds, LastStepAllocatedBytes);
         }
 
         private const uint AiSummaryIntervalTicks = 300;
+        private object stuckSitesLoggedFor;
+
+        /// <summary>
+        /// Once per finished match: where bots got stuck, as the busiest 4 m cells (x,z of the cell centre and the count),
+        /// so a play log points at the map spots to fix rather than only a total.
+        /// </summary>
+        private void LogStuckSites()
+        {
+            var ai = productSession?.BotCounters;
+            if (ai == null) return;
+            const float cell = 4f;
+            var counts = new System.Collections.Generic.Dictionary<(int, int), int>();
+            foreach (var site in ai.StuckSites)
+            {
+                var key = ((int)Math.Floor(site.X / cell), (int)Math.Floor(site.Z / cell));
+                counts.TryGetValue(key, out int n);
+                counts[key] = n + 1;
+            }
+            var top = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<(int, int), int>>(counts);
+            top.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : a.Key.CompareTo(b.Key));
+            var text = new System.Text.StringBuilder("SHOOTER_AI_STUCK_SITES session=" + productSession.AuthoritySessionId
+                + " events=" + ai.StuckEvents + " recorded=" + ai.StuckSites.Count + " cells=" + counts.Count + " top=");
+            for (int i = 0; i < top.Count && i < 8; i++)
+            {
+                if (i > 0) text.Append(';');
+                text.Append(((top[i].Key.Item1 + 0.5f) * cell).ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(((top[i].Key.Item2 + 0.5f) * cell).ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append('x').Append(top[i].Value);
+            }
+            Debug.Log(text.ToString());
+        }
 
         private void LogAiSummary(uint tick)
         {

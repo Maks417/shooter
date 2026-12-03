@@ -2,6 +2,31 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-151 0.3.31 play-log fixes — 2026-12-03
+
+The owner played three 10v10 matches on the installed 0.3.31 client (binary `4d4ab9f`; Oil Depot, Old Town, Harbour; High, 1920×1080, reference laptop) and asked for the glitches in `Player.log` to be fixed. Recorded in [ADR-151](../../decisions.md#adr-151--accepted-0331-play-log-fixes-music-decoded-at-load-shader-warm-up-gpu-attribution-and-stuck-sites); the source is on top of `0030b46`.
+
+**What the log showed** (no error or exception in 4,085 lines):
+- `SHOOTER_HITCH elapsed=0.719` right after `SHOOTER_MUSIC_PLAY cue=MatchCalm … length=345.3` (first match only), and `0.187` right after `cue=MatchTension … length=88.6`: 2.1 ms per second of music either way. The 0.3.30 log (`Player-prev.log`) has the same 0.713 s freeze.
+- Harbour, 16 s in, as the first fight started: hitches of 0.14 s and 0.20 s and a 200 ms GPU frame.
+- Old Town, about 75–95 s in: 45 hitches, frames 80–260 ms, GPU p95 143.6 ms (main thread p95 49 ms).
+- Harbour: GPU-bound for most of the match, 21–27 fps, GPU p95 about 55 ms (Oil Depot and Old Town 30–44 fps, GPU p95 about 30–35 ms).
+- Stuck events 53 / 57 / 19, failed paths 7 / 5 / 16 (Oil Depot was 79 and 18 on 0.3.30).
+- Load: 74 presentation-bind steps in about 1 s; the first step overran by 131–157 ms (loading screen only).
+
+**Checks on this source (dev machine = reference laptop; diagnostic, not acceptance):**
+- Pure `Test-All.ps1` PASS (`test-all-20261203T082727855Z-bc231612`), and the extended `BotMovementTests.Repeated_stuck_failures_request_spawn_relocation` PASS.
+- `test_smoke.ps1` 37/37 PASS, with the new missing and empty warm-up cases.
+- Fixtures, asmdef graph and contract lock PASS.
+- Unity EditMode 145/145 (`tests-editmode-20261203T081551715Z-e9c95626`) and PlayMode 39/39 (`tests-playmode-20261203T082425352Z-593e75b5`; the worktree needs the `map-packages` and `map-packages-native` caches, or 11 navigation and locomotion cases are inconclusive).
+- `Test-SourceProvenance.ps1` PASS (1538 asset entries).
+- IL2CPP client build PASS (`build-client-20261203T080430053Z-b0fd2e10`). Map-load smoke PASS with the native 0.3.31 cache (`smoke-client-20261203T081147774Z-06ed059d`): each map logs one `shader-warmup` phase, Old Town 4 materials in 160.1 ms, Harbour 5 (the water) in 68.9 ms, Oil Depot 4 in 113.2 ms, with no error or exception.
+
+**Pending:**
+- a real-client play log at High on the reference laptop showing no freeze at match start, the `music-prepare` and `shader-warmup` phases, and the new summary fields;
+- the GPU fix the new fields attribute, and map or navigation fixes at the logged stuck sites;
+- not in an installer.
+
 ## Delivery 0.3.31 — 2026-12-02
 
 `Tools/Deliver.ps1 -ForceContent -ReleaseVersion 0.3.31` on clean `4d4ab9f` PASS (`m11-playable-release/4d4ab9f…/deliver-20261202T220531858Z-bc7c01b4`). It carries ADR-131 to ADR-149 on top of 0.3.30.

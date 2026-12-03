@@ -12,7 +12,9 @@ namespace Shooter.Bootstrap
     /// <c>SHOOTER_FRAME_SUMMARY tick=... session=... seconds=... frames=... fps=... frameMs=p50/p95/max mainMs=... renderMs=...
     /// gpuMs=... slowFrames=... ticks=... ticksPerFrame=... simMs=... allocBytesPerTick=... gc0=... poses=full/culled fxSkipped=...</c>
     /// (ADR-132: the simulation step time and catch-up rate, garbage collections, and the per-frame average of soldiers
-    /// fully posed or culled and of hidden effects not stepped). Ordinary play logs can then tell CPU from GPU stalls without a benchmark run (the
+    /// fully posed or culled and of hidden effects not stepped). Then <c>scope=% smoke=visible/near plumes=...</c>: the share of
+    /// frames spent in a magnified scope (a second scene render), the smoke, dust and fire effects drawn and those within
+    /// 6 m of the eye, and the burning-wreck plumes drawn, so a GPU-bound window names its cause. Ordinary play logs can then tell CPU from GPU stalls without a benchmark run (the
     /// benchmark gate aborts on the first slow frame). Diagnostic only: it never changes the simulation or rendering.
     /// </summary>
     public sealed class FrameTimingSummary : MonoBehaviour
@@ -25,7 +27,7 @@ namespace Shooter.Bootstrap
         private bool playing;
         private ProductSessionView? view;
         private int gcAtWindowStart;
-        private long fullPoses, culledPoses, skippedFx;
+        private long fullPoses, culledPoses, skippedFx, scopeFrames, visibleSmoke, nearSmoke, visiblePlumes;
 
         public static FrameTimingSummary Attach(FoundationEntry authority)
         {
@@ -64,7 +66,12 @@ namespace Shooter.Bootstrap
             var actors = view != null ? view.Actors : null;
             if (actors != null) { fullPoses += actors.LastFullPoseCount; culledPoses += actors.LastCulledPoseCount; }
             var fx = view != null ? view.FxPresenter : null;
-            if (fx != null) skippedFx += fx.LastSkippedSimulations;
+            if (fx != null)
+            {
+                skippedFx += fx.LastSkippedSimulations;
+                visibleSmoke += fx.LastVisibleSmoke; nearSmoke += fx.LastNearSmoke; visiblePlumes += fx.LastVisiblePlumes;
+            }
+            if (view != null && view.ScopeLensActive) scopeFrames++;
 
             double main = -1, render = -1, gpu = -1;
             if (timingEnabled)
@@ -85,7 +92,10 @@ namespace Shooter.Bootstrap
             Debug.Log("SHOOTER_FRAME_SUMMARY tick=" + authority!.CompletedTicks + " session=" + session!.AuthoritySessionId + " " + window.Summary()
                 + " gc0=" + (System.GC.CollectionCount(0) - gcAtWindowStart)
                 + " poses=" + Average(fullPoses, frames) + "/" + Average(culledPoses, frames)
-                + " fxSkipped=" + Average(skippedFx, frames));
+                + " fxSkipped=" + Average(skippedFx, frames)
+                + " scope=" + Average(scopeFrames * 100, frames)
+                + " smoke=" + Average(visibleSmoke, frames) + "/" + Average(nearSmoke, frames)
+                + " plumes=" + Average(visiblePlumes, frames));
             ResetWindow();
         }
 
@@ -93,7 +103,7 @@ namespace Shooter.Bootstrap
         {
             window.Reset();
             gcAtWindowStart = System.GC.CollectionCount(0);
-            fullPoses = culledPoses = skippedFx = 0;
+            fullPoses = culledPoses = skippedFx = scopeFrames = visibleSmoke = nearSmoke = visiblePlumes = 0;
         }
 
         private static string Average(long total, int frames) => (total / (double)frames).ToString("0.0", CultureInfo.InvariantCulture);

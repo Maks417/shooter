@@ -39,7 +39,7 @@ function Invoke-ShooterProcess {
 function Save-ShooterRun($Run) { $Run.Report | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Run.Path 'run.json') }
 '@
 $ok = "SHOOTER_READY_CLIENT`nSHOOTER_SMOKE_PASS mode=Client ticks=120"
-$goodMap = "SHOOTER_LOAD_PHASE phase=navmesh-install map={map} polygons=1200 source=prebuilt ms=310.5`nSHOOTER_MAP_ENVIRONMENT map={map} sky=licensed surfaces=licensed probes=5 realtimeProbes=on fog=Linear`nSHOOTER_BENCHMARK_COMPLETE diagnostic=True frames=300 ticks=420 workload=synthetic"
+$goodMap = "SHOOTER_LOAD_PHASE phase=navmesh-install map={map} polygons=1200 source=prebuilt ms=310.5`nSHOOTER_MAP_ENVIRONMENT map={map} sky=licensed surfaces=licensed probes=5 realtimeProbes=on fog=Linear`nSHOOTER_LOAD_PHASE phase=shader-warmup map={map} materials=42 ms=180.4`nSHOOTER_BENCHMARK_COMPLETE diagnostic=True frames=300 ticks=420 workload=synthetic"
 $runtimeMap = $goodMap.Replace('source=prebuilt', 'source=runtime reason=not-shipped')
 $cases = @(
     @{ name='client-minimum'; target='Client'; log="SHOOTER_READY_CLIENT`nSHOOTER_SMOKE_PASS mode=Client ticks=60`n"; pass=$true },
@@ -75,6 +75,9 @@ $cases = @(
     @{ name='maps-numeric-sky'; target='Client'; log=$ok; maps='nav'; overrideMap='oil-depot'; overrideLog=$goodMap.Replace('sky=licensed','sky=numeric'); pass=$false },
     @{ name='maps-missing-environment'; target='Client'; log=$ok; maps='nav'; overrideMap='oil-depot'; overrideLog=($goodMap -split "`n" | Where-Object { $_ -notlike 'SHOOTER_MAP_ENVIRONMENT*' }) -join "`n"; pass=$false },
     @{ name='maps-missing-nav'; target='Client'; log=$ok; maps='nav'; overrideMap='depot-yard'; overrideLog=($goodMap -split "`n" | Where-Object { $_ -notlike 'SHOOTER_LOAD_PHASE*' }) -join "`n"; pass=$false },
+    # ADR-151 shader warm-up at load.
+    @{ name='maps-missing-warmup'; target='Client'; log=$ok; maps='nav'; overrideMap='depot-yard'; overrideLog=($goodMap -split "`n" | Where-Object { $_ -notlike '*phase=shader-warmup*' }) -join "`n"; pass=$false },
+    @{ name='maps-empty-warmup'; target='Client'; log=$ok; maps='nav'; overrideMap='oil-depot'; overrideLog=$goodMap.Replace('materials=42','materials=0'); pass=$false },
     @{ name='maps-incomplete'; target='Client'; log=$ok; maps='nav'; overrideMap='training-compound'; overrideLog=($goodMap -split "`n" | Where-Object { $_ -notlike 'SHOOTER_BENCHMARK_COMPLETE*' }) -join "`n"; pass=$false },
     @{ name='maps-failure'; target='Client'; log=$ok; maps='nav'; overrideMap='depot-yard'; overrideLog=$goodMap + "`nSHOOTER_FAILURE: synthetic"; pass=$false },
     @{ name='maps-server-target'; target='Server'; log="SHOOTER_READY_SERVER`nSHOOTER_SMOKE_PASS mode=Server ticks=120"; maps='nav'; pass=$false }
