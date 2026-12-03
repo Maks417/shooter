@@ -163,6 +163,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-148](#adr-148--accepted-licensed-first-person-g17-from-duquecd7s-pistol-pack) | Accepted | licensed first-person G17 from DuqueCD7's pistol pack | extends ADR-147 to the sidearm slot; first-person G17 only |
 | [ADR-149](#adr-149--accepted-licensed-first-person-knife-from-djmaesens-animated-knife) | Accepted | licensed first-person knife from DJMaesen's animated knife | extends ADR-147/148 to the knife slot; first-person knife only |
 | [ADR-150](#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins) | Accepted | aimed sight lines, licensed weapons as data and weapon skins | amends ADR-145/147/148 ADS and ADR-102 gold; extends ADR-077 definitions |
+| [ADR-151](#adr-151--accepted-0331-play-log-fixes-music-decoded-at-load-shader-warm-up-gpu-attribution-and-stuck-sites) | Accepted | 0.3.31 play-log fixes: music decoded at load, shader warm-up, GPU attribution and stuck sites | presentation, bootstrap diagnostics and AI counters; no authority or content change |
 | [ADR-152](#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model) | Accepted | licensed RGD-5 grenade prop from Trip's model | replaces the ADR-111 grenade mesh where it is drawn; extends ADR-144 .glb import and ADR-150 definitions |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
@@ -3042,6 +3043,37 @@ Rollback:
 - **Skins:** remove the Golden Eagle's `visual.skin` (back to the numeric gold tint).
 
 Regression tests: `LicensedViewModelTests`, `WeaponSkinTests`, `LicensedViewDefinitionTests`, `Tools/test_generate_weapon_catalog.py`, `Tools/test_set_weapon_view_pose.py`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-150-sights-licensed-data-and-skins--2026-12-03).
+
+## ADR-151 — Accepted: 0.3.31 play-log fixes: music decoded at load, shader warm-up, GPU attribution and stuck sites
+
+Date 2026-12-03. **Context.** The owner played three 10v10 matches on the installed 0.3.31 client (Oil Depot, Old Town, Harbour; High, 1920×1080, reference laptop) and asked for every glitch in the log to be fixed. The log has no error or exception. It shows:
+- **A 0.72 s freeze at the first match start and 0.19 s when the tension music starts.** Each follows a `SHOOTER_MUSIC_PLAY` line, and both cost the same 2.1 ms per second of music (345 s and 88.6 s tracks): runtime OGG clips come back `DecompressOnLoad` and decode on the main thread on the frame they first play. Only the first match after launch pays (clips stay resident). The 0.3.30 log has the same 0.71 s freeze.
+- **First-sight hitches.** Harbour stalled 0.14 s and 0.20 s (a 200 ms GPU frame) 16 s in, as the first fight started; the first match stalled 0.1 s in its first two seconds. Nothing builds shader programs before play, so the first look at the Harbour water (its own shader, ADR-141) and the first muzzle-flash point light (it switches every lit material to its additional-lights variant) compile in a playing frame.
+- **GPU-bound stretches the log cannot attribute.** Old Town had 12 s of 80–260 ms frames (GPU p95 143 ms against about 33 ms, main thread normal), and Harbour ran GPU-bound at 21–27 fps for most of the match (GPU p95 about 55 ms against about 30 ms on the other maps). Candidates are a magnified scope (a second scene render with the tier's MSAA, shadows and post), screen-filling grenade smoke, the burning-wreck plumes and the water, but the frame summary records none of them.
+- **Stuck bots** (53, 57 and 19 stuck events; 7, 5 and 16 failed paths), with no record of where.
+
+**Decision.**
+- **Music decoded behind loading screens.** `UnityMusicOutput.Prepare(cue)` loads and decodes a cue ahead of use, one per frame. The menu theme is prepared when the music output is created (behind the boot loading screen). The match tracks and the three stingers are prepared at the end of the map bind (`ProductSessionView.PrepareMatchMusicAsync`), which waits at most 10 s and logs `SHOOTER_LOAD_PHASE phase=music-prepare ready=0|1 ms=...`.
+- **Shader warm-up at load.** After the map bind, `SceneShaderWarmup.Run` renders the bound map offscreen (320×180) with the gameplay camera's settings: one overview and four views from 30 m over the middle (inside the sun's shadow distance), each without and with a temporary point light, with every distinct shader and keyword combination among the session's renderer and effect materials (`AnalyticFxPresenter.CollectWarmupMaterials`) drawn on a quad in front of the lens. The camera, light, quad and target are destroyed afterwards. Logged as `SHOOTER_LOAD_PHASE phase=shader-warmup materials=... ms=...`.
+- **GPU attribution in the frame summary.** `SHOOTER_FRAME_SUMMARY` gains `scope=` (percent of frames with the scope lens camera on), `smoke=visible/near` (smoke, dust and fire effects drawn, and those within 6 m of the eye) and `plumes=` (burning-wreck plumes drawn), averaged per frame. A GPU-bound window in the next log names its cause; the fix follows from that evidence rather than a guess.
+- **Stuck sites.** `AiCounters.StuckSites` keeps the feet of the first 512 stuck events per match, and at the end of each match `FoundationEntry` logs `SHOOTER_AI_STUCK_SITES session=... events=... recorded=... cells=... top=x,zxN;...`, the eight busiest 4 m cells.
+
+**Not changed.** Scope rendering, effect budgets, the water shader and the navigation data stay as they are until the attribution above names the cost. No authority, timing, content or contract change.
+
+**Tests.** `BotMovementTests.Repeated_stuck_failures_request_spawn_relocation` checks that every stuck event records its site.
+
+**Consequences.**
+- Map loading takes longer by the music decode (about 0.8 s on the first match after launch) and the warm-up renders.
+- Up to about 130 MB of decoded music stays resident, as before.
+- Pending:
+  - a client build and a real-client play log showing no freeze at match start, the new load phases and summary fields;
+  - the GPU fix for the stretches the new fields attribute;
+  - map or navigation fixes at the logged stuck sites;
+  - not in an installer.
+
+Rollback: remove the `PrepareMatchMusicAsync` and `WarmUpShaders` calls from `ProductSessionView.BindVerifiedMapAsync` and the `Prepare(MusicCue.MenuTheme)` call from `UnityMusicOutput.Initialize`; the diagnostics are log-only.
+
+Regression tests: `BotMovementTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-151-0331-play-log-fixes--2026-12-03).
 
 ## ADR-152 — Accepted: licensed RGD-5 grenade prop from Trip's model
 

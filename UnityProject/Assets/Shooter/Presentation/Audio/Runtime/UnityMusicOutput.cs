@@ -37,6 +37,8 @@ namespace Shooter.Presentation.Audio
         private float channelGain = 0.6f;
         private bool cueStarted;
         private bool warned;
+        // Cues to decode ahead of use (a loading screen), one per frame, so starting them never stalls a playing frame.
+        private readonly List<MusicCue> preparing = new List<MusicCue>();
 
         public MusicCue PlayingCue => playingCue;
         public bool HasManifest => manifest != null;
@@ -72,6 +74,8 @@ namespace Shooter.Presentation.Audio
                 if (manifest == null) Warn("SHOOTER_MUSIC_MISSING manifest.json absent in " + resolved);
                 else if (problems.Count > 0) Warn("SHOOTER_MUSIC_SKIPPED " + string.Join("; ", problems));
                 else Debug.Log("SHOOTER_MUSIC bank=" + manifest.BankId + " tracks=" + manifest.Tracks.Count);
+                // Created behind the boot loading screen: decode the menu theme there, not on the menu's first frames.
+                Prepare(MusicCue.MenuTheme);
             }
             catch (Exception ex)
             {
@@ -79,6 +83,22 @@ namespace Shooter.Presentation.Audio
                 Warn("SHOOTER_MUSIC_INVALID " + ex.Message);
             }
         }
+
+        /// <summary>
+        /// Decode a cue's audio now instead of on the frame it first plays. Runtime OGG clips come back
+        /// DecompressOnLoad, and the decode runs on the main thread at about 2 ms per second of music (the 345 s
+        /// match track stalled the first match start for 0.72 s in the 0.3.31 play log), so callers prepare cues
+        /// while a loading screen is up.
+        /// </summary>
+        public void Prepare(MusicCue cue)
+        {
+            if (cue == MusicCue.None || manifest == null || !manifest.TryGet(cue, out _)) return;
+            BeginLoad(cue);
+            if (!preparing.Contains(cue)) preparing.Add(cue);
+        }
+
+        /// <summary>True once every prepared cue is decoded (or has failed and will be silent).</summary>
+        public bool PrepareComplete => preparing.Count == 0;
 
         /// <summary>Master × music from user settings; 0 mutes.</summary>
         public void SetChannelGain(float gain) => channelGain = Mathf.Clamp01(gain);
@@ -101,6 +121,7 @@ namespace Shooter.Presentation.Audio
         {
             if (a == null || b == null || active == null) return;
             float dt = Time.unscaledDeltaTime;
+            PrepareStep();
 
             if (playingCue != wantedCue)
             {
@@ -149,6 +170,25 @@ namespace Shooter.Presentation.Audio
             ApplyLoopRegion(active);
 
             if (cueStarted && !active.loop && !active.isPlaying && Application.isFocused) CurrentCueEnded = true;
+        }
+
+        /// <summary>Decode at most one prepared cue per frame; drop cues that are resident, silent or failed.</summary>
+        private void PrepareStep()
+        {
+            while (preparing.Count > 0)
+            {
+                var cue = preparing[0];
+                if (!TryGetClip(cue, out var clip)) return; // file read still in flight
+                if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                {
+                    clip.LoadAudioData();
+                    if (clip.loadState == AudioDataLoadState.Loading) return; // finishes on a later frame
+                    preparing.RemoveAt(0);
+                    return;
+                }
+                if (clip != null && clip.loadState == AudioDataLoadState.Loading) return;
+                preparing.RemoveAt(0);
+            }
         }
 
         private void ApplyLoopRegion(AudioSource source)

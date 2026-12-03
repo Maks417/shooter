@@ -139,6 +139,8 @@ namespace Shooter.Presentation.Session
         public ProductActorPresentation? Actors => actors;
         /// <summary>Diagnostics only (frame summaries): the combat effects presenter.</summary>
         public AnalyticFxPresenter? FxPresenter => analyticFxPresenter;
+        /// <summary>Diagnostics: true while a magnified scope renders the scene through the PiP target and its lens camera.</summary>
+        public bool ScopeLensActive => scopePip != null && scopePip.PipActive && scopePip.LensCameraActive;
 
         private WeaponHandlingScale localHandlingScale;
 
@@ -278,6 +280,7 @@ namespace Shooter.Presentation.Session
         {
             presentationBindEpoch++;
             foreach(var step in BindVerifiedMapSteps(boxes,metadataBytes,mapId,visuals)) { }
+            WarmUpShadersAndLog(mapId);
         }
         private IEnumerable<int> BindVerifiedMapSteps(IReadOnlyList<CollisionBox> boxes,byte[]? metadataBytes,string mapId,PackagedVisualPayloads visuals)
         {
@@ -348,12 +351,56 @@ namespace Shooter.Presentation.Session
                 }
                 cancel.ThrowIfCancellationRequested();
                 Debug.Log("SHOOTER_LOAD_PHASE phase=presentation-bind map="+mapId+" steps="+step+" ms="+mainThreadMs.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture));
+                await PrepareMatchMusicAsync(cancel);
+                if(epoch!=presentationBindEpoch)throw new System.OperationCanceledException();
+                WarmUpShadersAndLog(mapId);
             }
             catch
             {
                 if(epoch==presentationBindEpoch)ClearPresentation();
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Decode the match music while the loading screen is up (0.3.31: the 345 s calm track decoded on the first
+        /// match frame and stalled it 0.72 s). Bounded: a slow or failed file never holds the match back past 10 s.
+        /// </summary>
+        private async System.Threading.Tasks.Task PrepareMatchMusicAsync(System.Threading.CancellationToken cancel)
+        {
+            if(musicOutput==null)return;
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            musicOutput.Prepare(MusicCue.MatchCalm);musicOutput.Prepare(MusicCue.MatchTension);
+            musicOutput.Prepare(MusicCue.VictoryStinger);musicOutput.Prepare(MusicCue.DefeatStinger);musicOutput.Prepare(MusicCue.DrawStinger);
+            while(!musicOutput.PrepareComplete&&clock.Elapsed.TotalSeconds<10)
+            {
+                cancel.ThrowIfCancellationRequested();
+                await System.Threading.Tasks.Task.Yield();
+            }
+            Debug.Log("SHOOTER_LOAD_PHASE phase=music-prepare ready="+(musicOutput.PrepareComplete?1:0)+" ms="+clock.Elapsed.TotalMilliseconds.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        private void WarmUpShadersAndLog(string? mapId)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            int warmed=WarmUpShaders();
+            Debug.Log("SHOOTER_LOAD_PHASE phase=shader-warmup map="+mapId+" materials="+warmed+" ms="+clock.Elapsed.TotalMilliseconds.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Build the bound map's, actors' and effects' shader programs before the first playing frame.</summary>
+        private int WarmUpShaders()
+        {
+            if(camera==null||mapView==null)return 0;
+            var materials=new List<Material?>();
+            Shooter.Presentation.Rendering.SceneShaderWarmup.CollectRendererMaterials(transform,materials);
+            analyticFxPresenter?.CollectWarmupMaterials(materials);
+            var bounds=new Bounds(mapView.transform.position,Vector3.zero);bool any=false;
+            foreach(var renderer in mapView.GetComponentsInChildren<Renderer>())
+            {
+                if(!any){bounds=renderer.bounds;any=true;}else bounds.Encapsulate(renderer.bounds);
+            }
+            if(!any)return 0;
+            return Shooter.Presentation.Rendering.SceneShaderWarmup.Run(camera,bounds,Shooter.Presentation.Rendering.SceneShaderWarmup.Distinct(materials));
         }
 
         public void ClearPresentation()

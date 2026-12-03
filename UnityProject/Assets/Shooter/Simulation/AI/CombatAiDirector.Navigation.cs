@@ -257,6 +257,7 @@ namespace Shooter.Simulation.AI
             }
             if (board.StuckTicks < StuckTicksThreshold) return;
             counters.StuckEvents++;
+            if (counters.StuckSites.Count < AiCounters.MaxStuckSites) counters.StuckSites.Add(board.Feet);
             board.StuckTicks = 0;
             board.StuckFailures++;
             if (board.PathTicket.HasValue)

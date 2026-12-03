@@ -99,7 +99,7 @@ A missing audio device logs a recoverable warning, and play continues.
 
 During play the music ducks by up to −6 dB under local fire or a blast within 15 m.
 
-`UnityMusicOutput` crossfades two 2D sources and keeps clips Vorbis-compressed in memory. It adds the single `AudioListener` when none exists. Music level is master × `musicVolume` (default 0.6). A missing track is silent, with one warning.
+`UnityMusicOutput` crossfades two 2D sources. Runtime OGG clips come back `DecompressOnLoad`, and the decode runs on the main thread at about 2 ms per second of music, so `UnityMusicOutput.Prepare` decodes a cue ahead of use, one per frame: the menu theme behind the boot loading screen, and the match tracks and stingers behind the map loading screen (`ProductSessionView.PrepareMatchMusicAsync`, logged as `SHOOTER_LOAD_PHASE phase=music-prepare`, ADR-151). It adds the single `AudioListener` when none exists. Music level is master × `musicVolume` (default 0.6). A missing track is silent, with one warning.
 
 ## Follow-up: placeholders
 

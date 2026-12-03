@@ -18,7 +18,7 @@ namespace Shooter.Presentation.Fx
         // ADR-126 licensed sheets, indexed by FxArtRole.
         private FxArtSheet[] artSheets=Array.Empty<FxArtSheet>();private readonly Material[] artMaterials=new Material[(int)FxArtRole.Count];
         private static readonly List<ParticleSystemVertexStream> Streams=new List<ParticleSystemVertexStream>{ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV,ParticleSystemVertexStream.UV2,ParticleSystemVertexStream.AnimBlend};
-        private readonly List<GameObject> fires=new List<GameObject>();private Light? fireLight;private Vector3[] fireAt=Array.Empty<Vector3>();
+        private readonly List<GameObject> fires=new List<GameObject>();private readonly List<ParticleSystemRenderer> plumeRenderers=new List<ParticleSystemRenderer>();private Light? fireLight;private Vector3[] fireAt=Array.Empty<Vector3>();
         private static readonly Color FireLight=new Color(1f,.62f,.32f);
         // ADR-106: up to four short-lived point lights so muzzle flashes and explosions light their surroundings (Balanced/High).
         private readonly Light[] flashLights=new Light[4];private readonly int[] flashSlots=new int[4];
@@ -109,6 +109,11 @@ namespace Shooter.Presentation.Fx
         public bool CullHiddenSimulation{get;set;}
         /// <summary>Diagnostics: live slots not stepped in the last Sync.</summary>
         public int LastSkippedSimulations{get;private set;}
+        /// <summary>Diagnostics: smoke, dust and fire slots drawn last frame, and how many of them within 6 m of the camera (screen-filling).</summary>
+        public int LastVisibleSmoke{get;private set;}
+        public int LastNearSmoke{get;private set;}
+        /// <summary>Diagnostics: burning-wreck smoke plumes drawn last frame.</summary>
+        public int LastVisiblePlumes{get;private set;}
         public void Sync(bool suppressMuzzleFlash=false)
         {
             if(pool==null||!bound)return;
@@ -118,7 +123,7 @@ namespace Shooter.Presentation.Fx
                 tier=quality;foreach(var material in materials)material.SetFloat("_SoftParticles",quality>0?1:0);foreach(var material in artMaterials)material.SetFloat("_SoftParticles",quality>0?1:0);
                 for(int f=0;f<fires.Count;f++)fires[f].SetActive(f<AmbientFireAnchors.Budget(quality));
             }
-            int skipped=0;
+            int skipped=0,smoke=0,near=0;var eye=Camera.main!=null?Camera.main.transform.position:Vector3.zero;
             for(int i=0;i<systems.Length;i++)
             {
                 var fx=pool.Get(i);var ps=systems[i];
@@ -141,11 +146,19 @@ namespace Shooter.Presentation.Fx
                     else{ps.Simulate(fx.Age-simulatedAge[i],false,false,false);simulatedAge[i]=fx.Age;}
                 }
                 active[i]=true;age[i]=fx.Age;kind[i]=fx.Kind;
+                if(IsFillHeavy(fx.Kind)&&renderers[i].isVisible)
+                {
+                    smoke++;
+                    if((new Vector3(fx.Position.X,fx.Position.Y,fx.Position.Z)-eye).sqrMagnitude<36f)near++;
+                }
             }
-            LastSkippedSimulations=skipped;
+            LastSkippedSimulations=skipped;LastVisibleSmoke=smoke;LastNearSmoke=near;
+            int plumes=0;foreach(var plume in plumeRenderers)if(plume!=null&&plume.gameObject.activeInHierarchy&&plume.isVisible)plumes++;
+            LastVisiblePlumes=plumes;
             SyncFlashLights();
             SyncFireLight(suppressMuzzleFlash);
         }
+        private static bool IsFillHeavy(FxKind kind)=>kind==FxKind.SmokeProxy||kind==FxKind.Dust||kind==FxKind.DustRing||kind==FxKind.Fireball||kind==FxKind.FirePuff;
         private static bool IsBlastLayer(in FxInstance fx)=>AnalyticFxPool.IsBlast(fx.Kind)||fx.Variant==AnalyticFxPool.BlastVariant&&(fx.Kind==FxKind.SmokeProxy||fx.Kind==FxKind.Debris);
         /// <summary>Gunfire, surface impacts and ambient proxies (pre-ADR-111 look).</summary>
         private void EmitCombat(int i,in FxInstance fx,ParticleSystem ps)
@@ -337,7 +350,7 @@ namespace Shooter.Presentation.Fx
                     var velocity=plume.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;velocity.x=new ParticleSystem.MinMaxCurve(.35f);velocity.y=new ParticleSystem.MinMaxCurve(1.1f);velocity.z=new ParticleSystem.MinMaxCurve(.15f);
                     var size=plume.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1,Curve(0,.6f,.5f,1.5f,1,2.2f));
                     var color=plume.colorOverLifetime;color.enabled=true;color.color=Ramp(new[]{Color.white,Color.white},new[]{0f,1f},new[]{0f,.8f,.55f,0f},new[]{0f,.12f,.6f,1f});
-                    plume.GetComponent<ParticleSystemRenderer>().sortingFudge=2f;
+                    plume.GetComponent<ParticleSystemRenderer>().sortingFudge=2f;plumeRenderers.Add(plume.GetComponent<ParticleSystemRenderer>());
                 }
                 flame.Play(true);plume.Play(true);
                 root.SetActive(f<AmbientFireAnchors.Budget(quality));fires.Add(root);
@@ -379,9 +392,11 @@ namespace Shooter.Presentation.Fx
             fireLight.intensity=steady?2.2f:2.4f*(.8f+.2f*Mathf.PerlinNoise(Time.time*6f,nearest*3.1f));
             fireLight.enabled=true;
         }
-        private void RemoveFires(){foreach(var root in fires)if(root!=null){if(Application.isPlaying)Destroy(root);else DestroyImmediate(root);}fires.Clear();fireAt=Array.Empty<Vector3>();if(fireLight!=null)fireLight.enabled=false;}
+        private void RemoveFires(){foreach(var root in fires)if(root!=null){if(Application.isPlaying)Destroy(root);else DestroyImmediate(root);}fires.Clear();plumeRenderers.Clear();fireAt=Array.Empty<Vector3>();if(fireLight!=null)fireLight.enabled=false;}
         /// <summary>Burning wrecks built for the bound map (Low shows only the first <see cref="AmbientFireAnchors.MaxFiresLow"/>).</summary>
         public int AmbientFireCount=>fires.Count;
+        /// <summary>Every bound effect material (pooled renderers only take theirs when an effect fires), for the load-time shader warm-up.</summary>
+        public void CollectWarmupMaterials(List<Material?> into){foreach(var m in materials)into.Add(m);into.Add(ringMaterial);foreach(var m in artMaterials)into.Add(m);}
         public void ClearVisuals(){for(int i=0;i<systems.Length;i++){if(systems[i]!=null)systems[i].Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);active[i]=false;}}
         private void ReleaseMaterials(){RemoveFires();foreach(var value in owned)if(value!=null){if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}owned.Clear();bound=false;}
         private void OnDestroy(){ClearVisuals();ReleaseMaterials();}
