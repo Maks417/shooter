@@ -60,6 +60,56 @@
         0.1889,
         0.1888
       ]
+    },
+    {
+      "role": "brick",
+      "set": "Bricks097",
+      "tileMeters": 2.1,
+      "tileMetersV": 1.05,
+      "smoothness": 0.7,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.2537,
+        0.1686,
+        0.1055
+      ]
+    },
+    {
+      "role": "plaster",
+      "set": "PaintedPlaster017",
+      "tileMeters": 3.0,
+      "tileMetersV": 1.5,
+      "smoothness": 0.7,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.5147,
+        0.5192,
+        0.4957
+      ]
+    },
+    {
+      "role": "steel",
+      "set": "CorrugatedSteel007A",
+      "tileMeters": 2.0,
+      "smoothness": 0.8,
+      "metalnessMap": true,
+      "meanLinear": [
+        0.2092,
+        0.4023,
+        0.4738
+      ]
+    },
+    {
+      "role": "rooftile",
+      "set": "RoofingTiles012A",
+      "tileMeters": 2.9,
+      "smoothness": 0.7,
+      "metalnessMap": false,
+      "meanLinear": [
+        0.3815,
+        0.1179,
+        0.0621
+      ]
     }
   ],
   "skies": [

@@ -15,7 +15,7 @@ namespace Shooter.Presentation.Rendering
         public const string ResourcePath = "EnvArt/env-art";
         public const int SchemaVersion = 1;
 
-        [Serializable] private sealed class SurfaceJson { public string role = "", set = ""; public float tileMeters, smoothness; public bool metalnessMap; public float[] meanLinear = Array.Empty<float>(); }
+        [Serializable] private sealed class SurfaceJson { public string role = "", set = ""; public float tileMeters, tileMetersV, smoothness; public bool metalnessMap; public float[] meanLinear = Array.Empty<float>(); }
         [Serializable] private sealed class SkyJson
         {
             public string preset = "", file = ""; public float sunU, sunElevation, exposure, sunFraction; public bool sunVisible;
@@ -36,8 +36,10 @@ namespace Shooter.Presentation.Rendering
             public Texture2D Color = null!, Normal = null!, Mask = null!;
             /// <summary>The set has a metalness map (packed into <see cref="Mask"/> red); otherwise red is 0.</summary>
             public bool Metallic;
-            /// <summary>World metres one texture repeat covers.</summary>
+            /// <summary>World metres one texture repeat covers along U.</summary>
             public float TileMeters;
+            /// <summary>ADR-157: world metres one repeat covers along V (equal to <see cref="TileMeters"/> for square sets).</summary>
+            public float TileMetersV;
             /// <summary>Smoothness scale applied to (1 - roughness map).</summary>
             public float Smoothness;
             /// <summary>Mean linear albedo of the colour map (computed when the set was pinned), for palette-preserving tints.</summary>
@@ -85,7 +87,7 @@ namespace Shooter.Presentation.Rendering
         }
 
         /// <summary>Map material roles the catalog can replace (ProductMapView names).</summary>
-        public static readonly string[] Roles = { "concrete", "trim", "cover", "ground", "asphalt" };
+        public static readonly string[] Roles = { "concrete", "trim", "cover", "ground", "asphalt", "brick", "plaster", "steel", "rooftile" };
 
         public IReadOnlyDictionary<string, Surface> Surfaces { get; private set; } = new Dictionary<string, Surface>();
         public IReadOnlyDictionary<string, Sky> Skies { get; private set; } = new Dictionary<string, Sky>();
@@ -110,12 +112,12 @@ namespace Shooter.Presentation.Rendering
             foreach (var s in data.surfaces)
             {
                 if (Array.IndexOf(Roles, s.role) < 0) throw new InvalidOperationException("Unknown environment surface role " + s.role);
-                if (!(s.tileMeters > 0f) || !(s.smoothness >= 0f && s.smoothness <= 1f) || s.meanLinear.Length != 3)
+                if (!(s.tileMeters > 0f) || s.tileMetersV < 0f || !(s.smoothness >= 0f && s.smoothness <= 1f) || s.meanLinear.Length != 3)
                     throw new InvalidOperationException("Invalid environment surface entry " + s.role);
                 string prefix = "EnvArt/" + s.set + "/" + s.set + "_1K-JPG_";
                 surfaces.Add(s.role, new Surface
                 {
-                    Role = s.role, Set = s.set, TileMeters = s.tileMeters, Smoothness = s.smoothness,
+                    Role = s.role, Set = s.set, TileMeters = s.tileMeters, TileMetersV = s.tileMetersV > 0f ? s.tileMetersV : s.tileMeters, Smoothness = s.smoothness,
                     MeanLinear = new Color(s.meanLinear[0], s.meanLinear[1], s.meanLinear[2], 1f),
                     // ADR-139: the roughness file imports as the packed Lit mask (EnvironmentArtPostprocessor).
                     Color = Texture(prefix + "Color"), Normal = Texture(prefix + "NormalGL"), Mask = Texture(prefix + "Roughness"),
