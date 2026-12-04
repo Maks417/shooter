@@ -12,8 +12,7 @@ namespace Shooter.Generation.Environment
         CementBag = 2,
         BarrelA = 3,
         BarrelB = 4,
-        /// <summary>A concrete road barrier in place of a thin cover slab.</summary>
-        Barrier = 5,
+        // 5 was a concrete barrier; ADR-158 removed it (every such slab was a window sill).
         /// <summary>A 20 ft shipping container (one per 2.6 m of a cargo-container box).</summary>
         Container = 6,
         /// <summary>A parked truck feature (placed by presentation from the package's vehicle list).</summary>
@@ -43,7 +42,7 @@ namespace Shooter.Generation.Environment
 
     /// <summary>
     /// ADR-156: block-shaped ground cover is drawn as a stack of crates, a stack of cement bags or a cluster of barrels
-    /// instead of a plain box; a thin cover slab as a concrete barrier; a cargo-container box as shipping containers. The props tile the collision box exactly (barrels stand inside it), so what a player sees
+    /// instead of a plain box; a cargo-container box as shipping containers. The props tile the collision box exactly (barrels stand inside it), so what a player sees
     /// is what stops a bullet. The choice is a pure function of the box, so the packaged solids (which omit these boxes)
     /// and the presentation (which draws the props) agree without a package field. A box that arena or Oil Depot
     /// dressing already draws keeps that dressing: the generator checks it first, and presentation reads the package's
@@ -69,8 +68,11 @@ namespace Shooter.Generation.Environment
             return Math.Abs(baseY) <= 0.05f && box.Size.Y >= 0.9f && box.Size.Y <= 1.4f && shortSide >= 1f && longSide <= 4f;
         }
 
-        /// <summary>True for a thin gameplay cover slab on the ground that a concrete barrier replaces.</summary>
-        public static bool IsBarrier(CollisionBox box)
+        /// <summary>
+        /// ADR-158: a thin gameplay cover slab on the ground. On the product maps every one is the sill under a
+        /// ground-floor window (tested), so it is drawn as part of its wall, never as a prop or a metal cover slab.
+        /// </summary>
+        public static bool IsWindowSill(CollisionBox box)
         {
             if (!box.Gameplay || box.SurfaceTag != ArenaBoxBuilder.TagCover) return false;
             float baseY = box.Center.Y - box.Size.Y * 0.5f;
@@ -79,13 +81,12 @@ namespace Shooter.Generation.Environment
         }
 
         /// <summary>True for a box that licensed props draw instead of the packaged solids.</summary>
-        public static bool Replaces(CollisionBox box) => IsBlock(box) || IsBarrier(box) || MapSolidsMesh.IsCargoContainer(box);
+        public static bool Replaces(CollisionBox box) => IsBlock(box) || MapSolidsMesh.IsCargoContainer(box);
 
         /// <summary>The prop kind of a replaced box.</summary>
         public static CoverPropKind KindFor(CollisionBox box)
         {
             if (MapSolidsMesh.IsCargoContainer(box)) return CoverPropKind.Container;
-            if (IsBarrier(box)) return CoverPropKind.Barrier;
             switch ((int)(Mix(box.StableId) & 3UL))
             {
                 case 0: return CoverPropKind.WoodenCrate;
@@ -120,10 +121,6 @@ namespace Shooter.Generation.Environment
             bool alongX = box.Size.X >= box.Size.Z;
             switch (kind)
             {
-                case CoverPropKind.Barrier:
-                    props.Add(new CoverProp(kind, box.Center, new Float3(alongX ? box.Size.Z : box.Size.X, box.Size.Y, alongX ? box.Size.X : box.Size.Z),
-                        (alongX ? 90f : 0f) + ((Mix(box.StableId) & 4UL) != 0UL ? 180f : 0f)));
-                    break;
                 case CoverPropKind.Container:
                     int count = Count(box.Size.Y, 2.6f);
                     for (int level = 0; level < count; level++)

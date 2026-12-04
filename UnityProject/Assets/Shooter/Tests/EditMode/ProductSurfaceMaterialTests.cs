@@ -126,7 +126,7 @@ namespace Shooter.Tests
             var boxes = new[]
             {
                 new CollisionBox(1001, 2001, 1, new Float3(0, 1, 0), new Float3(2, 2, 2), true),
-                // 0.8 m deep: thinner than the block cover ADR-156 draws as props, thicker than its barriers.
+                // 0.8 m deep: thinner than the block cover ADR-156 draws as props, thicker than a window sill (ADR-158).
                 new CollisionBox(1002, 2002, 2, new Float3(4, 0.6f, 0), new Float3(0.8f, 1.2f, 1.2f), true)
             };
             var root = new GameObject("Product surface apron cover");
@@ -167,8 +167,8 @@ namespace Shooter.Tests
                     ?? throw new AssertionException("No solids material named " + prefix);
                 if (mapId == "depot-yard")
                 {
-                    Assert.That(solidsMats.Length, Is.EqualTo(11), "Harbour adds the water slot (ADR-141) and all four building surfaces (ADR-157).");
-                    foreach (string surface in new[] { "Brick wall", "Painted plaster wall", "Corrugated sheet steel", "Clay roof tiles" })
+                    Assert.That(solidsMats.Length, Is.EqualTo(12), "Harbour adds the water slot (ADR-141), all four building surfaces (ADR-157) and woodwork (ADR-158).");
+                    foreach (string surface in new[] { "Brick wall", "Painted plaster wall", "Corrugated sheet steel", "Clay roof tiles", "Weathered woodwork" })
                         Assert.That(Named(surface), Is.Not.Null);
                     Assert.That(Named("Harbour water").shader.name, Is.EqualTo("Shooter/Water"));
                     Material steel = Named("Numeric cover"), blue = Named("Weathered depot blue"), oxide = Named("Weathered oxide paint");

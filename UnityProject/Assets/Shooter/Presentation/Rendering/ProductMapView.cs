@@ -185,7 +185,9 @@ namespace Shooter.Presentation.Rendering
             // ADR-156: cover drawn as licensed props has no baked box, so it gets no slab either.
             var featureDressed = new HashSet<ulong>(placedMetalCovers);
             propDrawnBoxes.Clear();
-            for (int i = 0; i < boxes.Count; i++) if (ProductMapProps.Draws(boxes[i], featureDressed)) { placedMetalCovers.Add(boxes[i].StableId); propDrawnBoxes.Add(boxes[i]); }
+            // ADR-158: a window sill is drawn as part of its wall by the packaged solids, so it gets no slab either.
+            for (int i = 0; i < boxes.Count; i++)
+                if (ProductMapProps.Draws(boxes[i], featureDressed) || CoverPropDressing.IsWindowSill(boxes[i])) { placedMetalCovers.Add(boxes[i].StableId); propDrawnBoxes.Add(boxes[i]); }
             if (metadataBytes != null && metadataBytes.Length > 0)
                 PlaceMetadataCovers(metadataBytes, coverIds, placedMetalCovers);
             PlaceCoverOverlaysFromBoxes(boxes, coverIds, placedMetalCovers);

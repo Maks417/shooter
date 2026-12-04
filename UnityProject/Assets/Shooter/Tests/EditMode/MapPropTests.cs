@@ -38,10 +38,11 @@ namespace Shooter.Tests
         }
 
         [Test]
-        public void VehiclesBarriersAndContainersFillTheirBoxes()
+        public void VehiclesAndContainersFillTheirBoxesAndWindowSillsAreNotProps()
         {
             var boxes = new List<CollisionBox>
             {
+                // ADR-158: a sill-shaped cover slab is part of its wall; no prop is drawn for it.
                 new CollisionBox(1, 1, ArenaBoxBuilder.TagCover, new Float3(3f, 0.55f, 1f), new Float3(1.6f, 1.1f, 0.4f), true),
                 new CollisionBox(2, 2, ArenaBoxBuilder.TagSolid, new Float3(-9f, 2.6f, -20f), new Float3(6f, 5.2f, 2.5f), true),
             };
@@ -56,17 +57,16 @@ namespace Shooter.Tests
             try
             {
                 var root = ProductMapProps.Build(parent.transform, boxes, new HashSet<ulong>(), vehicles, owned.Add, out int count, out int props, out _);
-                Assert.That(count, Is.EqualTo(5));
-                Assert.That(props, Is.EqualTo(6), "two stacked containers");
+                Assert.That(count, Is.EqualTo(4));
+                Assert.That(props, Is.EqualTo(5), "two stacked containers");
                 var expected = new[]
                 {
-                    new Bounds(new Vector3(3f, 0.55f, 1f), new Vector3(1.6f, 1.1f, 0.4f)),
                     new Bounds(new Vector3(-9f, 2.6f, -20f), new Vector3(6f, 5.2f, 2.5f)),
                     new Bounds(new Vector3(20f, 1.4f, 0f), new Vector3(6f, 2.8f, 2.4f)),
                     new Bounds(new Vector3(0f, 1.5f, 30f), new Vector3(2.5f, 3f, 9f)),
                     new Bounds(new Vector3(40f, 1.6f, 0f), new Vector3(9f, 3.2f, 2.6f)),
                 };
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < 4; i++)
                 {
                     var renderer = root!.transform.GetChild(i).GetComponent<MeshRenderer>();
                     var bounds = renderer.bounds;
@@ -74,8 +74,8 @@ namespace Shooter.Tests
                     Assert.That(Vector3.Distance(bounds.size, expected[i].size), Is.LessThan(0.04f), renderer.name);
                     Assert.That(renderer.sharedMaterials.Length, Is.EqualTo(renderer.GetComponent<MeshFilter>().sharedMesh.subMeshCount));
                 }
-                Assert.That(root!.transform.GetChild(3).GetComponent<MeshRenderer>().sharedMaterials.Length, Is.EqualTo(2), "the trailer has two materials");
-                Assert.That(root.transform.GetChild(4).GetComponent<MeshRenderer>().sharedMaterials.Length, Is.LessThan(12), "the tanker's same-looking materials are merged");
+                Assert.That(root!.transform.GetChild(2).GetComponent<MeshRenderer>().sharedMaterials.Length, Is.EqualTo(2), "the trailer has two materials");
+                Assert.That(root.transform.GetChild(3).GetComponent<MeshRenderer>().sharedMaterials.Length, Is.LessThan(12), "the tanker's same-looking materials are merged");
             }
             finally
             {

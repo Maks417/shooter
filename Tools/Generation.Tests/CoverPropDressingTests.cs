@@ -96,13 +96,13 @@ namespace Shooter.Generation.Tests
         }
 
         [Fact]
-        public void Thin_slabs_become_one_barrier_and_cargo_boxes_one_container_per_level()
+        public void Cargo_boxes_become_one_container_per_level_and_window_sills_are_never_props()
         {
+            // ADR-158: a thin cover slab is a window sill; it used to be drawn as a concrete barrier.
             var slab = new CollisionBox(7, 7, ArenaBoxBuilder.TagCover, new Float3(3f, 0.55f, 1f), new Float3(1.6f, 1.1f, 0.4f), true);
-            var barrier = Assert.Single(CoverPropDressing.Layout(slab));
-            Assert.Equal(CoverPropKind.Barrier, barrier.Kind);
-            Assert.Equal(0.4f, barrier.Size.X, 3); Assert.Equal(1.6f, barrier.Size.Z, 3);
-            Assert.Equal(90f, barrier.YawDegrees % 180f, 3);
+            Assert.True(CoverPropDressing.IsWindowSill(slab));
+            Assert.False(CoverPropDressing.Replaces(slab));
+            Assert.Empty(CoverPropDressing.Layout(slab));
 
             var stacked = new CollisionBox(8, 8, ArenaBoxBuilder.TagSolid, new Float3(-9.2f, 2.6f, -20.5f), new Float3(6f, 5.2f, 2.5f), true);
             Assert.True(MapSolidsMesh.IsCargoContainer(stacked));
@@ -111,14 +111,20 @@ namespace Shooter.Generation.Tests
             Assert.All(containers, c => { Assert.Equal(CoverPropKind.Container, c.Kind); Assert.Equal(2.6f, c.Size.Y, 3); Assert.Equal(6f, c.Size.Z, 3); });
             Assert.Equal(1.3f, containers[0].Center.Y, 3); Assert.Equal(3.9f, containers[1].Center.Y, 3);
 
-            int barriers = 0, cargo = 0;
+            int sills = 0, cargo = 0;
             foreach (string mapId in Maps)
-                foreach (var box in ProductMapPlanner.Generate(mapId).CollisionBoxes)
+            {
+                var plan = ProductMapPlanner.Generate(mapId);
+                foreach (var box in plan.CollisionBoxes)
                 {
-                    if (CoverPropDressing.IsBarrier(box)) barriers++;
                     if (MapSolidsMesh.IsCargoContainer(box)) cargo++;
+                    bool wallCover = box.SurfaceTag == ArenaBoxBuilder.TagCover && plan.Site!.TryGetBox(box.StableId, out var info) && info.Role == SiteRole.Wall;
+                    // The shape test presentation uses agrees with the site plan: sill-shaped cover is wall cover and nothing else is.
+                    Assert.Equal(wallCover, CoverPropDressing.IsWindowSill(box));
+                    if (wallCover) sills++;
                 }
-            Assert.True(barriers >= 20, "barriers " + barriers);
+            }
+            Assert.True(sills >= 20, "sills " + sills);
             Assert.True(cargo >= 4, "containers " + cargo);
         }
 

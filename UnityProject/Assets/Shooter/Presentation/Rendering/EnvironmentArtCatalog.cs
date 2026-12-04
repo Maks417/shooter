@@ -87,7 +87,7 @@ namespace Shooter.Presentation.Rendering
         }
 
         /// <summary>Map material roles the catalog can replace (ProductMapView names).</summary>
-        public static readonly string[] Roles = { "concrete", "trim", "cover", "ground", "asphalt", "brick", "plaster", "steel", "rooftile" };
+        public static readonly string[] Roles = { "concrete", "trim", "cover", "ground", "asphalt", "brick", "plaster", "steel", "rooftile", "wood" };
 
         public IReadOnlyDictionary<string, Surface> Surfaces { get; private set; } = new Dictionary<string, Surface>();
         public IReadOnlyDictionary<string, Sky> Skies { get; private set; } = new Dictionary<string, Sky>();

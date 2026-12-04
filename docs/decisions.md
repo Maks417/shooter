@@ -168,8 +168,9 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-153](#adr-153--accepted-licensed-arsenal-static-guns-held-by-donor-packs) | Accepted | licensed arsenal: static guns held by donor packs | replaces procedural guns where drawn; extends ADR-150 licensed views and ADR-152 licensed props |
 | [ADR-154](#adr-154--accepted-frame-cost-round-three-pose-rate-by-distance-budgeted-spawns-a-lighter-high-tier-and-depth-priming) | Accepted | frame cost round three: pose rate by distance, budgeted spawns, a lighter High tier and depth priming | extends ADR-131/132 frame cost and ADR-151 play-log fixes; changes the ADR-103/116/132 High tier values |
 | [ADR-155](#adr-155--accepted-render-scale-user-setting-game-v1-additive) | Accepted | render-scale user setting (Game-v1 additive) | extends ADR-036 settings as ADR-096 did; complements ADR-154 |
-| [ADR-156](#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers) | Accepted | licensed map props and vehicles in place of code-drawn cover, containers, trucks and trailers (amended: tankers) | fourth application of ADR-124; extends ADR-135 (environment art) and ADR-144 (.glb importer); supersedes the ADR-074 truck and trailer dressing and the ADR-103 cover slab for the boxes it draws |
+| [ADR-156](#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers) | Accepted | licensed map props and vehicles in place of code-drawn cover, containers, trucks and trailers (amended: tankers; barrier removed by ADR-158) | fourth application of ADR-124; extends ADR-135 (environment art) and ADR-144 (.glb importer); supersedes the ADR-074 truck and trailer dressing and the ADR-103 cover slab for the boxes it draws |
 | [ADR-157](#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings) | Accepted | licensed brick, plaster, sheet-steel and roof-tile surfaces on site buildings | fourth application of ADR-135 surfaces; extends the ADR-109 site dressing; no schema or lock change |
+| [ADR-158](#adr-158--accepted-door-and-window-joinery-on-site-buildings-window-sills-drawn-as-wall) | Accepted | door and window joinery on site buildings; window sills drawn as wall | extends ADR-157; removes ADR-156's barrier prop; no schema or lock change |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3272,6 +3273,8 @@ Date 2026-12-04. **Context.** Owner decision (this session): start on map art, p
 
 **Amendment, same day: tankers.** The first pass left tankers code-drawn: of the two candidates then, one's description says it is not the uploader's model and the other is an 18 m articulated rig. The owner then downloaded zairiqzairiq's "Fuel Truck" (CC-BY 4.0, 30k triangles, a rigid three-axle tanker without company marks), which now draws every tanker feature (five on Oil Depot).
 
+**Amendment by ADR-158: no barriers.** Every thin cover slab on the product maps is the sill under a ground-floor window, so the concrete barrier stood inside window openings. ADR-158 draws sills as wall again and removes the `emran-bayati-jersey-barrier` pack and the barrier rule; the text above is kept as the record of the first pass.
+
 **Tests.** Pure `CoverPropDressingTests` (which boxes are replaced, props inside the box and filling its height, stretch limit, barrier and container layouts, vehicle placement, packaged solids omit the dressing). EditMode `MapPropTests` (every model loads with the map surface material at its measured size; boxes, containers and vehicles fill their bounds). `ProductSurfaceMaterialTests` and `OilDepotDressingTests` were updated for the omitted boxes.
 
 **Consequences.**
@@ -3316,3 +3319,35 @@ Date 2026-12-04. **Context.** Owner request ("do building surfaces next") after 
 Rollback: pass `null` as the map id to `SiteDressing.Append` and remove the `BuildingSurfaces` block in `MapSolidsMesh.Build`; the slots, catalog roles and sets can stay unused or be removed with `Tools/Update-ArtSources.ps1`. No lock is involved.
 
 Regression tests: `BuildingSurfacesTests`, `EnvironmentArtTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-157-building-surfaces--2026-12-04).
+
+## ADR-158 — Accepted: door and window joinery on site buildings; window sills drawn as wall
+
+Date 2026-12-04. **Context.** Owner request ("Windows and doors") after ADR-157. Doors and windows were bare rectangular holes. Studying them showed a defect of ADR-156: its rule "a thin cover slab becomes a concrete barrier" matched only the sills under ground-floor windows (20 on the three maps; no free-standing slab exists), so a jersey barrier stood in every ground-floor window. The owner approved fixing that and removing the barrier model, and approved one more ambientCG download.
+
+**Decision.**
+- **Sills are wall.** `CoverPropDressing.IsWindowSill` (the old barrier shape test) marks the sill; `Replaces` no longer includes it. In the map-aware solids a sill takes its building's wall surface (ADR-157). Presentation places no cover slab on it and treats it as non-metal for impacts. The shape test and the site plan agree on every box of the three maps (tested), so presentation needs no new package field.
+- **Barrier removed.** The `Barrier` prop kind, its layout and the `emran-bayati-jersey-barrier` pack (CC-BY 4.0) are deleted; the release notice loses that attribution.
+- **Finding openings.** `BuildingOpenings.Find` (Generation core, pure) reads them from the boxes the plan already has: a building wall box that hangs at 1.5 m or more is a lintel, and the hole runs from the floor, or from the sill box under it, up to the lintel. Mirrored twins come for free. A hole that another box stands in (the pillar of an upper window lapping a door) gets no joinery.
+- **What is drawn**, by `BuildingOpenings.Append` in the map-aware solids only:
+  - a casing on both faces of the wall: two jambs and a head, and a sill board under windows;
+  - outdoors, a pair of leaves folded back flat against the wall beside the opening: shutters on windows of wooden-joinery buildings, door leaves on ground doors;
+  - leaves are hung only where both fit: inside the building's own facade, clear of the next opening and of every collision box.
+- **Nothing in the hole.** Every piece lies on a wall face around or beside the opening, never inside it, so the drawn opening is exactly what a player or a bullet passes through (tested). No glass and no glazing bars: windows are shot and seen through. Leaves stand 3–8 cm off the wall and have no collision.
+- **Materials.** Wooden joinery (new role `Woodwork` 13, catalog role `wood`, target linear albedo .16/.11/.07) on brick, plaster and stone buildings of Old Town and Harbour. Painted steel on sheet-steel buildings and on all of Oil Depot: casings in the cover metal, door leaves in the oxide paint, no shutters. `BuildingSurfaces.PlankBox` turns the UVs of a leaf so its boards run up.
+- **Set** (pack `ambientcg`, CC0-1.0, bytes unchanged): Planks023A, colour, OpenGL normal, roughness and occlusion; repeats every 1.0 m.
+- **No package field, no lock.** As ADR-157: submesh slots of the solids mesh only. Packages must be recompiled.
+
+**Tests.** Pure `BuildingOpeningsTests` (doors and windows on every map, each hole empty, one window per sill, no woodwork vertex inside a hole, leaves in pairs, none in the map-agnostic build, boards run up) and `CoverPropDressingTests` (sills are never props; the shape test equals the plan's wall cover). EditMode `MapPropTests`, `EnvironmentArtTests`, `ProductSurfaceMaterialTests` updated.
+
+**Consequences.**
+- Openings read as doors and windows; ground-floor windows no longer hold a road barrier.
+- Openings dressed: 58 on Old Town, 53 on Harbour, 51 on Oil Depot; leaves hung: 60, 78 and 54. Under 12,000 vertices per map.
+- Props per map fall by the sills: Harbour 29 boxes and 596k triangles, Oil Depot 21 and 463k, Old Town 20 and 400k (editor counts).
+- One more texture set and one more solids material on Old Town and Harbour. Not measured in a player build.
+- Doors whose leaves do not fit (a prop, a stair or the facade end in the way) have a casing only. Two overlapped doors on Old Town get nothing.
+- A folded-back leaf is not collision: a player can stand 5 cm inside it.
+- Pending: owner review in play.
+
+Rollback: remove the `BuildingOpenings.Append` call in `MapSolidsMesh.Build`; restoring the barrier would also need the pack back from git history. No lock is involved.
+
+Regression tests: `BuildingOpeningsTests`, `CoverPropDressingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-158-windows-and-doors--2026-12-04).
