@@ -171,7 +171,9 @@ public static class ShooterPostProcessingBuild
         settings.FindProperty("m_Settings.AOMethod").enumValueIndex = 1;
         settings.FindProperty("m_Settings.Downsample").boolValue = tier.Downsample;
         settings.FindProperty("m_Settings.AfterOpaque").boolValue = false;
-        settings.FindProperty("m_Settings.Source").enumValueIndex = 1;
+        // ADR-154: normals are rebuilt from depth (Source.Depth). DepthNormals drew every opaque a second time with
+        // the normal-mapped pass just for this effect.
+        settings.FindProperty("m_Settings.Source").enumValueIndex = 0;
         settings.FindProperty("m_Settings.Intensity").floatValue = tier.Intensity;
         settings.FindProperty("m_Settings.Radius").floatValue = tier.Radius;
         settings.FindProperty("m_Settings.DirectLightingStrength").floatValue = tier.DirectLighting;

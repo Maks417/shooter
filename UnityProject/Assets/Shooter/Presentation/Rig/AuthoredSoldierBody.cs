@@ -720,7 +720,8 @@ namespace Shooter.Presentation.Rig
             AuthoredHandGrip.SolveLimb(bones[12]!, bones[13]!, bones[14]!, rightTarget, semantic[13].position + shift, HandPose(false, rightHand, Shape.BindOffset[14]!.Value), w);
             LeftGripError = Vector3.Distance(bones[10]!.position, leftCurls != null ? supportTarget : semantic[10].position + shift);
             RightGripError = Vector3.Distance(bones[14]!.position, rightTarget);
-            CurlFingers(leftHand, rightHand, w, leftCurls);
+            // ADR-154: beyond the near LOD (15 m) the fingers keep the clip's hand; 30 world-space bone writes are skipped.
+            if (lod <= 0) CurlFingers(leftHand, rightHand, w, leftCurls);
         }
 
         /// <summary>World handguard axis point the support hand is wrapped round on the last pose (null when not on the gun).</summary>

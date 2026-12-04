@@ -86,5 +86,32 @@ Shader "Shooter/Water"
    }
    ENDHLSL
   }
+  // ADR-154: depth-only pass, so the water is in the depth prepass when depth priming is on (the forward pass then
+  // tests Equal and a surface without this pass would not draw). Same vertex position as the forward pass.
+  Pass
+  {
+   Name "DepthOnly" Tags { "LightMode"="DepthOnly" }
+   ZWrite On ColorMask R
+   HLSLPROGRAM
+   #pragma target 3.5
+   #pragma vertex DepthVert
+   #pragma fragment DepthFrag
+   #pragma multi_compile_instancing
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial)
+    half4 _DeepColor; half4 _BaseColor; float _WaveScale; float _WaveSpeed;
+   CBUFFER_END
+   struct Attributes { float3 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+   struct Varyings { float4 positionCS : SV_POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
+   Varyings DepthVert(Attributes input)
+   {
+    Varyings output = (Varyings)0;
+    UNITY_SETUP_INSTANCE_ID(input); UNITY_TRANSFER_INSTANCE_ID(input, output); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+    output.positionCS = TransformWorldToHClip(TransformObjectToWorld(input.positionOS));
+    return output;
+   }
+   half DepthFrag(Varyings input) : SV_Target { return input.positionCS.z; }
+   ENDHLSL
+  }
  }
 }

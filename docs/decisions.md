@@ -166,6 +166,8 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-151](#adr-151--accepted-0331-play-log-fixes-music-decoded-at-load-shader-warm-up-gpu-attribution-and-stuck-sites) | Accepted | 0.3.31 play-log fixes: music decoded at load, shader warm-up, GPU attribution and stuck sites | presentation, bootstrap diagnostics and AI counters; no authority or content change |
 | [ADR-152](#adr-152--accepted-licensed-rgd-5-grenade-prop-from-trips-model) | Accepted | licensed RGD-5 grenade prop from Trip's model | replaces the ADR-111 grenade mesh where it is drawn; extends ADR-144 .glb import and ADR-150 definitions |
 | [ADR-153](#adr-153--accepted-licensed-arsenal-static-guns-held-by-donor-packs) | Accepted | licensed arsenal: static guns held by donor packs | replaces procedural guns where drawn; extends ADR-150 licensed views and ADR-152 licensed props |
+| [ADR-154](#adr-154--accepted-frame-cost-round-three-pose-rate-by-distance-budgeted-spawns-a-lighter-high-tier-and-depth-priming) | Accepted | frame cost round three: pose rate by distance, budgeted spawns, a lighter High tier and depth priming | extends ADR-131/132 frame cost and ADR-151 play-log fixes; changes the ADR-103/116/132 High tier values |
+| [ADR-155](#adr-155--accepted-render-scale-user-setting-game-v1-additive) | Accepted | render-scale user setting (Game-v1 additive) | extends ADR-036 settings as ADR-096 did; complements ADR-154 |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3183,3 +3185,65 @@ Each pack is pinned with its attribution in `Tools/art-sources.json` under `Art/
 Rollback: remove a gun's `visual.licensedProp` and donor `visual.licensedView` blocks and rerun the generator; it returns to its procedural mesh.
 
 Regression tests: pure `LicensedPropTests`, `LicensedViewDefinitionTests` and `WeaponSkinTests`, `Tools/test_generate_weapon_catalog.py`, and EditMode `LicensedPropTests`, `LicensedViewModelTests`, `WeaponSkinTests`, `FirstPersonHandlingTests` and `FirstPersonHandVisibilityTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-153-licensed-arsenal--2026-12-03).
+
+## ADR-154 — Accepted: frame cost round three: pose rate by distance, budgeted spawns, a lighter High tier and depth priming
+
+Date 2026-12-04. **Context.** The owner asked for the performance gaps to be found and fixed. The two latest play logs of the installed client (10v10, High, 1920×1080, reference laptop; Harbour on 0.3.33 and Old Town on 0.3.32, by file time) show:
+- **GPU-bound at about 30 fps.** GPU p50 about 31 ms on Harbour and 26 ms on Old Town; render thread about 2 ms; simulation p95 1.3 ms per tick.
+- **Main-thread time follows the posed soldiers.** Over the 10 s windows, main-thread p50 fits 3.3 ms + 1.4 ms per fully posed soldier on Harbour (r = 0.81) and 10.4 ms + 0.9 ms on Old Town (r = 0.58). The procedural solver is not the cost: `SoldierMotion.Evaluate` measures about 3 µs per call outside Unity (.NET 10 Release, dev machine, diagnostic). The cost is the Unity side of each pose: a synchronous humanoid `PlayableGraph.Evaluate`, the semantic bone writes, four limb solves, 30 finger bones and the gear.
+- **A 0.97–1.0 s frame at every match start.** It is the first playing frame of both logs (main thread 960–977 ms) and is not logged as a hitch. ADR-151 moved the music decode behind the loading screen (`music-prepare` 948 ms), so this frame is something else: every soldier's body is built on the first `Sync` (20 at 10v10).
+- **Path goals still miss the native floor**: 636 of 3,105 paths on Old Town and 225 of 4,103 on Harbour fell back to the packaged search (ADR-131 expected almost none).
+- **High is priced for a discrete GPU**: 4× MSAA with HDR, High soft shadows (16 taps) and SSAO from a DepthNormals prepass that draws every opaque a second time.
+
+Low at 1280×720, the acceptance gate, has no play log or benchmark.
+
+**Decision.**
+- **Pose rate by distance.** `ProductActorPresentation.PoseRateByDistance` (on in the product view): a living soldier in view is posed every frame up to 25 m, every second frame to 60 m and every third beyond, staggered by entity (`PoseInterval`). A skipped frame still moves the body to its blended feet and steps its reload clock; the skipped time is added to the next pose, so clips keep their speed. Never deferred: the local player, the dying, a soldier that was hidden last frame, a soldier changing weapon slot, and every soldier while the local player aims (a magnified view brings far soldiers close).
+- **Fingers only up close.** `AuthoredSoldierBody` curls the fingers only at the near body LOD (15 m); farther hands keep the clip's hand.
+- **Budgeted body creation.** New soldier bodies are built for at most `SpawnBudgetMilliseconds` (6 ms in the product view) per frame, the local player first and at least one per frame; pooled respawns are not limited. At a match start the bodies appear over the first frames of the pre-match countdown instead of in one frame.
+- **A taller floor probe for path goals.** `UnityNavMeshBakeInstaller.TrySampleFloor` adds a third sample one agent height taller, accepted only when the floor it finds is under the point and within the same horizontal reach.
+- **A lighter High tier.** MSAA 4× → 2×, soft shadows High → Medium, and SSAO normals rebuilt from depth (`Source.Depth`) on Balanced and High. The 4096 shadow atlas, three cascades at 100 m, HDR, bloom and full-resolution SSAO stay.
+- **Depth priming without MSAA.** `ProductPostProcessing.ApplyDepthPriming` forces URP depth priming on tiers without MSAA (Low). `Shooter/Water` gains the `DepthOnly` pass it needs. `-shooterDepthPriming 0|1` overrides it so one build can be benchmarked both ways; the state is logged as `SHOOTER_DEPTH_PRIMING`.
+- **Small allocation trims.** The view's two per-frame reader closures are cached delegates; HUD numbers come from a string table.
+- **Diagnostics.** `SHOOTER_FRAME_SUMMARY poses=` is now `full/culled/deferred`.
+
+**Not changed.**
+- The simulation, AI budgets, hit volumes and contracts. Per-tick allocation in the C0 snapshot and event objects remains (T070 stays FAIL).
+- The map stays one solids renderer on Low: with depth priming the unsorted draw no longer shades hidden pixels, and four quadrants cull little from inside the map.
+- The render-scale setting is its own change, [ADR-155](#adr-155--accepted-render-scale-user-setting-game-v1-additive), because it adds a Game-v1 settings key.
+- The humanoid graph is still evaluated synchronously per soldier.
+
+**Tests.** EditMode `FrameCostTests.DistantSoldiersInViewArePosedLessOftenUnlessAiming`; `FoundationEditorTests` asserts the new tier values.
+
+**Consequences.**
+- A soldier beyond 25 m animates at half the frame rate (a third beyond 60 m) while the player is not aiming.
+- High loses two MSAA samples and some shadow-edge softness; SSAO normals are slightly less exact at depth edges.
+- Low renders a depth prepass; whether it is a net gain on the reference GPU is decided by the A/B benchmark, and the default follows it.
+- Pending: see the [M11 handoff](milestones/m11-playable-release/handoff.md#adr-154-frame-cost-round-three--2026-12-04).
+
+Rollback: set `PoseRateByDistance = false` and `SpawnBudgetMilliseconds = 0` in `ProductSessionView`, `DepthPrimingDefault = false` in `ProductPostProcessing`, restore `ProfileMsaa`, the soft-shadow line and the SSAO `Source` in the Bootstrap editor generators and rerun `ShooterBuild.InitializeFoundation`.
+
+Regression tests: `FrameCostTests`, `FoundationEditorTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-154-frame-cost-round-three--2026-12-04).
+
+## ADR-155 — Accepted: render-scale user setting (Game-v1 additive)
+
+Date 2026-12-04. **Context.** The reference laptop's integrated GPU bounds the frame rate (ADR-154: GPU p50 26–31 ms at 1080p High). The only way to render fewer pixels was a lower display resolution, which also blurs the interface. [Performance](performance.md) allows an upscaling option as long as it never hides a failed native-720p gate.
+
+**Decision.**
+- **One additive settings key.** `UserSettings.RenderScale` (`renderScale` in `shooter.user-settings.v2`), a number in [0.5, 1], default 1. The key is optional, as `musicVolume` was in ADR-096: older files load with 1 and the schema number stays 2. It is not part of the Keep/Revert display surface.
+- **Applied to the pipeline.** `ProductPostProcessing.ApplyRenderScale` writes it to every tier's URP asset in memory during play (the generated assets keep 1 on disk) and logs `SHOOTER_RENDER_SCALE`. URP upscales with its default filter; the IMGUI interface draws afterwards at the output resolution.
+- **Settings screen.** Display tab, a "Render scale" slider in 5 % steps under Resolution.
+- **Acceptance is unchanged.** Gate captures and benchmarks run at scale 1; a run at any other scale is diagnostic.
+
+**Contract.** Game-v1 additive: the `UserSettings` constructor gains an optional trailing `renderScale`, `UserSettingsJson` writes the key and reads it as optional, and `user-settings.schema.json` lists it as an optional property. Existing fixtures are unchanged and still valid. `game-contract-lock.json` is refrozen with `python Tools/verify_game_contract_lock.py --refreeze ADR-155`.
+
+**Tests.** Pure `UserSettingsTests.RenderScale_defaults_for_older_files_roundtrips_and_is_bounded`.
+
+**Consequences.**
+- A player on a weak GPU can keep a sharp interface and render the scene at 50–95 %.
+- Below 1 the scene is softer; no sharpening pass is added.
+- Pending: owner review of the slider and of the image at 75 % on the reference laptop; not in an installer.
+
+Rollback: remove the key from the contract, codec, schema and settings screen, and refreeze the Game lock under a new ADR.
+
+Regression tests: `UserSettingsTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-154-frame-cost-round-three--2026-12-04).

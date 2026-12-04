@@ -329,8 +329,8 @@ namespace Shooter.Presentation.Session
             bool grenade = human.ActiveWeaponSlot == 3;
             Color magColor = !knife && human.Magazine == 0 ? TacticalUi.Enemy : TacticalUi.Text;
             // Mag dominates; reserve stays quieter (BFV/Warface hierarchy). Knife shows an em dash; grenade is 1/0.
-            string magText = knife ? "--" : (grenade ? human.Magazine.ToString() : human.Magazine.ToString("00"));
-            string reserveText = knife ? "--" : (grenade ? human.Reserve.ToString() : human.Reserve.ToString("000"));
+            string magText = knife ? "--" : HudNumber(human.Magazine, grenade ? 1 : 2);
+            string reserveText = knife ? "--" : HudNumber(human.Reserve, grenade ? 1 : 3);
             combatUi.Label(new Rect(x + 28, y + 14, 50, 32), magText, 30, magColor, TextAnchor.MiddleRight);
             combatUi.Label(new Rect(x + 80, y + 20, 12, 14), "/", 11, TacticalUi.Muted, TextAnchor.MiddleCenter);
             combatUi.Label(new Rect(x + 92, y + 28, 50, 16), reserveText, 13, TacticalUi.Muted, TextAnchor.MiddleLeft);
@@ -377,7 +377,7 @@ namespace Shooter.Presentation.Session
                 : 1f;
             float hx = squadX, hy = safe.yMax - 34;
             float barH = CombatHudVisual.HealthBarHeight;
-            combatUi.Label(new Rect(hx, hy - 2, 44, 26), human.Health.ToString(), 24, healthInk, TextAnchor.MiddleLeft);
+            combatUi.Label(new Rect(hx, hy - 2, 44, 26), HudNumber(human.Health, 1), 24, healthInk, TextAnchor.MiddleLeft);
             combatUi.Label(new Rect(hx + 42, hy + 8, 60, 11), "HP", 9, TacticalUi.Muted, TextAnchor.MiddleLeft);
             float barW = 118f, gap = 2f;
             float segW = (barW - gap * (CombatHudVisual.HealthSegments - 1)) / CombatHudVisual.HealthSegments;
@@ -402,7 +402,7 @@ namespace Shooter.Presentation.Session
             {
                 float ax = hx + barW + CombatHudVisual.ArmorBlockOffset;
                 var armorInk = armor > 0 ? UiInk.Of(UiTokens.Armor) : TacticalUi.Muted;
-                combatUi.Label(new Rect(ax, hy - 2, 44, 26), armor.ToString(), 24, armorInk, TextAnchor.MiddleLeft);
+                combatUi.Label(new Rect(ax, hy - 2, 44, 26), HudNumber(armor, 1), 24, armorInk, TextAnchor.MiddleLeft);
                 combatUi.Label(new Rect(ax + 42, hy + 8, 60, 11), "AR", 9, TacticalUi.Muted, TextAnchor.MiddleLeft);
                 TacticalUi.Fill(new Rect(ax, barY, barW, barH), UiInk.Of(UiTokens.HudBarWell));
                 TacticalUi.Fill(new Rect(ax, barY, barW, 1), UiInk.Light(.05f));
@@ -542,7 +542,7 @@ namespace Shooter.Presentation.Session
             finally { GUI.matrix = prior; }
             Rect readout = new Rect(centre.x - 18f, notchY - 21f, 36f, 15f);
             TacticalUi.CombatPlate(readout, strong: true);
-            combatUi.Label(readout, CombatHudVisual.HeadingDegrees(yaw).ToString("000"), 11, TacticalUi.Text, TextAnchor.MiddleCenter);
+            combatUi.Label(readout, HudNumber(CombatHudVisual.HeadingDegrees(yaw), 3), 11, TacticalUi.Text, TextAnchor.MiddleCenter);
         }
 
         private MinimapDistanceField? minimapField;
@@ -584,6 +584,14 @@ namespace Shooter.Presentation.Session
             if (minimapTexture != null) Destroy(minimapTexture);
             minimapTexture = null;
             minimapField = null;
+        }
+
+        // ADR-154: HUD numbers come from a table; formatting them allocated several strings per OnGUI pass.
+        private static readonly string?[][] hudNumbers = { new string?[1000], new string?[1000], new string?[1000] };
+        private static string HudNumber(int value, int digits)
+        {
+            if (value < 0 || value >= 1000) return value.ToString(digits == 3 ? "000" : digits == 2 ? "00" : "0", System.Globalization.CultureInfo.InvariantCulture);
+            return hudNumbers[digits - 1][value] ??= value.ToString(digits == 3 ? "000" : digits == 2 ? "00" : "0", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static bool MinimapShows(in CollisionBox box) => box.Gameplay && box.Size.Y >= .3f;

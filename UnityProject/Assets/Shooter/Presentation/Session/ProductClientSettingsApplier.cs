@@ -136,6 +136,7 @@ namespace Shooter.Presentation.Session
             int tier = Mathf.Clamp(settings.QualityTier, 0, QualitySettings.names.Length - 1);
             QualitySettings.SetQualityLevel(tier, true);
             Shooter.Presentation.Rendering.ProductPostProcessing.Apply(tier);
+            Shooter.Presentation.Rendering.ProductPostProcessing.ApplyRenderScale(settings.RenderScale);
             QualitySettings.vSyncCount = settings.VSync ? 1 : 0;
             Application.targetFrameRate = settings.FpsCap <= 0 ? -1 : settings.FpsCap;
             Screen.SetResolution(settings.ResolutionWidth, settings.ResolutionHeight, ToFullScreenMode(settings.DisplayMode));
@@ -190,7 +191,8 @@ namespace Shooter.Presentation.Session
                 audioSource.Contrast,
                 audioSource.Subtitles,
                 CopyBindings(audioSource),
-                audioSource.MusicVolume);
+                audioSource.MusicVolume,
+                audioSource.RenderScale);
 
         private static UserSettings CloneSettings(UserSettings source) =>
             new UserSettings(
@@ -213,7 +215,8 @@ namespace Shooter.Presentation.Session
                 source.Contrast,
                 source.Subtitles,
                 CopyBindings(source),
-                source.MusicVolume);
+                source.MusicVolume,
+                source.RenderScale);
 
         private static InputBinding[] CopyBindings(UserSettings source)
         {

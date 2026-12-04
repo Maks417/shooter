@@ -21,6 +21,7 @@ namespace Shooter.Game.Settings
             WriteNumber(sb, "effectsVolume", settings.EffectsVolume, first: false);
             WriteNumber(sb, "uiVolume", settings.UiVolume, first: false);
             WriteNumber(sb, "musicVolume", settings.MusicVolume, first: false);
+            WriteNumber(sb, "renderScale", settings.RenderScale, first: false);
             WriteNumber(sb, "qualityTier", settings.QualityTier, first: false);
             WriteNumber(sb, "resolutionWidth", settings.ResolutionWidth, first: false);
             WriteNumber(sb, "resolutionHeight", settings.ResolutionHeight, first: false);
@@ -241,7 +242,8 @@ namespace Shooter.Game.Settings
                     RequireFloat(root, "contrast"),
                     RequireBool(root, "subtitles"),
                     bindings,
-                    OptionalFloat(root, "musicVolume", UserSettings.DefaultMusicVolume));
+                    OptionalFloat(root, "musicVolume", UserSettings.DefaultMusicVolume),
+                    OptionalFloat(root, "renderScale", UserSettings.DefaultRenderScale));
                 return true;
             }
             catch (ArgumentException ex)

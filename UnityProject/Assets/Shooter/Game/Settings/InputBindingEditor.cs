@@ -134,7 +134,8 @@ namespace Shooter.Game.Settings
                 source.Contrast,
                 source.Subtitles,
                 ToArray(),
-                source.MusicVolume);
+                source.MusicVolume,
+                source.RenderScale);
         }
 
         private void ApplyControl(string action, string control)

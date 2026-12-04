@@ -86,7 +86,48 @@ namespace Shooter.Presentation.Rendering
                 camera.allowMSAA = tier.MsaaSamples > 1;
                 data.antialiasing = tier.Fxaa ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
                 data.requiresDepthOption = CameraOverrideOption.UsePipelineSettings;
+                ApplyDepthPriming(data, tier);
             }
+        }
+
+        /// <summary>
+        /// ADR-154: depth priming on tiers without MSAA (Low). A depth prepass lets the forward pass shade each pixel
+        /// once; the map is one unsorted renderer with an expensive pixel shader, so overdraw is otherwise shaded in
+        /// full. <c>-shooterDepthPriming 0|1</c> overrides the default for A/B benchmarks of one build.
+        /// </summary>
+        public static bool DepthPrimingDefault = true;
+        public static bool DepthPrimingActive { get; private set; }
+
+        private static void ApplyDepthPriming(UniversalAdditionalCameraData data, PostProcessingTier tier)
+        {
+            bool wanted = DepthPrimingDefault;
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+                if (args[i] == "-shooterDepthPriming") wanted = args[i + 1] == "1";
+            wanted &= tier.MsaaSamples <= 1;
+            if (data.scriptableRenderer is UniversalRenderer renderer)
+            {
+                renderer.depthPrimingMode = wanted ? DepthPrimingMode.Forced : DepthPrimingMode.Disabled;
+                if (wanted != DepthPrimingActive) Debug.Log("SHOOTER_DEPTH_PRIMING tier=" + tier.Tier + " on=" + (wanted ? 1 : 0));
+                DepthPrimingActive = wanted;
+            }
+        }
+
+        /// <summary>
+        /// ADR-155: the user's 3D render scale, written to every tier's pipeline asset (in memory; the generated assets
+        /// keep scale 1 on disk, and nothing is written outside play). The interface draws after the upscale, at the
+        /// output resolution.
+        /// </summary>
+        public static float RenderScale { get; private set; } = 1f;
+        public static void ApplyRenderScale(float scale)
+        {
+            if (!Application.isPlaying) return;
+            scale = Mathf.Clamp(float.IsFinite(scale) ? scale : 1f, .5f, 1f);
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+                if (QualitySettings.GetRenderPipelineAssetAt(i) is UniversalRenderPipelineAsset asset && !Mathf.Approximately(asset.renderScale, scale))
+                    asset.renderScale = scale;
+            if (!Mathf.Approximately(RenderScale, scale)) Debug.Log("SHOOTER_RENDER_SCALE scale=" + scale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            RenderScale = scale;
         }
 
         private static Volume? damageVolume;

@@ -86,6 +86,8 @@ namespace Shooter.Presentation.Rig
             public GameObject? Contact;
             /// <summary>Frames this soldier was skipped because nothing drew it; the next full pose resets gait contacts.</summary>
             public int CulledFrames;
+            /// <summary>ADR-154: frame time of the poses a distant soldier skipped; the next pose advances its clips by it.</summary>
+            public float DeferredSeconds;
             /// <summary>A corpse whose collapse and death clip have finished: its last pose is final.</summary>
             public bool Settled;
             /// <summary>Ambient visibility last written to this soldier's property blocks (NaN: never).</summary>
@@ -181,6 +183,30 @@ namespace Shooter.Presentation.Rig
         private Vector3 shadowReach;
         private bool shadowReachValid;
         private uint poseFrame;
+        private readonly List<EntityId> pendingSpawns = new List<EntityId>();
+        /// <summary>
+        /// ADR-154: main-thread time per frame for building new soldier bodies; the rest wait for the next frame
+        /// (at least one is built per frame). 0 builds every pending body at once (tests, menu showcase).
+        /// </summary>
+        public double SpawnBudgetMilliseconds { get; set; }
+        /// <summary>Diagnostics: living soldiers still waiting for their body.</summary>
+        public int PendingSpawnCount => pendingSpawns.Count;
+
+        /// <summary>
+        /// ADR-154: soldiers in view beyond <see cref="HalfPoseRateMeters"/> are posed every second frame and beyond
+        /// <see cref="ThirdPoseRateMeters"/> every third, staggered by entity. A skipped frame still moves the body to
+        /// its feet; the next pose advances its clips by the skipped time. Off while the local player aims (a magnified
+        /// view brings far soldiers close). Requires <see cref="CullHiddenPoses"/>.
+        /// </summary>
+        public bool PoseRateByDistance { get; set; }
+        public const float HalfPoseRateMeters = 25f;
+        public const float ThirdPoseRateMeters = 60f;
+        /// <summary>Diagnostics: soldiers in view whose pose was deferred by distance in the last Sync.</summary>
+        public int LastDeferredPoseCount { get; private set; }
+
+        /// <summary>Frames between full poses of a living soldier in view at <paramref name="distanceMeters"/> (1: every frame).</summary>
+        public static int PoseInterval(float distanceMeters, bool aiming) =>
+            aiming || !(distanceMeters > HalfPoseRateMeters) ? 1 : distanceMeters > ThirdPoseRateMeters ? 3 : 2;
 
         /// <summary>Diagnostics: avatars whose full pose was skipped in the last Sync.</summary>
         public int LastCulledPoseCount { get; private set; }
@@ -736,6 +762,7 @@ namespace Shooter.Presentation.Rig
         public void ClearAll()
         {
             binder.Clear();
+            pendingSpawns.Clear();
             actions.Clear();
             localView.ResetForLife();
             localHandling.Reset(ProductAuthorityActionView.RifleSlot);
@@ -889,12 +916,29 @@ namespace Shooter.Presentation.Rig
 
             for (int i = 0; i < despawnScratch.Count; i++)
                 DestroyAvatar(despawnScratch[i]);
+            // ADR-154: new bodies are built within a per-frame time budget (a match start built every soldier on its
+            // first frame, 0.97-1.0 s). The local player comes first; pooled respawns are cheap and never wait.
             for (int i = 0; i < spawnScratch.Count; i++)
             {
-                ActorLifecycleState state = default;
-                for (int j = 0; j < livingScratch.Count; j++)
-                    if (livingScratch[j].EntityId.Equals(spawnScratch[i])) { state = livingScratch[j]; break; }
-                if (state.EntityId.IsValid) CreateAvatar(state, false);
+                if (spawnScratch[i].Equals(humanEntity)) pendingSpawns.Insert(0, spawnScratch[i]);
+                else pendingSpawns.Add(spawnScratch[i]);
+            }
+            if (pendingSpawns.Count > 0)
+            {
+                long spawnStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                int taken = 0;
+                for (; taken < pendingSpawns.Count; taken++)
+                {
+                    if (taken > 0 && SpawnBudgetMilliseconds > 0
+                        && (System.Diagnostics.Stopwatch.GetTimestamp() - spawnStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= SpawnBudgetMilliseconds)
+                        break;
+                    ActorLifecycleState state = default;
+                    for (int j = 0; j < livingScratch.Count; j++)
+                        if (livingScratch[j].EntityId.Equals(pendingSpawns[taken])) { state = livingScratch[j]; break; }
+                    // No longer living: dropped; the binder reports it again when it next lives.
+                    if (state.EntityId.IsValid) CreateAvatar(state, false);
+                }
+                pendingSpawns.RemoveRange(0, taken);
             }
             for (int i = 0; i < corpseEnsureScratch.Count; i++)
             {
@@ -917,6 +961,7 @@ namespace Shooter.Presentation.Rig
 
             LastCulledPoseCount = 0;
             LastFullPoseCount = 0;
+            LastDeferredPoseCount = 0;
             PrepareRelevance();
             poseFrame++;
             foreach (var pair in avatars)
@@ -939,6 +984,11 @@ namespace Shooter.Presentation.Rig
                 if (CullHiddenPoses && SkipHiddenPose(avatar, state, dtSeconds, completedTick, avatarMovement))
                 {
                     LastCulledPoseCount++;
+                    continue;
+                }
+                if (DeferDistantPose(avatar, state, dtSeconds, completedTick, avatarMovement))
+                {
+                    LastDeferredPoseCount++;
                     continue;
                 }
                 PoseAvatar(avatar, state, dtSeconds, completedTick, avatarMovement);
@@ -1439,6 +1489,11 @@ namespace Shooter.Presentation.Rig
 
         private void PoseAvatar(Avatar avatar, ActorLifecycleState state, float dtSeconds, uint completedTick, LocalMovementView? movement = null)
         {
+            // ADR-154: frameSeconds steps what a deferred frame also stepped (root blend, reload clock); dtSeconds, which
+            // includes the deferred frames, steps everything only a full pose advances (clips, gait, overlays).
+            float frameSeconds = dtSeconds;
+            dtSeconds += avatar.DeferredSeconds;
+            avatar.DeferredSeconds = 0f;
             float speed = 0f;
             if (avatar.HasPrevious && !avatar.Corpse && state.Alive)
             {
@@ -1447,7 +1502,7 @@ namespace Shooter.Presentation.Rig
                 float dz = state.Feet.Z - avatar.PreviousFeet.Z;
                 float dist = Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
                 avatar.Distance += dist;
-                if (dtSeconds > 1e-4f) speed = Mathf.Clamp(dist / dtSeconds, 0f, 5.5f);
+                if (frameSeconds > 1e-4f) speed = Mathf.Clamp(dist / frameSeconds, 0f, 5.5f);
             }
 
             // Prefer authoritative motor speed/distance when the session view is available (stable gait).
@@ -1486,7 +1541,7 @@ namespace Shooter.Presentation.Rig
 
             // Authority ReloadStarted/Completed only — never magazine decrease.
             if (!avatar.Corpse && state.Alive)
-                avatar.ReloadPhase = actions.ResolveReloadPhase(state.EntityId, completedTick, dtSeconds);
+                avatar.ReloadPhase = actions.ResolveReloadPhase(state.EntityId, completedTick, frameSeconds);
             else
             {
                 avatar.ReloadPhase = -1f;
@@ -1525,27 +1580,7 @@ namespace Shooter.Presentation.Rig
             // Cosmetic root blend toward authoritative feet (hit capsules stay tick-snapped). ADR-112: the displayed root
             // first advances by the authoritative horizontal velocity, so a moving body no longer trails its hit
             // capsules by speed/18 m (0.3 m at sprint); the blend then only removes the per-tick stair-step.
-            Float3 displayFeet = state.Feet;
-            if (avatar.HasPrevious && !dying && dtSeconds > 1e-4f)
-            {
-                Float3 from = avatar.DisplayedFeet;
-                if (movement.HasValue)
-                {
-                    var mv = movement.Value;
-                    from = new Float3(from.X + mv.VelocityXMetersPerSecond * dtSeconds, from.Y, from.Z + mv.VelocityZMetersPerSecond * dtSeconds);
-                }
-                float blend = Mathf.Clamp01(dtSeconds * 18f);
-                displayFeet = new Float3(
-                    Mathf.Lerp(from.X, state.Feet.X, blend),
-                    Mathf.Lerp(from.Y, state.Feet.Y, blend),
-                    Mathf.Lerp(from.Z, state.Feet.Z, blend));
-                // Never drift more than a sprint tick away from the authoritative feet (teleports, stops).
-                float ex = displayFeet.X - state.Feet.X, ez = displayFeet.Z - state.Feet.Z;
-                float err = Mathf.Sqrt(ex * ex + ez * ez);
-                const float maxError = 0.25f;
-                if (err > maxError)
-                    displayFeet = new Float3(state.Feet.X + ex * maxError / err, displayFeet.Y, state.Feet.Z + ez * maxError / err);
-            }
+            Float3 displayFeet = BlendDisplayedFeet(avatar, state, frameSeconds, movement, dying);
             avatar.DisplayedFeet = displayFeet;
 
             var input = new SoldierMotionInput(
@@ -1646,6 +1681,69 @@ namespace Shooter.Presentation.Rig
                 avatar.Body.sharedMaterials = state.Team == 1 ? team1Palette : team2Palette;
             if (dying && avatar.DeathPhase >= 1f && (avatar.Authored == null || avatar.Authored.DeathSettled))
                 avatar.Settled = true;
+        }
+
+        /// <summary>
+        /// Cosmetic root for this frame: the displayed feet advance by the authoritative horizontal velocity, blend toward
+        /// the authoritative feet and never drift more than a sprint tick away from them (teleports, stops).
+        /// </summary>
+        private static Float3 BlendDisplayedFeet(Avatar avatar, in ActorLifecycleState state, float dtSeconds, LocalMovementView? movement, bool dying)
+        {
+            Float3 displayFeet = state.Feet;
+            if (avatar.HasPrevious && !dying && dtSeconds > 1e-4f)
+            {
+                Float3 from = avatar.DisplayedFeet;
+                if (movement.HasValue)
+                {
+                    var mv = movement.Value;
+                    from = new Float3(from.X + mv.VelocityXMetersPerSecond * dtSeconds, from.Y, from.Z + mv.VelocityZMetersPerSecond * dtSeconds);
+                }
+                float blend = Mathf.Clamp01(dtSeconds * 18f);
+                displayFeet = new Float3(
+                    Mathf.Lerp(from.X, state.Feet.X, blend),
+                    Mathf.Lerp(from.Y, state.Feet.Y, blend),
+                    Mathf.Lerp(from.Z, state.Feet.Z, blend));
+                float ex = displayFeet.X - state.Feet.X, ez = displayFeet.Z - state.Feet.Z;
+                float err = Mathf.Sqrt(ex * ex + ez * ez);
+                const float maxError = 0.25f;
+                if (err > maxError)
+                    displayFeet = new Float3(state.Feet.X + ex * maxError / err, displayFeet.Y, state.Feet.Z + ez * maxError / err);
+            }
+            return displayFeet;
+        }
+
+        /// <summary>
+        /// ADR-154 <see cref="PoseRateByDistance"/>: true when this living soldier in view is far enough to skip this
+        /// frame's pose. Its root (and so its bones, weapon and gear) still follows the displayed feet, and the skipped
+        /// time is kept for the next pose. A soldier that was hidden last frame, the local player and the dying are
+        /// never deferred.
+        /// </summary>
+        private bool DeferDistantPose(Avatar avatar, in ActorLifecycleState state, float dtSeconds, uint completedTick, LocalMovementView? movement)
+        {
+            if (!PoseRateByDistance || !viewFrustumReady || avatar.Corpse || !state.Alive) return false;
+            if (!avatar.HasPrevious || avatar.CulledFrames > 0 || avatar.EntityId.Equals(localHuman)) return false;
+            // A weapon, slot or sight change is applied by the full pose; do not hold the old gun for a frame.
+            if (state.ActiveWeaponSlot != avatar.WeaponSlot) return false;
+            float distance = Vector3.Distance(viewEye, avatar.Root.position);
+            int interval = PoseInterval(distance, localAdsPresentation > .3f);
+            if (interval <= 1 || (poseFrame + (uint)avatar.EntityId.Value) % (uint)interval == 0) return false;
+
+            float dt = float.IsFinite(dtSeconds) && dtSeconds > 0f ? dtSeconds : 0f;
+            avatar.DeferredSeconds = Mathf.Min(avatar.DeferredSeconds + dt, .25f);
+            if (!movement.HasValue)
+            {
+                float dx = state.Feet.X - avatar.PreviousFeet.X, dy = state.Feet.Y - avatar.PreviousFeet.Y, dz = state.Feet.Z - avatar.PreviousFeet.Z;
+                avatar.Distance += Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+            }
+            var displayFeet = BlendDisplayedFeet(avatar, state, dt, movement, false);
+            avatar.DisplayedFeet = displayFeet;
+            avatar.Root.position = V(displayFeet);
+            actions.SyncLifecycle(state.EntityId, state.ActiveWeaponSlot, true);
+            avatar.ReloadPhase = actions.ResolveReloadPhase(state.EntityId, completedTick, dt);
+            avatar.LastFeet = state.Feet;
+            avatar.PreviousFeet = state.Feet;
+            avatar.PreviousHealth = state.Health;
+            return true;
         }
 
         /// <summary>

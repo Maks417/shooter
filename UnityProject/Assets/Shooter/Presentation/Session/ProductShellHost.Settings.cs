@@ -129,12 +129,13 @@ namespace Shooter.Presentation.Session
             bool vsync = draft.VSync, invertY = draft.InvertY, reducedMotion = draft.ReducedCameraMotion;
             bool reducedFlash = draft.ReducedFlash, subtitles = draft.Subtitles;
             float fov = draft.HipFovDegrees, sens = draft.MouseSensitivity, scale = draft.UiScale, contrast = draft.Contrast;
+            float renderScale = draft.RenderScale;
             // ADR-123: controls sit on a Hero frame so sliders read over the vista; the scroll view is inset inside it.
             Rect controlsPanel = R(layout.Controls);
             ui.Frame(controlsPanel, FrameKind.Hero);
             Rect viewport = new Rect(controlsPanel.x + 16, controlsPanel.y + 12, controlsPanel.width - 24, controlsPanel.height - 20);
             if (layout.Help.HasValue) DrawSettingsHelp(R(layout.Help.Value), settingsTab);
-            float contentHeight = settingsTab == 2 ? 300 + bindingEditor.Working.Count * 40 : settingsTab == 3 ? 350 : settingsTab == 1 ? 310 : 285;
+            float contentHeight = settingsTab == 2 ? 300 + bindingEditor.Working.Count * 40 : settingsTab == 3 ? 350 : settingsTab == 1 ? 366 : 285;
             float cw = viewport.width - 30;
             settingsScroll = GUI.BeginScrollView(viewport, settingsScroll, new Rect(0, 0, cw, contentHeight));
             float y = 4;
@@ -154,6 +155,9 @@ namespace Shooter.Presentation.Session
                 y += 28;
                 if (SettingButton(ref y, cw, "quality", "QUALITY", QualityLabel(quality))) quality = (byte)((quality + 1) % 3);
                 if (SettingButton(ref y, cw, "resolution", "RESOLUTION", width + " x " + height)) CycleResolution(ref width, ref height);
+                // ADR-155: the 3D scene renders at this share of the resolution, in 5 % steps; the interface stays native.
+                renderScale = Mathf.Round(SettingsSlider(ref y, cw, "Render scale", renderScale, UserSettings.MinRenderScale, UserSettings.MaxRenderScale,
+                    (renderScale * 100).ToString("0") + "%") * 20f) / 20f;
                 if (SettingButton(ref y, cw, "display", "DISPLAY MODE", mode.ToString())) mode = NextDisplayMode(mode);
                 vsync = ui.Toggle(new Rect(0, y, cw, 36), "settings.vsync", "V-SYNC", vsync); y += 46;
                 if (SettingButton(ref y, cw, "cap", "FRAME RATE LIMIT", fps == 0 ? "Uncapped" : fps + " FPS")) fps = NextFpsCap(fps);
@@ -180,7 +184,7 @@ namespace Shooter.Presentation.Session
                 subtitles = ui.Toggle(new Rect(0, y, cw, 36), "settings.subtitles", "SOUND CAPTIONS", subtitles);
             }
             settingsEditor.SetDraft(new UserSettings(draft.Schema, master, effects, uiVol, quality, width, height, mode, vsync, fps,
-                fov, sens, invertY, scale, reducedMotion, reducedFlash, contrast, subtitles, bindingEditor.ToArray(), music));
+                fov, sens, invertY, scale, reducedMotion, reducedFlash, contrast, subtitles, bindingEditor.ToArray(), music, renderScale));
             GUI.EndScrollView();
 
             Rect notice = R(layout.Notice);

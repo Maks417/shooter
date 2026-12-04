@@ -27,7 +27,7 @@ namespace Shooter.Bootstrap
         private bool playing;
         private ProductSessionView? view;
         private int gcAtWindowStart;
-        private long fullPoses, culledPoses, skippedFx, scopeFrames, visibleSmoke, nearSmoke, visiblePlumes;
+        private long fullPoses, culledPoses, deferredPoses, skippedFx, scopeFrames, visibleSmoke, nearSmoke, visiblePlumes;
 
         public static FrameTimingSummary Attach(FoundationEntry authority)
         {
@@ -64,7 +64,7 @@ namespace Shooter.Bootstrap
             // Looked up once per window: the shell creates one view per match.
             if (view == null && window.Frames == 0) view = FindAnyObjectByType<ProductSessionView>();
             var actors = view != null ? view.Actors : null;
-            if (actors != null) { fullPoses += actors.LastFullPoseCount; culledPoses += actors.LastCulledPoseCount; }
+            if (actors != null) { fullPoses += actors.LastFullPoseCount; culledPoses += actors.LastCulledPoseCount; deferredPoses += actors.LastDeferredPoseCount; }
             var fx = view != null ? view.FxPresenter : null;
             if (fx != null)
             {
@@ -91,7 +91,7 @@ namespace Shooter.Bootstrap
             int frames = System.Math.Max(1, window.Frames);
             Debug.Log("SHOOTER_FRAME_SUMMARY tick=" + authority!.CompletedTicks + " session=" + session!.AuthoritySessionId + " " + window.Summary()
                 + " gc0=" + (System.GC.CollectionCount(0) - gcAtWindowStart)
-                + " poses=" + Average(fullPoses, frames) + "/" + Average(culledPoses, frames)
+                + " poses=" + Average(fullPoses, frames) + "/" + Average(culledPoses, frames) + "/" + Average(deferredPoses, frames)
                 + " fxSkipped=" + Average(skippedFx, frames)
                 + " scope=" + Average(scopeFrames * 100, frames)
                 + " smoke=" + Average(visibleSmoke, frames) + "/" + Average(nearSmoke, frames)
@@ -103,7 +103,7 @@ namespace Shooter.Bootstrap
         {
             window.Reset();
             gcAtWindowStart = System.GC.CollectionCount(0);
-            fullPoses = culledPoses = skippedFx = scopeFrames = visibleSmoke = nearSmoke = visiblePlumes = 0;
+            fullPoses = culledPoses = deferredPoses = skippedFx = scopeFrames = visibleSmoke = nearSmoke = visiblePlumes = 0;
         }
 
         private static string Average(long total, int frames) => (total / (double)frames).ToString("0.0", CultureInfo.InvariantCulture);
