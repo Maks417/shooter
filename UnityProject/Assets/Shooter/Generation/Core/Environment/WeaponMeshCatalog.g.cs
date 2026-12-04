@@ -14,15 +14,15 @@ namespace Shooter.Generation.Environment
             // Content/Weapons/rifle.weapon.json
             WeaponMeshSource.FromRecipe("rifle",
                 "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/rifle\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"rifle\",\"silhouette\":\"standard\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f))),
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f)), licensedModel: true),
             // Content/Weapons/rifle-carbine.weapon.json
             WeaponMeshSource.FromRecipe("rifle-carbine",
                 "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/rifle-carbine\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"rifle\",\"silhouette\":\"carbine\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f))),
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f)), licensedModel: true),
             // Content/Weapons/pistol.weapon.json
             WeaponMeshSource.FromRecipe("pistol",
                 "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/pistol\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"pistol\",\"silhouette\":\"standard\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.1f, -0.07f), muzzle: new Float3(0f, 0.07f, 0.13f))),
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.1f, -0.07f), muzzle: new Float3(0f, 0.07f, 0.13f)), licensedModel: true),
             // Content/Weapons/knife.weapon.json
             WeaponMeshSource.Prop("knife", licensedModel: true),
             // Content/Weapons/grenade.weapon.json

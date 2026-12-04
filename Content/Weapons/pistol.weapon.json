@@ -62,7 +62,31 @@
       -2
     ],
     "cycleTravelMeters": 0.038,
-    "muzzleFx": "pistol"
+    "muzzleFx": "pistol",
+    "licensedProp": {
+      "fromView": "weapons/g17",
+      "origin": [
+        -0.0162,
+        -0.0373,
+        0.0435
+      ],
+      "scale": 0.496,
+      "rotationDegrees": [
+        69.51,
+        90.72,
+        90.67
+      ],
+      "support": [
+        0,
+        0,
+        -0.005
+      ],
+      "sightEye": [
+        -0.0132,
+        0.0582,
+        -0.2901
+      ]
+    }
   },
   "audio": {
     "shot": "PistolShot"

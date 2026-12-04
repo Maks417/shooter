@@ -11,6 +11,24 @@ namespace Shooter.Presentation.View
     {
         private static LicensedPropDefinition[] CreateGeneratedProps() => new LicensedPropDefinition[]
         {
+            // Content/Weapons/rifle.weapon.json
+            new LicensedPropDefinition("rifle", null, null,
+                origin: new Float3(0f, -0.0519f, -0.0456f), scale: 1f, rotationDegrees: new Float3(0.21f, 0f, 0f),
+                fromView: new DefinitionId("weapons/m4a1"),
+                support: new Float3(0f, 0.0141f, 0.2373f),
+                sightEye: new Float3(-0.0034f, 0.1374f, -0.1074f)),
+            // Content/Weapons/rifle-carbine.weapon.json
+            new LicensedPropDefinition("rifle-carbine", null, null,
+                origin: new Float3(0f, -0.0519f, -0.0456f), scale: 1f, rotationDegrees: new Float3(0.21f, 0f, 0f),
+                fromView: new DefinitionId("weapons/m4a1"),
+                support: new Float3(0f, 0.0141f, 0.2373f),
+                sightEye: new Float3(-0.0034f, 0.1374f, -0.1074f)),
+            // Content/Weapons/pistol.weapon.json
+            new LicensedPropDefinition("pistol", null, null,
+                origin: new Float3(-0.0162f, -0.0373f, 0.0435f), scale: 0.496f, rotationDegrees: new Float3(69.51f, 90.72f, 90.67f),
+                fromView: new DefinitionId("weapons/g17"),
+                support: new Float3(0f, 0f, -0.005f),
+                sightEye: new Float3(-0.0132f, 0.0582f, -0.2901f)),
             // Content/Weapons/knife.weapon.json
             new LicensedPropDefinition("knife", null, null,
                 origin: new Float3(0.0129f, -0.0012f, 0.002f), scale: 1f, rotationDegrees: new Float3(-9.87f, 82.11f, 87.81f),

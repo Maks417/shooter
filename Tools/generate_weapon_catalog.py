@@ -588,12 +588,16 @@ def licensed_prop(root: Path, value, where, mesh_key, family, sights, own_view):
     gun = family in GUN_FAMILIES
     if not gun and mesh_key not in PROP_MESH_KEYS:
         raise DefinitionError(where + ": only a gun or a built-in prop (" + ", ".join(sorted(PROP_MESH_KEYS)) + ") takes a licensed model")
-    from_view = boolean(value.get("fromView", False), where + ".fromView")
+    # ADR-160: fromView may name another weapon ("weapons/<id>") whose pack is baked for this key (the legacy test guns).
+    from_view_of = value.get("fromView") if isinstance(value.get("fromView"), str) else None
+    if from_view_of is not None and not re.match(r"^weapons/[a-z0-9]+(-[a-z0-9]+)*$", from_view_of):
+        raise DefinitionError(where + ".fromView: expected true or weapons/<kebab-name>")
+    from_view = True if from_view_of is not None else boolean(value.get("fromView", False), where + ".fromView")
     slots = []
     if from_view:
         if "resource" in value or "model" in value or "slots" in value:
-            raise DefinitionError(where + ": fromView bakes the weapon's own licensed pack; it takes no resource, model or slots")
-        if own_view is None or "rigFrom" in own_view or "gun" in own_view:
+            raise DefinitionError(where + ": fromView bakes a licensed pack; it takes no resource, model or slots")
+        if from_view_of is None and (own_view is None or "rigFrom" in own_view or "gun" in own_view):
             raise DefinitionError(where + ".fromView: needs the weapon's own visual.licensedView pack (not a held gun)")
         resource = model = None
     else:
@@ -618,7 +622,7 @@ def licensed_prop(root: Path, value, where, mesh_key, family, sights, own_view):
     scale = number(value["scale"], where + ".scale", maximum=100)
     if float(scale) <= 0:
         raise DefinitionError(where + ".scale: must be above 0")
-    result = {"resource": resource, "model": model, "fromView": from_view,
+    result = {"resource": resource, "model": model, "fromView": from_view, "fromViewOf": from_view_of,
               "origin": vector(value["origin"], where + ".origin", 100),
               "scale": scale,
               "rotationDegrees": vector(value.get("rotationDegrees", [Literal("0"), Literal("0"), Literal("0")]),
@@ -954,7 +958,7 @@ def resolve_donors(weapons):
         if donor["family"] not in GUN_FAMILIES:
             raise DefinitionError(where + ": the donor must be a gun")
         dp = donor["licensedProp"]
-        if dp is None or not dp["fromView"]:
+        if dp is None or not dp["fromView"] or dp["fromViewOf"] is not None:
             raise DefinitionError(where + ": the donor needs its baked visual.licensedProp (fromView) placement")
         resolved = {k: dv[k] for k in DONOR_COPIED}
         gun = lv["gun"]
@@ -1001,6 +1005,15 @@ def load(root: Path) -> list:
         if weapon["licensedProp"] is not None and weapon["skin"] is not None:
             raise DefinitionError(weapon["source"] + ": a licensed prop model wears its own textures, not a skin")
     resolve_donors(weapons)
+    by_id = {w["id"]: w for w in weapons}
+    for weapon in weapons:
+        lp = weapon["licensedProp"]
+        if lp is None or lp["fromViewOf"] is None:
+            continue
+        donor = by_id.get(lp["fromViewOf"])
+        dv = None if donor is None else donor["licensedView"]
+        if dv is None or "rigFrom" in dv or dv.get("gun") is not None or lp["fromViewOf"] == weapon["id"]:
+            raise DefinitionError(weapon["source"] + ".visual.licensedProp.fromView: " + lp["fromViewOf"] + " is not another weapon with a licensed pack of its own")
     families = {w["family"] for w in weapons}
     for required in sorted(FAMILY_FIRE_MODES):
         if required not in families:
@@ -1436,7 +1449,7 @@ def render_props(weapons, sights=()) -> str:
         seen.add(w["meshKey"])
         extra = []
         if lp["fromView"]:
-            extra.append("fromView: new DefinitionId(\"" + w["id"] + "\")")
+            extra.append("fromView: new DefinitionId(\"" + (lp["fromViewOf"] or w["id"]) + "\")")
         for key in ("support", "sightEye", "rail"):
             if lp[key] is not None:
                 extra.append(key + ": " + float3(lp[key]))

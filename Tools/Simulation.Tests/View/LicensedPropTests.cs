@@ -32,7 +32,10 @@ namespace Shooter.Simulation.Tests.View
                     Assert.Empty(view.Slots);
                 }
             }
-            Assert.Null(LicensedProps.ForMeshKey("rifle"));
+            // ADR-160: the legacy test guns have no pack of their own and bake the M4 and G17 packs.
+            Assert.Equal(new DefinitionId("weapons/m4a1"), LicensedProps.ForMeshKey("rifle")!.FromView);
+            Assert.Equal(new DefinitionId("weapons/m4a1"), LicensedProps.ForMeshKey("rifle-carbine")!.FromView);
+            Assert.Equal(new DefinitionId("weapons/g17"), LicensedProps.ForMeshKey("pistol")!.FromView);
         }
 
         [Fact]

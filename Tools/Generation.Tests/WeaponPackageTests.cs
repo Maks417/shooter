@@ -40,8 +40,8 @@ public sealed class WeaponPackageTests : IDisposable
                 Assert.True(GeometryCodec.DecodeMesh(ArtifactCodec.Decode(bytes[path], ContentKind.Mesh, source.Fingerprint, toolchain)).Positions.Count > 0, path);
             Assert.Equal(source.HasMagazineCycle, WeaponMeshCatalog.MagazinePath(source.MeshKey) != null);
         }
-        // Only the three legacy test guns and the iron and collimator sights are still generated.
-        Assert.Equal(new[] { "rifle", "rifle-carbine", "pistol" }, WeaponMeshCatalog.All.Where(s => !s.IsSight && s.Packaged).Select(s => s.MeshKey));
+        // Only the iron and collimator sights are still generated; every gun and prop is a licensed model.
+        Assert.DoesNotContain(WeaponMeshCatalog.All, s => !s.IsSight && s.Packaged);
         Assert.All(WeaponMeshCatalog.All.Where(s => s.IsSight), s => Assert.Equal(s.Sight == "irons" || s.Sight == "collimator", s.Packaged));
         Assert.Equal(new[] { "rifle", "rifle-carbine", "pistol", "knife", "grenade", "ak47", "ak102", "m16", "mk14", "mtac338", "g17", "golden-eagle",
                 "m4a1", "m24", "mk16", "m870" },
@@ -89,7 +89,7 @@ public sealed class WeaponPackageTests : IDisposable
             Assert.DoesNotContain(package.Dependencies, d => weaponPaths.Contains(d.Path));
             Assert.True(MapVisualClosure.TryExtract(package.Dependencies, mapId, profile, toolchain, out var payloads, out string diagnostic), diagnostic);
             Assert.False(payloads.HasWeapons);
-            Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, "rifle", 0));
+            Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, "sight-collimator-ar", 0));
         }
     }
 
@@ -108,7 +108,7 @@ public sealed class WeaponPackageTests : IDisposable
         var combined = visuals.WithWeapons(weapons);
         Assert.True(combined.HasWeapons);
         Assert.Equal(weapons.PackageRootHash, combined.WeaponPackageRootHash);
-        Assert.True(MapVisualClosure.DecodeWeaponLod(combined, "pistol", 3).Positions.Count > 0);
+        Assert.True(MapVisualClosure.DecodeWeaponLod(combined, "sight-collimator-ar", 3).Positions.Count > 0);
 
         // Republishing the same content is idempotent.
         Assert.True(WeaponPackage.TryPublish(root, toolchain, out var again, out diagnostic), diagnostic);
@@ -135,7 +135,7 @@ public sealed class WeaponPackageTests : IDisposable
         Assert.Equal("weapon-index-toolchain-mismatch", foreign);
 
         string dir = MapPackagePublisher.PackageDirectory(root, build.PackageRootHash);
-        string mesh = Path.Combine(dir, WeaponMeshCatalog.LodPath("rifle", 0));
+        string mesh = Path.Combine(dir, WeaponMeshCatalog.LodPath("sight-collimator-ar", 0));
         byte[] bytes = File.ReadAllBytes(mesh);
         bytes[bytes.Length - 1] ^= 1;
         File.WriteAllBytes(mesh, bytes);

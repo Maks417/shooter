@@ -67,7 +67,31 @@
       -5
     ],
     "cycleTravelMeters": 0.07,
-    "muzzleFx": "rifle"
+    "muzzleFx": "rifle",
+    "licensedProp": {
+      "fromView": "weapons/m4a1",
+      "origin": [
+        0,
+        -0.0519,
+        -0.0456
+      ],
+      "scale": 1,
+      "rotationDegrees": [
+        0.21,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.0141,
+        0.2373
+      ],
+      "sightEye": [
+        -0.0034,
+        0.1374,
+        -0.1074
+      ]
+    }
   },
   "audio": {
     "shot": "RifleShot"

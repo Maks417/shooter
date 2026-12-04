@@ -193,7 +193,10 @@ namespace Shooter.Tests
                 Assert.That(Bone(1).localPosition,Is.EqualTo(elbow));
                 Assert.That(Vector3.Distance(Bone(2).localPosition,wrist),Is.GreaterThan(.02f));
                 Assert.That(Quaternion.Angle(Bone(3).localRotation,Quaternion.identity),Is.GreaterThan(20));
-                Assert.That(hand.localPosition,Is.EqualTo(Vector3.zero),"The entire forearm must not be translated.");
+                // ADR-102: the support hand rig sits on the licensed model's handguard point and stays there through the reload.
+                var support=LicensedProps.ForMeshKey("rifle")!.Support!.Value;
+                var onGrip=new Vector3(support.X,support.Y-.010f,support.Z-.340f);
+                Assert.That(Vector3.Distance(hand.localPosition,onGrip),Is.LessThan(1e-5f),"The entire forearm must not be translated by the reload.");
                 presentation.Sync(snapshot,lifecycle,null,0,id,false,.016f,Array.Empty<CombatEvent>(),110);
                 Assert.That(Bone(2).localPosition,Is.EqualTo(wrist));
                 Assert.That(Quaternion.Angle(Bone(3).localRotation,Quaternion.identity),Is.LessThan(.001f));
@@ -456,6 +459,7 @@ namespace Shooter.Tests
             {
                 var camera = new GameObject("Camera").AddComponent<Camera>();
                 camera.transform.SetParent(root.transform);
+                camera.nearClipPlane = .1f; // FoundationView's near plane; a default camera's 0.3 m is beyond the M4's eye relief
                 var presentation = ProductActorPresentation.Create(root.transform, camera);
                 var hash = ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("fp-handling-test"));
                 var visuals = PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "low", hash));
@@ -470,14 +474,15 @@ namespace Shooter.Tests
                             new ParticipantState(new ParticipantId(1), "Human", 1, true, id, new LifeId((uint)slot + 1), true, 0, 0, 0) }, 0);
                     presentation.Sync(snapshot, lifecycle, null, 0, id, true, .3f, Array.Empty<CombatEvent>(), 10);
                     var weapon = camera.transform.Find(slot == 0 ? "Local FP rifle" : "Local FP pistol");
-                    Assert.That(weapon.GetComponent<MeshFilter>().sharedMesh.vertexCount,
-                        Is.EqualTo(slot == 0
-                            ? MapVisualClosure.DecodeWeaponLod(visuals, "rifle", 0).Positions.Count
-                            : MapVisualClosure.DecodeWeaponLod(visuals, "pistol", 0).Positions.Count),
-                        "Low must retain near-field first-person weapon detail independently of world LOD.");
+                    // ADR-160: the legacy test guns draw the licensed M4 and G17 models; nothing generated is packaged for them.
+                    Assert.That(weapon.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(500),
+                        "The first-person weapon must be the full licensed model on Low.");
+                    Assert.That(WeaponMeshCatalog.Require(slot == 0 ? "rifle" : "pistol").Packaged, Is.False);
                     float scale = FirstPersonHandling.NearFieldScale(slot);
                     Assert.That(weapon.localScale.x, Is.EqualTo(scale).Within(1e-5f));
-                    Vector3 sight = new Vector3(0, slot == 0 ? .115f : .1f, slot == 0 ? -.04f : -.07f);
+                    // The eye lies on the licensed model's own sight line (ADR-153), not the retired recipe's.
+                    var sightEye = LicensedProps.ForMeshKey(slot == 0 ? "rifle" : "pistol")!.SightEye!.Value;
+                    Vector3 sight = new Vector3(sightEye.X, sightEye.Y, sightEye.Z);
                     Vector3 eye = camera.transform.InverseTransformPoint(weapon.TransformPoint(sight));
                     Assert.That(eye.x, Is.EqualTo(0f).Within(.00001f));
                     Assert.That(eye.y, Is.EqualTo(0f).Within(.00001f));
@@ -488,7 +493,12 @@ namespace Shooter.Tests
                         var hand = weapon.Find(support ? "FP support hand rig" : "FP trigger hand rig");
                         Assert.That(hand, Is.Not.Null);
                         Assert.That(hand.GetComponent<Renderer>(), Is.Null, "ADR-160: the hand skeleton is an IK target, not a drawn glove.");
-                        Assert.That(hand.localPosition, Is.EqualTo(Vector3.zero), "New lives/weapon slots start at the packaged grip.");
+                        // ADR-102: the trigger rig stays at the grip; the support rig moves from the retired recipe's
+                        // bind point onto the licensed model's support point.
+                        var grip = LicensedProps.ForMeshKey(slot == 0 ? "rifle" : "pistol")!.Support!.Value;
+                        var bind = slot == 0 ? new Vector3(0f, .010f, .340f) : new Vector3(-.022f, 0f, -.005f);
+                        var expected = support ? new Vector3(grip.X, grip.Y, grip.Z) - bind : Vector3.zero;
+                        Assert.That(Vector3.Distance(hand.localPosition, expected), Is.LessThan(1e-5f), "New lives/weapon slots start at the model's grip.");
                     }
                 }
                 presentation.ClearAll();
