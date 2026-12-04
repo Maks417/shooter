@@ -5,38 +5,21 @@ using Shooter.Contracts;
 
 namespace Shooter.Generation.Environment
 {
-    /// <summary>ADR-156: licensed models that stand in for cover, containers and parked vehicles.</summary>
-    public enum CoverPropKind
-    {
-        WoodenCrate = 1,
-        CementBag = 2,
-        BarrelA = 3,
-        BarrelB = 4,
-        // 5 was a concrete barrier; ADR-158 removed it (every such slab was a window sill).
-        /// <summary>A 20 ft shipping container (one per 2.6 m of a cargo-container box).</summary>
-        Container = 6,
-        /// <summary>A parked truck feature (placed by presentation from the package's vehicle list).</summary>
-        Truck = 7,
-        /// <summary>A parked trailer feature.</summary>
-        Trailer = 8,
-        /// <summary>A parked fuel tanker feature.</summary>
-        Tanker = 9
-    }
-
     /// <summary>
     /// One prop of a dressed cover block: the model fills the box <see cref="Size"/> (model X, Y, Z; the model's long
     /// horizontal axis is Z) centred on <see cref="Center"/> and turned <see cref="YawDegrees"/> about the vertical.
     /// </summary>
     public readonly struct CoverProp
     {
-        public CoverPropKind Kind { get; }
+        public CoverPropModel Model { get; }
         public Float3 Center { get; }
         public Float3 Size { get; }
         public float YawDegrees { get; }
-        public CoverProp(CoverPropKind kind, Float3 center, Float3 size, float yawDegrees)
+        public CoverProp(CoverPropModel model, Float3 center, Float3 size, float yawDegrees)
         {
+            if (model == null) throw new ArgumentNullException(nameof(model));
             if (size.X <= 0f || size.Y <= 0f || size.Z <= 0f) throw new ArgumentOutOfRangeException(nameof(size));
-            Kind = kind; Center = center; Size = size; YawDegrees = yawDegrees;
+            Model = model; Center = center; Size = size; YawDegrees = yawDegrees;
         }
     }
 
@@ -46,16 +29,11 @@ namespace Shooter.Generation.Environment
     /// is what stops a bullet. The choice is a pure function of the box, so the packaged solids (which omit these boxes)
     /// and the presentation (which draws the props) agree without a package field. A box that arena or Oil Depot
     /// dressing already draws keeps that dressing: the generator checks it first, and presentation reads the package's
-    /// dressed-box list. Collision is never changed.
+    /// dressed-box list. Collision is never changed. Which models exist, their sizes and layouts are data:
+    /// <see cref="CoverPropCatalog"/>, generated from Content/Props/cover-props.json (ADR-160).
     /// </summary>
     public static class CoverPropDressing
     {
-        /// <summary>Nominal model sizes in metres (X, Y, Z), as the pinned files measure.</summary>
-        public const float CrateX = 0.53f, CrateY = 0.465f, CrateZ = 1.166f;
-        /// <summary>The bag is drawn 1.35 times its file size (a large sack), which keeps a stack to a few dozen bags.</summary>
-        public const float BagX = 0.625f, BagY = 0.243f, BagZ = 0.944f;
-        public const float BarrelADiameter = 0.565f, BarrelAHeight = 0.88f;
-        public const float BarrelBDiameter = 0.636f, BarrelBHeight = 0.93f;
         /// <summary>Each prop is drawn this much smaller than its cell, so neighbours show a seam instead of one face.</summary>
         public const float Seam = 0.985f;
 
@@ -83,21 +61,16 @@ namespace Shooter.Generation.Environment
         /// <summary>True for a box that licensed props draw instead of the packaged solids.</summary>
         public static bool Replaces(CollisionBox box) => IsBlock(box) || MapSolidsMesh.IsCargoContainer(box);
 
-        /// <summary>The prop kind of a replaced box.</summary>
-        public static CoverPropKind KindFor(CollisionBox box)
+        /// <summary>The model of a replaced box: the container, or the cover row its stable id picks.</summary>
+        public static CoverPropModel ModelFor(CollisionBox box)
         {
-            if (MapSolidsMesh.IsCargoContainer(box)) return CoverPropKind.Container;
-            switch ((int)(Mix(box.StableId) & 3UL))
-            {
-                case 0: return CoverPropKind.WoodenCrate;
-                case 1: return CoverPropKind.CementBag;
-                case 2: return CoverPropKind.BarrelA;
-                default: return CoverPropKind.BarrelB;
-            }
+            if (MapSolidsMesh.IsCargoContainer(box)) return CoverPropCatalog.Container;
+            var cover = CoverPropCatalog.Cover;
+            return cover[(int)(Mix(box.StableId) % (ulong)cover.Count)];
         }
 
         /// <summary>True for the feature kinds a licensed vehicle model draws instead of the code-drawn dressing.</summary>
-        public static bool LicensedVehicle(ArenaFeatureKind kind) => kind == ArenaFeatureKind.Truck || kind == ArenaFeatureKind.Trailer || kind == ArenaFeatureKind.Tanker;
+        public static bool LicensedVehicle(ArenaFeatureKind kind) => CoverPropCatalog.TryGetVehicle(kind, out _);
 
         /// <summary>
         /// A licensed vehicle filling a vehicle feature's envelope: the model's long axis (Z, front at +Z) lies on the
@@ -105,10 +78,10 @@ namespace Shooter.Generation.Environment
         /// </summary>
         public static CoverProp Vehicle(ArenaFeatureKind kind, Float3 center, Float3 size, float facing)
         {
-            if (!LicensedVehicle(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
+            if (!CoverPropCatalog.TryGetVehicle(kind, out var model)) throw new ArgumentOutOfRangeException(nameof(kind));
             bool alongX = size.X >= size.Z;
             float yaw = (alongX ? 90f : 0f) + (facing >= 0f ? 0f : 180f);
-            return new CoverProp(kind == ArenaFeatureKind.Truck ? CoverPropKind.Truck : kind == ArenaFeatureKind.Trailer ? CoverPropKind.Trailer : CoverPropKind.Tanker, center,
+            return new CoverProp(model, center,
                 new Float3(alongX ? size.Z : size.X, size.Y, alongX ? size.X : size.Z), yaw);
         }
 
@@ -117,21 +90,20 @@ namespace Shooter.Generation.Environment
         {
             var props = new List<CoverProp>();
             if (!Replaces(box)) return props;
-            var kind = KindFor(box);
-            bool alongX = box.Size.X >= box.Size.Z;
-            switch (kind)
+            var model = ModelFor(box);
+            switch (model.Layout)
             {
-                case CoverPropKind.Container:
+                case CoverPropLayout.Container:
+                    bool alongX = box.Size.X >= box.Size.Z;
                     int count = Count(box.Size.Y, 2.6f);
                     for (int level = 0; level < count; level++)
-                        props.Add(new CoverProp(kind, new Float3(box.Center.X, box.Center.Y - box.Size.Y * 0.5f + box.Size.Y / count * (level + 0.5f), box.Center.Z),
+                        props.Add(new CoverProp(model, new Float3(box.Center.X, box.Center.Y - box.Size.Y * 0.5f + box.Size.Y / count * (level + 0.5f), box.Center.Z),
                             new Float3(alongX ? box.Size.Z : box.Size.X, box.Size.Y / count, alongX ? box.Size.X : box.Size.Z),
                             (alongX ? 90f : 0f) + (((Mix(box.StableId) >> level) & 4UL) != 0UL ? 180f : 0f)));
                     break;
-                case CoverPropKind.WoodenCrate: Stack(props, box, kind, CrateX, CrateY, CrateZ, flipLayers: false); break;
-                case CoverPropKind.CementBag: Stack(props, box, kind, BagX, BagY, BagZ, flipLayers: true); break;
-                case CoverPropKind.BarrelA: Barrels(props, box, kind, BarrelADiameter, BarrelAHeight); break;
-                default: Barrels(props, box, kind, BarrelBDiameter, BarrelBHeight); break;
+                case CoverPropLayout.Stack: Stack(props, box, model); break;
+                case CoverPropLayout.Barrels: Barrels(props, box, model); break;
+                default: throw new InvalidOperationException("Cover model " + model.Id + " has no block layout.");
             }
             return props;
         }
@@ -139,8 +111,10 @@ namespace Shooter.Generation.Environment
         private static int Count(float length, float unit) => Math.Max(1, (int)Math.Round(length / unit, MidpointRounding.AwayFromZero));
 
         /// <summary>Layers of box-like props tiling the block.</summary>
-        private static void Stack(List<CoverProp> props, CollisionBox box, CoverPropKind kind, float x, float y, float z, bool flipLayers)
+        private static void Stack(List<CoverProp> props, CollisionBox box, CoverPropModel model)
         {
+            float x = model.Size.X, y = model.Size.Y, z = model.Size.Z;
+            bool flipLayers = model.FlipLayers;
             bool alongX = box.Size.X >= box.Size.Z;
             float length = alongX ? box.Size.X : box.Size.Z, width = alongX ? box.Size.Z : box.Size.X;
             int layers = Count(box.Size.Y, y);
@@ -162,15 +136,16 @@ namespace Shooter.Generation.Environment
                         var center = new Float3(box.Center.X + (alongX ? u : v), baseY + cellHeight * (layer + 0.5f), box.Center.Z + (alongX ? v : u));
                         float sizeZ = (across ? cellWidth : cellLength) * Seam, sizeX = (across ? cellLength : cellWidth) * Seam;
                         float yaw = (modelZOnWorldX ? 90f : 0f) + (flipLayers && ((layer + a + c) & 1) == 1 ? 180f : 0f);
-                        props.Add(new CoverProp(kind, center, new Float3(sizeX, cellHeight, sizeZ), yaw));
+                        props.Add(new CoverProp(model, center, new Float3(sizeX, cellHeight, sizeZ), yaw));
                     }
         }
 
         private static float Stretch(float a, float b, float c) => Math.Max(a, Math.Max(b, c)) / Math.Min(a, Math.Min(b, c));
 
         /// <summary>Upright barrels on a grid, scaled together to the block's height; each stands inside its cell.</summary>
-        private static void Barrels(List<CoverProp> props, CollisionBox box, CoverPropKind kind, float diameter, float height)
+        private static void Barrels(List<CoverProp> props, CollisionBox box, CoverPropModel model)
         {
+            float diameter = model.Size.X, height = model.Size.Y;
             float scale = box.Size.Y / height;
             int countX = Count(box.Size.X, diameter * scale), countZ = Count(box.Size.Z, diameter * scale);
             float cellX = box.Size.X / countX, cellZ = box.Size.Z / countZ;
@@ -181,7 +156,7 @@ namespace Shooter.Generation.Environment
                 {
                     hash = Mix(hash + 0x9E3779B97F4A7C15UL);
                     var center = new Float3(box.Center.X - box.Size.X * 0.5f + cellX * (ix + 0.5f), box.Center.Y, box.Center.Z - box.Size.Z * 0.5f + cellZ * (iz + 0.5f));
-                    props.Add(new CoverProp(kind, center, new Float3(across, box.Size.Y, across), (float)(hash % 12UL) * 30f));
+                    props.Add(new CoverProp(model, center, new Float3(across, box.Size.Y, across), (float)(hash % 12UL) * 30f));
                 }
         }
 

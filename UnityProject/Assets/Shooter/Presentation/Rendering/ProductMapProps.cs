@@ -9,42 +9,14 @@ namespace Shooter.Presentation.Rendering
 {
     /// <summary>
     /// ADR-156: draws the licensed models that stand in for map objects. <see cref="CoverPropDressing"/> lays out
-    /// crates, cement bags, barrels and containers in place of cover and cargo boxes, and the package's
-    /// vehicle list places trucks, tankers and trailers. The packaged solids omit all of them; collision still has every box.
+    /// the models of <see cref="CoverPropCatalog"/> in place of cover and cargo boxes, and the package's
+    /// vehicle list places the catalog's vehicles. The packaged solids omit all of them; collision still has every box.
     /// Each box or vehicle is one combined mesh and one renderer, so it culls and takes its reflection probe on its
     /// own. A missing model is a failure, never a silent plain box.
     /// </summary>
     public static class ProductMapProps
     {
         public const string ResourceFolder = "EnvArt/props/";
-
-        /// <summary>How a pinned model sits in its file: which way is long, which end is the front, what to leave out.</summary>
-        public sealed class Model
-        {
-            public readonly string Name;
-            /// <summary>Degrees about the vertical that bring the model's long axis onto +Z with its front at +Z.</summary>
-            public readonly float TurnDegrees;
-            /// <summary>Scene nodes left out (a loose extra part), by name.</summary>
-            public readonly string[] SkipNodes;
-            public Model(string name, float turnDegrees = 0f, params string[] skipNodes) { Name = name; TurnDegrees = turnDegrees; SkipNodes = skipNodes; }
-        }
-
-        private static readonly Dictionary<CoverPropKind, Model> Models = new Dictionary<CoverPropKind, Model>
-        {
-            [CoverPropKind.WoodenCrate] = new Model("wooden_crate_02"),
-            [CoverPropKind.CementBag] = new Model("cement_bag"),
-            [CoverPropKind.BarrelA] = new Model("barrel_01"),
-            [CoverPropKind.BarrelB] = new Model("barrel_03"),
-            [CoverPropKind.Container] = new Model("shipping_container", 90f),
-            [CoverPropKind.Truck] = new Model("ural_4320"),
-            [CoverPropKind.Trailer] = new Model("truck_trailer", 90f),
-            [CoverPropKind.Tanker] = new Model("fuel_truck"),
-        };
-
-        public static Model ModelOf(CoverPropKind kind) =>
-            Models.TryGetValue(kind, out var model) ? model : throw new ArgumentOutOfRangeException(nameof(kind));
-
-        public static string ModelFor(CoverPropKind kind) => ModelOf(kind).Name;
 
         /// <summary>
         /// True when props draw this box: cover or cargo that no arena or Oil Depot dressing already draws
@@ -64,10 +36,9 @@ namespace Shooter.Presentation.Rendering
             public int Triangles;
         }
 
-        public static Source Load(CoverPropKind kind)
+        public static Source Load(CoverPropModel model)
         {
-            var model = ModelOf(kind);
-            string path = ResourceFolder + model.Name;
+            string path = ResourceFolder + model.ModelName;
             var prefab = Resources.Load<GameObject>(path);
             if (prefab == null) throw new InvalidOperationException("ADR-156: licensed map prop is missing: " + path);
             var source = new Source();
@@ -97,11 +68,12 @@ namespace Shooter.Presentation.Rendering
             return source;
         }
 
-        private static bool Skipped(Transform node, Transform root, Model model)
+        private static bool Skipped(Transform node, Transform root, CoverPropModel model)
         {
-            if (model.SkipNodes.Length == 0) return false;
+            if (model.SkipNodes.Count == 0) return false;
             for (var t = node; t != null && t != root; t = t.parent)
-                if (Array.IndexOf(model.SkipNodes, t.name) >= 0) return true;
+                for (int i = 0; i < model.SkipNodes.Count; i++)
+                    if (model.SkipNodes[i] == t.name) return true;
             return false;
         }
 
@@ -124,7 +96,7 @@ namespace Shooter.Presentation.Rendering
         {
             boxCount = 0; propCount = 0; triangles = 0;
             GameObject? root = null;
-            var sources = new Dictionary<CoverPropKind, Source>();
+            var sources = new Dictionary<CoverPropModel, Source>();
             var layout = new List<CoverProp>();
             int vehicleIndex = 0;
             for (int i = 0; i < boxes.Count + vehicles.Count; i++)
@@ -146,8 +118,8 @@ namespace Shooter.Presentation.Rendering
                     origin = new Vector3(vehicle.Center.X, vehicle.Center.Y, vehicle.Center.Z);
                     label = "vehicle " + (vehicleIndex++).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
-                var kind = layout[0].Kind;
-                if (!sources.TryGetValue(kind, out var source)) sources.Add(kind, source = Load(kind));
+                var model = layout[0].Model;
+                if (!sources.TryGetValue(model, out var source)) sources.Add(model, source = Load(model));
                 var mesh = Combine(source, layout, Matrix4x4.Translate(-origin), own);
                 mesh.name = "Product map prop " + label;
                 if (root == null) { root = new GameObject("Product map props") { layer = 11 }; root.transform.SetParent(parent, false); }

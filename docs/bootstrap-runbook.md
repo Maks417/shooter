@@ -115,7 +115,7 @@ Every Unity wrapper re-runs the curation check. After one full hash verification
 
 **Diagnostic tools** never produce product content: `Compile-Content.ps1` (box collision). The gallery, soldier and M1 compilers were removed by ADR-160.
 
-Product map registry and weapon catalog generators are `python Tools/generate_map_registry.py` and `python Tools/generate_weapon_catalog.py`.
+Product map registry, weapon catalog and map prop catalog generators are `python Tools/generate_map_registry.py`, `python Tools/generate_weapon_catalog.py` and `python Tools/generate_prop_catalog.py`.
 
 ## Benchmarks and hardware evidence
 

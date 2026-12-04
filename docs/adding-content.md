@@ -28,10 +28,15 @@ Details: [weapons](features/geometry-weapons.md).
 
 ## A map prop or vehicle
 
-1. Add the art pack under `Art/Environment/<pack>/Resources/EnvArt/props/`.
-2. Add its entry to `env-art.json` in the environment art `Resources` folder.
-3. Add the placement rule in `Generation/Core/Environment/CoverPropDressing.cs` and the draw mapping in `Presentation/.../ProductMapProps.cs`.
+1. Add the art pack with `./Tools/Add-ArtPack.ps1`; the model goes in `Art/Environment/<pack>/Resources/EnvArt/props/<model>.glb`.
+2. Add a row to `Content/Props/cover-props.json`:
+   - `cover`: a model drawn in place of block cover. `layout` is `stack` (box-like, tiles the block; `size` is the model's X, Y, Z in metres with Z the long axis) or `barrels` (upright, `size` is diameter, height, diameter). `metal` picks the bullet impact sound. Optional: `fileScale` (draw larger than the file), `flipLayers`, `turnDegrees`, `skipNodes`.
+   - `vehicles`: the model for a parked vehicle feature, keyed by `ArenaFeatureKind` name. `turnDegrees` brings the model's front onto +Z.
+   - `container`: the cargo-container model.
+3. Run `python Tools/generate_prop_catalog.py`; it checks the file is pinned and rewrites `CoverPropCatalog.g.cs`. No C# edit is needed.
 4. Recompile content: `./Tools/Compile-GameContent.ps1`.
+
+A cover block picks its model by `hash(box id) % rows`, so adding a cover row changes which block shows which model on every map. Collision never changes. The layout code is `Generation/Core/Environment/CoverPropDressing.cs`; drawing is `Presentation/Rendering/ProductMapProps.cs`.
 
 Details: [maps](features/tdm-map-layouts.md).
 

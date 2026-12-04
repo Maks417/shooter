@@ -57,11 +57,11 @@ public static class ShooterMapCapture
     private static List<(string name, Vector3 eye, Vector3 target)> PropViews(List<CollisionBox> boxes, MapPresentationFeatures.Decoded features)
     {
         var views = new List<(string, Vector3, Vector3)>();
-        var seen = new HashSet<CoverPropKind>();
+        var seen = new HashSet<CoverPropModel>();
         var dressed = new HashSet<ulong>(features.DressedBoxIds);
-        void Add(CoverPropKind kind, Vector3 target, float reach)
+        void Add(CoverPropModel model, Vector3 target, float reach)
         {
-            if (!seen.Add(kind)) return;
+            if (!seen.Add(model)) return;
             // The eye of eight around the object whose line of sight crosses the fewest other boxes.
             Vector3 best = default; int bestHits = int.MaxValue;
             for (int step = 0; step < 8; step++)
@@ -78,14 +78,14 @@ public static class ShooterMapCapture
                 }
                 if (hits < bestHits) { bestHits = hits; best = eye; }
             }
-            views.Add(("prop-" + ProductMapProps.ModelFor(kind), best, target));
+            views.Add(("prop-" + model.ModelName, best, target));
         }
         foreach (var box in boxes)
             if (ProductMapProps.Draws(box, dressed))
-                Add(CoverPropDressing.KindFor(box), new Vector3(box.Center.X, box.Center.Y, box.Center.Z), 2.4f + Mathf.Max(box.Size.X, box.Size.Z) * 0.6f);
+                Add(CoverPropDressing.ModelFor(box), new Vector3(box.Center.X, box.Center.Y, box.Center.Z), 2.4f + Mathf.Max(box.Size.X, box.Size.Z) * 0.6f);
         foreach (var vehicle in features.Vehicles)
             if (CoverPropDressing.LicensedVehicle(vehicle.Kind))
-                Add(CoverPropDressing.Vehicle(vehicle.Kind, vehicle.Center, vehicle.Size, vehicle.Facing).Kind, new Vector3(vehicle.Center.X, vehicle.Center.Y, vehicle.Center.Z), 7f);
+                Add(CoverPropDressing.Vehicle(vehicle.Kind, vehicle.Center, vehicle.Size, vehicle.Facing).Model, new Vector3(vehicle.Center.X, vehicle.Center.Y, vehicle.Center.Z), 7f);
         return views;
     }
 
