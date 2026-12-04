@@ -161,7 +161,7 @@ namespace Shooter.Tests
             try
             {
                 var baked = LicensedProps.All.Where(p => p.FromView.HasValue).ToArray();
-                Assert.That(baked.Select(p => p.MeshKey), Is.EquivalentTo(new[] { "ak47", "m4a1", "g17", "knife" }));
+                Assert.That(baked.Select(p => p.MeshKey), Is.EquivalentTo(new[] { "ak47", "m4a1", "g17", "knife", "rifle", "rifle-carbine", "pistol" }));
                 foreach (var definition in baked)
                 {
                     var art = LicensedPropMesh.Load(definition, owned.Add);
@@ -173,6 +173,9 @@ namespace Shooter.Tests
                         Assert.That(bounds.min.z, Is.LessThan(-.04f), "handle behind the grip");
                         continue;
                     }
+                    // ADR-160: the legacy test guns borrow the M4 and G17 packs with those guns' placement; only a
+                    // weapon baking its own pack is held against its own recipe frame.
+                    if (definition.MeshKey == "rifle" || definition.MeshKey == "rifle-carbine" || definition.MeshKey == "pistol") continue;
                     var source = WeaponMeshCatalog.All.Single(s => s.MeshKey == definition.MeshKey);
                     var sockets = WeaponGeometry.Sockets(source.Recipe!);
                     var procedural = WeaponGeometry.Build(source.Recipe!).Lods[0];

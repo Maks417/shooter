@@ -49,12 +49,10 @@ namespace Shooter.Bootstrap
         /// <summary>The command-line selections the client modes choose between.</summary>
         private sealed class ClientArgs
         {
-            public string Gallery = "", Soldier = "", Benchmark = "";
+            public string Benchmark = "";
 
             public static ClientArgs Read() => new ClientArgs
             {
-                Gallery = FoundationEntry.CommandLine("-shooterContentGallery", ""),
-                Soldier = FoundationEntry.CommandLine("-shooterSoldierGallery", ""),
                 Benchmark = FoundationEntry.CommandLine("-shooterBenchmark", "")
             };
         }
@@ -75,12 +73,10 @@ namespace Shooter.Bootstrap
             new ClientMode
             {
                 Name = "product-shell",
-                Matches = (a, c) => a.ProductMode && c.Soldier.Length == 0 && c.Gallery.Length == 0 && c.Benchmark.Length == 0,
+                Matches = (a, c) => a.ProductMode && c.Benchmark.Length == 0,
                 Install = InstallProductShell
             },
-            new ClientMode { Name = "soldier-gallery", Matches = (a, c) => c.Soldier.Length != 0, Install = InstallSoldierGallery, AddsBenchmarkRecorder = true },
-            new ClientMode { Name = "foundation-or-material", Matches = (a, c) => c.Gallery.Length == 0, Install = InstallFoundationView, AddsBenchmarkRecorder = true },
-            new ClientMode { Name = "content-gallery", Matches = (a, c) => true, Install = InstallContentGallery, AddsBenchmarkRecorder = true }
+            new ClientMode { Name = "foundation-or-material", Matches = (a, c) => true, Install = InstallFoundationView, AddsBenchmarkRecorder = true }
         };
 
         /// <summary>Mode names in precedence order (diagnostics and tests).</summary>
@@ -138,32 +134,12 @@ namespace Shooter.Bootstrap
             return Shooter.Game.Contracts.GameContractVersion.IsAllowedTeamSize(size) ? size : (byte)5;
         }
 
-        private static void InstallSoldierGallery(FoundationEntry authority, ClientArgs args)
-        {
-            if (args.Gallery.Length != 0 || args.Benchmark.Length != 0)
-                throw new System.ArgumentException("Soldier diagnostics require their own view, separate from gallery and benchmark.");
-            var hash = new Shooter.Contracts.ContentId(FoundationEntry.CommandLine("-shooterContentToolchainHash", ""));
-            string report = FoundationEntry.CommandLine("-shooterRigReport", "");
-            var view = SoldierGallery.Create(args.Soldier, hash, report.Length == 0 ? 1 : 8);
-            view.Scenario = FoundationEntry.CommandLine("-shooterRigScenario", "walk");
-            if (report.Length != 0) new GameObject("Eight-rig timing diagnostic").AddComponent<RigTimingDiagnostic>().Initialize(view, report,
-                FoundationEntry.CommandLine("-shooterSourceCommit", ""), hash.ToString());
-        }
-
         private static void InstallFoundationView(FoundationEntry authority, ClientArgs args)
         {
             if (args.Benchmark == MaterialBenchmarkRecipe.Workload)
                 MaterialBenchmarkView.Create(FoundationEntry.CommandLine("-shooterMaterialCache", ""),
                     new Shooter.Contracts.ContentId(FoundationEntry.CommandLine("-shooterContentToolchainHash", "")), Shader.Find("Shooter/ProceduralSurface"));
             else FoundationView.Create();
-        }
-
-        private static void InstallContentGallery(FoundationEntry authority, ClientArgs args)
-        {
-            if (args.Benchmark.Length != 0)
-                throw new System.ArgumentException("M1-content-gallery-v1 is a diagnostic, not a B01 benchmark substitution.");
-            var hash = new Shooter.Contracts.ContentId(FoundationEntry.CommandLine("-shooterContentToolchainHash", ""));
-            GeneratedGallery.Create(args.Gallery, hash, Shader.Find("Shooter/ProceduralSurface"));
         }
 
         private sealed class EntryShellBackend : IProductShellBackend, IProductMenuVisualSource

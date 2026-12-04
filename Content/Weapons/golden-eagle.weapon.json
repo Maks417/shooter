@@ -24,6 +24,33 @@
   "visual": {
     "meshKey": "golden-eagle",
     "geometryRecipe": "golden-eagle",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        -0.025,
+        -0.005,
+        -0.01
+      ],
+      "magazine": [
+        0,
+        -0.08,
+        -0.03
+      ],
+      "sightEye": [
+        0,
+        0.124,
+        -0.07
+      ],
+      "muzzle": [
+        0,
+        0.09,
+        0.185
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.15,
     "nearFieldHipBias": [

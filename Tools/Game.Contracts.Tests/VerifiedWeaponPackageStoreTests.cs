@@ -42,9 +42,10 @@ namespace Shooter.Game.Contracts.Tests
             Assert.True(store.TryLoadVisual(new MapId("training-compound"), "low", lowRoot, out var visuals, out string diagnostic), diagnostic);
             Assert.True(visuals.HasWeapons);
             Assert.Equal(WeaponPackage.Build(toolchain).PackageRootHash, visuals.WeaponPackageRootHash);
-            Assert.True(MapVisualClosure.DecodeWeaponLod(visuals, "rifle-carbine", 3).Positions.Count > 0);
-            Assert.NotNull(MapVisualClosure.DecodeWeaponMagazine(visuals, "rifle"));
-            Assert.Null(MapVisualClosure.DecodeWeaponMagazine(visuals, "knife"));
+            // ADR-160: only the iron and collimator sights are still generated; every gun is a licensed model.
+            Assert.True(MapVisualClosure.DecodeWeaponLod(visuals, "sight-collimator-ar", 3).Positions.Count > 0);
+            Assert.Null(MapVisualClosure.DecodeWeaponMagazine(visuals, "rifle"));
+            Assert.Throws<System.InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(visuals, "rifle", 0));
         }
 
         [Fact]

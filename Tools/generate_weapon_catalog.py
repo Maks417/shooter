@@ -38,6 +38,13 @@ ASSETS = Path("UnityProject/Assets/Shooter")
 CATALOG_OUT = ASSETS / "Simulation/Combat/WeaponCatalog.g.cs"
 PROFILES_OUT = ASSETS / "Presentation/Model/View/WeaponVisualProfiles.g.cs"
 MESHES_OUT = ASSETS / "Generation/Core/Environment/WeaponMeshCatalog.g.cs"
+MOUNTS_OUT = ASSETS / "Generation/Core/Environment/WeaponSightMounts.g.cs"
+# ADR-160: sight rail data per mount kind (the line of sight of each mounted sight, in the gun's weapon space).
+MOUNTS = Path("Content/Sights/mounts.json")
+MOUNTS_SCHEMA_ID = "shooter.sight-mounts.v1"
+# ADR-160: weapon-space points of a gun (visual.sockets); the shoulder exists only on a long gun.
+SOCKET_REQUIRED = ["grip", "support", "magazine", "sightEye", "muzzle"]
+SOCKET_OPTIONAL = ["shoulder"]
 SIGHTS_OUT = ASSETS / "Simulation/Combat/SightCatalog.g.cs"
 SIGHT_CHOICES_OUT = ASSETS / "Presentation/Model/View/WeaponSightChoices.g.cs"
 GLYPHS_OUT = ASSETS / "Presentation/Model/Hud/KillFeedGlyphs.g.cs"
@@ -94,6 +101,8 @@ COMBAT_REQUIRED = ["fireMode", "fireIntervalTicks", "reloadTicks", "equipTicks",
 VISUAL_REQUIRED = ["meshKey", "optic", "magazineCycle", "nearFieldScale", "nearFieldHipBias", "hipRotationDegrees",
                    "cycleTravelMeters"]
 VISUAL_OPTIONAL = {"geometryRecipe", "geometryParts", "muzzleFx", "adsSeconds",
+                   # ADR-160: hand, shoulder, eye and muzzle points of a gun, in weapon space (metres).
+                   "sockets",
                    # ADR-102: handling choreography, magnified-optic FOV and muzzle flash size.
                    "handlingStyle", "adsFovDegrees", "muzzleFlashScale", "muzzleFlashSideJets",
                    # ADR-107: rail-mounted sight choices {"default": name, "allowed": [names]}.
@@ -579,12 +588,16 @@ def licensed_prop(root: Path, value, where, mesh_key, family, sights, own_view):
     gun = family in GUN_FAMILIES
     if not gun and mesh_key not in PROP_MESH_KEYS:
         raise DefinitionError(where + ": only a gun or a built-in prop (" + ", ".join(sorted(PROP_MESH_KEYS)) + ") takes a licensed model")
-    from_view = boolean(value.get("fromView", False), where + ".fromView")
+    # ADR-160: fromView may name another weapon ("weapons/<id>") whose pack is baked for this key (the legacy test guns).
+    from_view_of = value.get("fromView") if isinstance(value.get("fromView"), str) else None
+    if from_view_of is not None and not re.match(r"^weapons/[a-z0-9]+(-[a-z0-9]+)*$", from_view_of):
+        raise DefinitionError(where + ".fromView: expected true or weapons/<kebab-name>")
+    from_view = True if from_view_of is not None else boolean(value.get("fromView", False), where + ".fromView")
     slots = []
     if from_view:
         if "resource" in value or "model" in value or "slots" in value:
-            raise DefinitionError(where + ": fromView bakes the weapon's own licensed pack; it takes no resource, model or slots")
-        if own_view is None or "rigFrom" in own_view or "gun" in own_view:
+            raise DefinitionError(where + ": fromView bakes a licensed pack; it takes no resource, model or slots")
+        if from_view_of is None and (own_view is None or "rigFrom" in own_view or "gun" in own_view):
             raise DefinitionError(where + ".fromView: needs the weapon's own visual.licensedView pack (not a held gun)")
         resource = model = None
     else:
@@ -609,7 +622,7 @@ def licensed_prop(root: Path, value, where, mesh_key, family, sights, own_view):
     scale = number(value["scale"], where + ".scale", maximum=100)
     if float(scale) <= 0:
         raise DefinitionError(where + ".scale: must be above 0")
-    result = {"resource": resource, "model": model, "fromView": from_view,
+    result = {"resource": resource, "model": model, "fromView": from_view, "fromViewOf": from_view_of,
               "origin": vector(value["origin"], where + ".origin", 100),
               "scale": scale,
               "rotationDegrees": vector(value.get("rotationDegrees", [Literal("0"), Literal("0"), Literal("0")]),
@@ -830,6 +843,17 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         recipe_version = recipe.get("generatorVersion")
         recipe_kind = recipe.get("parameters", {}).get("kind")
 
+    sockets = None
+    if family in GUN_FAMILIES:
+        if "sockets" not in visual:
+            raise DefinitionError(v + "sockets: required for a gun (grip, support, magazine, sightEye, muzzle; shoulder on a long gun)")
+        keys(visual["sockets"], v + "sockets", SOCKET_REQUIRED, SOCKET_OPTIONAL)
+        sockets = {name: vector(value, v + "sockets." + name, 2) for name, value in visual["sockets"].items()}
+        if family == "PrimaryGun" and "shoulder" not in sockets:
+            raise DefinitionError(v + "sockets.shoulder: required for a primary gun")
+    elif "sockets" in visual:
+        raise DefinitionError(v + "sockets: only guns have sockets")
+
     sights = None
     mounted = "geometryRecipe" in visual and recipe_version in MOUNT_VERSIONS and recipe_kind in MOUNT_KINDS
     if "sights" in visual:
@@ -837,7 +861,9 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
             raise DefinitionError(v + "sights: only primary guns built from a geometry.weapon 1.4.0/1.5.0"
                                   + " rail recipe take mounted sights")
         spec = visual["sights"]
-        keys(spec, v + "sights", ["default", "allowed"])
+        keys(spec, v + "sights", ["mountKind", "default", "allowed"])
+        if spec["mountKind"] != recipe_kind:
+            raise DefinitionError(v + "sights.mountKind: the geometry recipe is a " + str(recipe_kind) + " body")
         allowed = spec["allowed"]
         if not isinstance(allowed, list) or not allowed:
             raise DefinitionError(v + "sights.allowed: expected a non-empty list")
@@ -899,6 +925,7 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         "glyph": glyph,
         "silhouette": silhouette,
         "recipeSource": recipe_source,
+        "sockets": sockets,
         "sights": sights,
         "viewPose": view_pose(visual.get("viewPose"), v + "viewPose"),
         "licensedView": licensed,
@@ -931,7 +958,7 @@ def resolve_donors(weapons):
         if donor["family"] not in GUN_FAMILIES:
             raise DefinitionError(where + ": the donor must be a gun")
         dp = donor["licensedProp"]
-        if dp is None or not dp["fromView"]:
+        if dp is None or not dp["fromView"] or dp["fromViewOf"] is not None:
             raise DefinitionError(where + ": the donor needs its baked visual.licensedProp (fromView) placement")
         resolved = {k: dv[k] for k in DONOR_COPIED}
         gun = lv["gun"]
@@ -967,6 +994,8 @@ def load(root: Path) -> list:
         if previous["recipeSource"] != weapon["recipeSource"]:
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " is built from a different recipe in "
                                   + previous["source"])
+        if previous["sockets"] != weapon["sockets"]:
+            raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " has different sockets in " + previous["source"])
         if previous["skin"] != weapon["skin"]:
             # ADR-150: a skin dresses the packaged mesh, so every weapon drawn with one mesh wears the same skin.
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " wears a different skin in " + previous["source"])
@@ -976,6 +1005,15 @@ def load(root: Path) -> list:
         if weapon["licensedProp"] is not None and weapon["skin"] is not None:
             raise DefinitionError(weapon["source"] + ": a licensed prop model wears its own textures, not a skin")
     resolve_donors(weapons)
+    by_id = {w["id"]: w for w in weapons}
+    for weapon in weapons:
+        lp = weapon["licensedProp"]
+        if lp is None or lp["fromViewOf"] is None:
+            continue
+        donor = by_id.get(lp["fromViewOf"])
+        dv = None if donor is None else donor["licensedView"]
+        if dv is None or "rigFrom" in dv or dv.get("gun") is not None or lp["fromViewOf"] == weapon["id"]:
+            raise DefinitionError(weapon["source"] + ".visual.licensedProp.fromView: " + lp["fromViewOf"] + " is not another weapon with a licensed pack of its own")
     families = {w["family"] for w in weapons}
     for required in sorted(FAMILY_FIRE_MODES):
         if required not in families:
@@ -1127,7 +1165,58 @@ def csharp_string(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def render_meshes(weapons) -> str:
+def render_sockets(sockets) -> str:
+    text = "new WeaponSockets(" + ", ".join(name + ": " + float3(sockets[name]) for name in SOCKET_REQUIRED)
+    if "shoulder" in sockets:
+        text += ", shoulder: " + float3(sockets["shoulder"])
+    return text + ")"
+
+
+def load_mounts(root: Path) -> dict:
+    """ADR-160: Content/Sights/mounts.json, the eye of every mounted sight on every mount kind and whether it has a mesh."""
+    path = root / MOUNTS
+    where = str(MOUNTS)
+    if not path.is_file():
+        raise DefinitionError(where + ": not found")
+    raw = path.read_bytes()
+    if b"\r" in raw:
+        raise DefinitionError(where + ": expected LF line endings")
+    doc = parse(raw.decode("utf-8"), where)
+    keys(doc, where, ["schemaId", "sights", "kinds"])
+    if doc["schemaId"] != MOUNTS_SCHEMA_ID:
+        raise DefinitionError(where + ".schemaId: expected " + MOUNTS_SCHEMA_ID)
+    if doc["sights"] != SIGHT_ORDER:
+        raise DefinitionError(where + ".sights: expected " + ", ".join(SIGHT_ORDER))
+    if not isinstance(doc["kinds"], dict) or set(doc["kinds"]) != MOUNT_KINDS:
+        raise DefinitionError(where + ".kinds: expected exactly " + ", ".join(sorted(MOUNT_KINDS)))
+    kinds = {}
+    for kind, rows in doc["kinds"].items():
+        keys(rows, where + ".kinds." + kind, SIGHT_ORDER)
+        kinds[kind] = {}
+        for sight in SIGHT_ORDER:
+            row_where = where + ".kinds." + kind + "." + sight
+            keys(rows[sight], row_where, ["eye", "mesh"])
+            kinds[kind][sight] = {"eye": vector(rows[sight]["eye"], row_where + ".eye", 2), "mesh": boolean(rows[sight]["mesh"], row_where + ".mesh")}
+    return kinds
+
+
+def render_mounts(mounts) -> str:
+    rows = []
+    for kind in mounts:
+        for sight in SIGHT_ORDER:
+            row = mounts[kind][sight]
+            rows.append("            [\"" + kind + "/" + sight + "\"] = (" + float3(row["eye"]) + ", " + b(row["mesh"]) + ")")
+    return (HEADER + "#nullable enable\nusing System.Collections.Generic;\nusing Shooter.Contracts;\n\n"
+            "namespace Shooter.Generation.Environment\n{\n    public static partial class WeaponSightMounts\n    {\n"
+            "        private static readonly string[] GeneratedSights = { " + ", ".join('"' + n + '"' for n in SIGHT_ORDER) + " };\n"
+            "        private static readonly string[] GeneratedKinds = { " + ", ".join('"' + k + '"' for k in mounts) + " };\n\n"
+            "        private static Dictionary<string, (Float3 eye, bool mesh)> CreateGeneratedRows() => new Dictionary<string, (Float3 eye, bool mesh)>\n        {\n"
+            + ",\n".join(rows) + "\n        };\n    }\n}\n")
+
+
+def render_meshes(weapons, sights=()) -> str:
+    # ADR-160: a key a licensed model draws (ADR-152/153) is flagged so the weapon package carries no generated mesh for it.
+    licensed_sights = {name for sight in sights for name in sight["sights"]}
     rows, seen = [], set()
     for w in weapons:
         if w["meshKey"] in seen:
@@ -1135,11 +1224,14 @@ def render_meshes(weapons) -> str:
         seen.add(w["meshKey"])
         if w["recipeSource"] is None:
             rows.append("            // " + w["source"] + "\n"
-                        "            WeaponMeshSource.Prop(\"" + w["meshKey"] + "\")")
+                        "            WeaponMeshSource.Prop(\"" + w["meshKey"] + "\""
+                        + (", licensedModel: true" if w["licensedProp"] is not None else "") + ")")
         else:
             rows.append("            // " + w["source"] + "\n"
                         "            WeaponMeshSource.FromRecipe(\"" + w["meshKey"] + "\",\n"
-                        "                " + csharp_string(w["recipeSource"]) + ")")
+                        "                " + csharp_string(w["recipeSource"]) + ",\n"
+                        "                " + render_sockets(w["sockets"])
+                        + (", licensedModel: true" if w["licensedProp"] is not None else "") + ")")
     # ADR-107: one mesh set per (sight, archetype) any gun allows; AK irons are part of the body.
     for w in weapons:
         if w["sights"] is None:
@@ -1151,8 +1243,9 @@ def render_meshes(weapons) -> str:
                 continue
             seen.add(key)
             rows.append("            // ADR-107 " + name + " on the " + kind + " rail (" + w["source"] + ")\n"
-                        "            WeaponMeshSource.MountedSight(\"" + name + "\", \"" + kind + "\")")
-    return (HEADER + "#nullable enable\n\nnamespace Shooter.Generation.Environment\n{\n"
+                        "            WeaponMeshSource.MountedSight(\"" + name + "\", \"" + kind + "\""
+                        + (", licensedModel: true" if name in licensed_sights else "") + ")")
+    return (HEADER + "#nullable enable\nusing Shooter.Contracts;\n\nnamespace Shooter.Generation.Environment\n{\n"
             "    public static partial class WeaponMeshCatalog\n    {\n"
             "        private static WeaponMeshSource[] CreateGeneratedSources() => new[]\n        {\n"
             + ",\n".join(rows) + "\n        };\n    }\n}\n")
@@ -1356,7 +1449,7 @@ def render_props(weapons, sights=()) -> str:
         seen.add(w["meshKey"])
         extra = []
         if lp["fromView"]:
-            extra.append("fromView: new DefinitionId(\"" + w["id"] + "\")")
+            extra.append("fromView: new DefinitionId(\"" + (lp["fromViewOf"] or w["id"]) + "\")")
         for key in ("support", "sightEye", "rail"):
             if lp[key] is not None:
                 extra.append(key + ": " + float3(lp[key]))
@@ -1392,7 +1485,7 @@ def outputs(root: Path) -> dict:
     weapons = load(root)
     result = {}
     for relative, text in ((CATALOG_OUT, render_catalog(weapons)), (PROFILES_OUT, render_profiles(weapons)),
-                           (MESHES_OUT, render_meshes(weapons)), (SIGHTS_OUT, render_sights(weapons)),
+                           (MESHES_OUT, render_meshes(weapons, load_sights(root))), (MOUNTS_OUT, render_mounts(load_mounts(root))), (SIGHTS_OUT, render_sights(weapons)),
                            (SIGHT_CHOICES_OUT, render_sight_choices(weapons)), (GLYPHS_OUT, render_glyphs(weapons)),
                            (SHOT_VOICES_OUT, render_shot_voices(weapons)), (LICENSED_OUT, render_licensed(weapons)),
                            (SKINS_OUT, render_skins(weapons, load_skins(root))), (PROPS_OUT, render_props(weapons, load_sights(root)))):

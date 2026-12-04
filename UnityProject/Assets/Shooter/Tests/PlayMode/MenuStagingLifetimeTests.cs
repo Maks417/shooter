@@ -32,7 +32,7 @@ namespace Shooter.Tests
                     .Concat(weapon.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(r=>r.sharedMesh)).ToArray();
                 // ADR-099: the hidden "FP fresh magazine" child reuses the packaged magazine mesh (no new geometry).
                 // ADR-107: plus the "FP sight" child that carries the mounted sight mesh.
-                Assert.That(meshes.Length, Is.EqualTo(7), "Weapon, magazine, fresh magazine, cycle, sight and both packaged hands must be present.");
+                Assert.That(meshes.Length, Is.EqualTo(5), "Weapon, magazine, fresh magazine, cycle and sight must be present; the hand skeletons carry no mesh (ADR-160).");
                 Object.Destroy(presentation.gameObject);
                 yield return null;
                 yield return null;
@@ -94,7 +94,9 @@ namespace Shooter.Tests
                 yield return null; // OnDestroy schedules owned resources for deferred destruction.
                 // ADR-159: the soldier's colour and normal maps are imported assets shared through Resources, not owned
                 // copies; they outlive the stage like the models they came with. Everything else must be gone.
-                bool Shared(Object r) => r is Texture && Resources.Load<Texture>("SoldierArt/sfop/" + r.name) == r;
+                // ADR-160: the showcase rifle is the licensed M4, whose pinned textures are shared the same way.
+                bool Shared(Object r) => r is Texture && (Resources.Load<Texture>("SoldierArt/sfop/" + r.name) == r ||
+                                                          Resources.Load<Texture>("WeaponArt/m4-pilot/" + r.name) == r);
                 Assert.That(resources.Where(r => r != null && !Shared(r)).Select(r => r.name).ToArray(), Is.Empty,
                     "Suspended menu destruction must release all owned GPU resources.");
             }

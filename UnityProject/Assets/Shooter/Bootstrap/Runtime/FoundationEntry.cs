@@ -124,8 +124,6 @@ namespace Shooter.Bootstrap
                 string benchmarkWorkload = CommandLine("-shooterBenchmark", "");
                 bool productTdmBenchmark = ProductTdmWorkloads.IsProductWorkload(benchmarkWorkload);
                 diagnosticMode = smokeSeconds > 0 || CommandLine("-shooterDiagnostic", "0") == "1"
-                    || CommandLine("-shooterContentGallery", "").Length != 0
-                    || CommandLine("-shooterSoldierGallery", "").Length != 0
                     || (benchmarkWorkload.Length != 0 && !productTdmBenchmark);
 
                 if (diagnosticMode) StartDiagnostic();

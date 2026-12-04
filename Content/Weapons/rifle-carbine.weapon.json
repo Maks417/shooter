@@ -21,6 +21,38 @@
   "visual": {
     "meshKey": "rifle-carbine",
     "geometryRecipe": "rifle-carbine",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.01,
+        0.34
+      ],
+      "magazine": [
+        0,
+        -0.075,
+        0.065
+      ],
+      "shoulder": [
+        0,
+        0.06,
+        -0.32
+      ],
+      "sightEye": [
+        0,
+        0.115,
+        -0.04
+      ],
+      "muzzle": [
+        0,
+        0.08,
+        0.64
+      ]
+    },
     "optic": "ScopedPip",
     "magazineCycle": true,
     "nearFieldScale": 1.1,
@@ -35,7 +67,31 @@
       -4
     ],
     "cycleTravelMeters": 0.06,
-    "muzzleFx": "carbine"
+    "muzzleFx": "carbine",
+    "licensedProp": {
+      "fromView": "weapons/m4a1",
+      "origin": [
+        0,
+        -0.0519,
+        -0.0456
+      ],
+      "scale": 1,
+      "rotationDegrees": [
+        0.21,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.0141,
+        0.2373
+      ],
+      "sightEye": [
+        -0.0034,
+        0.1374,
+        -0.1074
+      ]
+    }
   },
   "audio": {
     "shot": "RifleShot"

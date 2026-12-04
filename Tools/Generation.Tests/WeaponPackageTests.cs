@@ -29,10 +29,20 @@ public sealed class WeaponPackageTests : IDisposable
         var bytes = build.Dependencies.ToDictionary(d => d.Path, d => d.Bytes);
         foreach (var source in WeaponMeshCatalog.All)
         {
+            // ADR-160: a key a licensed model draws (ADR-152/153) carries no generated mesh.
+            if (!source.Packaged)
+            {
+                Assert.All(WeaponMeshCatalog.LodPaths(source.MeshKey), path => Assert.False(bytes.ContainsKey(path), path));
+                Assert.Null(WeaponMeshCatalog.MagazinePath(source.MeshKey));
+                continue;
+            }
             foreach (string path in WeaponMeshCatalog.LodPaths(source.MeshKey))
                 Assert.True(GeometryCodec.DecodeMesh(ArtifactCodec.Decode(bytes[path], ContentKind.Mesh, source.Fingerprint, toolchain)).Positions.Count > 0, path);
             Assert.Equal(source.HasMagazineCycle, WeaponMeshCatalog.MagazinePath(source.MeshKey) != null);
         }
+        // Only the iron and collimator sights are still generated; every gun and prop is a licensed model.
+        Assert.DoesNotContain(WeaponMeshCatalog.All, s => !s.IsSight && s.Packaged);
+        Assert.All(WeaponMeshCatalog.All.Where(s => s.IsSight), s => Assert.Equal(s.Sight == "irons" || s.Sight == "collimator", s.Packaged));
         Assert.Equal(new[] { "rifle", "rifle-carbine", "pistol", "knife", "grenade", "ak47", "ak102", "m16", "mk14", "mtac338", "g17", "golden-eagle",
                 "m4a1", "m24", "mk16", "m870" },
             WeaponMeshCatalog.All.Where(s => !s.IsSight).Select(s => s.MeshKey));
@@ -51,13 +61,13 @@ public sealed class WeaponPackageTests : IDisposable
     public void GunMeshesAreByteIdenticalToTheirGeometryWeaponRecipes()
     {
         var bytes = WeaponPackage.Build(toolchain).Dependencies.ToDictionary(d => d.Path, d => d.Bytes);
-        foreach (var source in WeaponMeshCatalog.All.Where(s => s.IsSight))
+        foreach (var source in WeaponMeshCatalog.All.Where(s => s.IsSight && s.Packaged))
         {
             byte[] sight = ArtifactCodec.Encode(ContentKind.Mesh, GeometryCodec.EncodeMesh(WeaponSights.BuildLods(source.MountKind!, source.Sight!)[0]),
                 WeaponMeshCatalog.SightFingerprint, toolchain);
             Assert.Equal(sight, bytes[WeaponMeshCatalog.LodPath(source.MeshKey, 0)]);
         }
-        foreach (var source in WeaponMeshCatalog.All.Where(s => s.Recipe != null))
+        foreach (var source in WeaponMeshCatalog.All.Where(s => s.Recipe != null && s.Packaged))
         {
             var gun = WeaponGeometry.Build(source.Recipe!);
             // Meshes carry their recipe's own generator version (ADR-082; 1.2.0 arsenal recipes under ADR-102).
@@ -79,7 +89,7 @@ public sealed class WeaponPackageTests : IDisposable
             Assert.DoesNotContain(package.Dependencies, d => weaponPaths.Contains(d.Path));
             Assert.True(MapVisualClosure.TryExtract(package.Dependencies, mapId, profile, toolchain, out var payloads, out string diagnostic), diagnostic);
             Assert.False(payloads.HasWeapons);
-            Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, "rifle", 0));
+            Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, "sight-collimator-ar", 0));
         }
     }
 
@@ -98,7 +108,7 @@ public sealed class WeaponPackageTests : IDisposable
         var combined = visuals.WithWeapons(weapons);
         Assert.True(combined.HasWeapons);
         Assert.Equal(weapons.PackageRootHash, combined.WeaponPackageRootHash);
-        Assert.True(MapVisualClosure.DecodeWeaponLod(combined, "pistol", 3).Positions.Count > 0);
+        Assert.True(MapVisualClosure.DecodeWeaponLod(combined, "sight-collimator-ar", 3).Positions.Count > 0);
 
         // Republishing the same content is idempotent.
         Assert.True(WeaponPackage.TryPublish(root, toolchain, out var again, out diagnostic), diagnostic);
@@ -125,7 +135,7 @@ public sealed class WeaponPackageTests : IDisposable
         Assert.Equal("weapon-index-toolchain-mismatch", foreign);
 
         string dir = MapPackagePublisher.PackageDirectory(root, build.PackageRootHash);
-        string mesh = Path.Combine(dir, WeaponMeshCatalog.LodPath("rifle", 0));
+        string mesh = Path.Combine(dir, WeaponMeshCatalog.LodPath("sight-collimator-ar", 0));
         byte[] bytes = File.ReadAllBytes(mesh);
         bytes[bytes.Length - 1] ^= 1;
         File.WriteAllBytes(mesh, bytes);

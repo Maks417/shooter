@@ -77,7 +77,8 @@ namespace Shooter.Tests
                     Assert.That(scene.MapCard(map), Is.Not.Null);
                 }
                 foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
-                    Assert.That(filter.sharedMesh.GetVertexAttributeDimension(UnityEngine.Rendering.VertexAttribute.Tangent), Is.EqualTo(4),
+                    // A licensed gun may have no separate cycle part; its child then carries no mesh.
+                    if (filter.sharedMesh != null) Assert.That(filter.sharedMesh.GetVertexAttributeDimension(UnityEngine.Rendering.VertexAttribute.Tangent), Is.EqualTo(4),
                         "Packaged tangent frames must reach the normal-mapped stage.");
                 Assert.That(root.GetComponentsInChildren<MeshRenderer>().Length, Is.LessThan(200));
                 Assert.That(root.GetComponentsInChildren<Collider>().Length, Is.Zero);

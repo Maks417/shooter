@@ -241,14 +241,12 @@ namespace Shooter.Tests
                 Color uniform = bodyMaterial.GetColor("_BaseColor");
                 Assert.That(uniform.r, Is.GreaterThan(0.99f)); Assert.That(uniform.g, Is.GreaterThan(0.99f)); Assert.That(uniform.b, Is.GreaterThan(0.99f));
                 var fpWeapon = camera.transform.Find("Local FP rifle").GetComponent<MeshRenderer>();
-                Assert.That(fpWeapon.sharedMaterials.Length, Is.GreaterThanOrEqualTo(2));
-                Assert.That(fpWeapon.sharedMaterials[0].GetFloat("_Metallic"), Is.GreaterThan(0.7f));
+                // ADR-160: the default rifle is the licensed M4 with its own pinned textures, not a generated finish.
+                Assert.That(fpWeapon.sharedMaterials.Length, Is.GreaterThanOrEqualTo(1));
                 foreach (var material in fpWeapon.sharedMaterials)
                 {
-                    Assert.That(material.GetTexture("_BaseMap").width, Is.EqualTo(128));
+                    Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null);
                     Assert.That(material.GetTexture("_BumpMap"), Is.Not.Null);
-                    Assert.That(material.GetTexture("_MetallicGlossMap"), Is.SameAs(material.GetTexture("_OcclusionMap")));
-                    Assert.That(material.GetFloat("_Smoothness"), Is.EqualTo(1f), "Spatial mask owns the finish, not a flat fallback scalar.");
                     Assert.That(material.IsKeywordEnabled("_NORMALMAP"), Is.True);
                 }
 

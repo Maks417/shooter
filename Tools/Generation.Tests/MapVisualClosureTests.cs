@@ -108,10 +108,16 @@ public sealed class MapVisualClosureTests : IDisposable
         Assert.Equal(SoldierSkeleton.JointCount, skeleton.Joints.Count);
         Assert.True(skeleton.Joints.Count > 1);
 
-        Assert.True(MapVisualClosure.DecodeSoldierLod(payloads, 0).Positions.Count > 0);
         Assert.True(payloads.HasWeapons);
         foreach (var source in WeaponMeshCatalog.All)
         {
+            // ADR-160: a key a licensed model draws carries no generated mesh in the package.
+            if (!source.Packaged)
+            {
+                Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, source.MeshKey, 0));
+                Assert.False(payloads.Has(WeaponMeshCatalog.LodPath(source.MeshKey, 0)));
+                continue;
+            }
             Assert.True(MapVisualClosure.DecodeWeaponLod(payloads, source.MeshKey, 0).Positions.Count > 0);
             Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponMagazine(payloads, source.MeshKey) != null);
             Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponCycle(payloads, source.MeshKey) != null);
@@ -119,21 +125,13 @@ public sealed class MapVisualClosureTests : IDisposable
         for (byte slot = 0; slot < 4; slot++)
             foreach (bool support in new[] { false, true })
             {
-                var hand = MapVisualClosure.DecodeFirstPersonHand(payloads, slot, support);
-                Assert.InRange(hand.Positions.Count, 100, FirstPersonHandGeometry.MaxVerticesPerHand);
-                Assert.Equal(3, hand.Submeshes.Count);
-                Assert.NotNull(hand.Joints); // Independent camera rig; authoritative soldier anatomy is unchanged.
-                var handSkeleton=MapVisualClosure.DecodeFirstPersonHandSkeleton(payloads,slot,support);
-                Assert.Equal(FirstPersonHandRig.JointCount,handSkeleton.Joints.Count);
-                Assert.All(hand.Joints!,j=>Assert.InRange(j.X,(ushort)0,(ushort)(FirstPersonHandRig.JointCount-1)));
-                Assert.All(hand.Positions, p =>
-                {
-                    Assert.InRange(p.X, -.31f, .31f);
-                    Assert.InRange(p.Y, -.31f, .095f); // Sight-eye is .100m pistol / .115m rifle.
-                    Assert.InRange(p.Z, -.36f, .42f);
-                });
-                Assert.Equal(GeometryCodec.EncodeMesh(hand), GeometryCodec.EncodeMesh(FirstPersonHandGeometry.Build(slot, support)));
+                // ADR-160: only the undrawn hand skeleton is packaged; the licensed arms are solved onto it.
+                var handSkeleton = MapVisualClosure.DecodeFirstPersonHandSkeleton(payloads, slot, support);
+                Assert.Equal(FirstPersonHandRig.JointCount, handSkeleton.Joints.Count);
+                Assert.Equal(GeometryCodec.EncodeSkeleton(new FirstPersonHandRig(slot, support).Skeleton), GeometryCodec.EncodeSkeleton(handSkeleton));
             }
+        Assert.False(payloads.Has("mesh-soldier-lod0.bin"));
+        Assert.False(payloads.Has("mesh-fp-rifle-trigger-hand.bin"));
 
         var shader = MapJsonValue.Parse(payloads.Bytes(MapVisualClosure.ShaderPath("low"))).Object;
         Assert.Equal("procedural-urp-lit-v1", shader["shaderException"].String);
@@ -145,8 +143,8 @@ public sealed class MapVisualClosureTests : IDisposable
     }
 
     [Theory]
-    [InlineData("mesh-soldier-lod0.bin")]
-    [InlineData("mesh-fp-rifle-trigger-hand.bin")]
+    [InlineData("skeleton-soldier.bin")]
+    [InlineData("skeleton-fp-rifle-trigger-hand.bin")]
     public void VisualPackageCorruptDependencyFailsClosed(string dependencyPath)
     {
         Assert.Equal(ErrorCode.None, MapPackagePublisher.Publish(root, toolchain, new[] { "training-compound" }, new[] { "low" }, false, CancellationToken.None).Error);

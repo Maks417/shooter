@@ -27,6 +27,38 @@
   "visual": {
     "meshKey": "m16",
     "geometryRecipe": "m16",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.01,
+        0.34
+      ],
+      "magazine": [
+        0,
+        -0.075,
+        0.075
+      ],
+      "shoulder": [
+        0,
+        0.06,
+        -0.425
+      ],
+      "sightEye": [
+        0,
+        0.131,
+        -0.05
+      ],
+      "muzzle": [
+        0,
+        0.08,
+        0.69
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.12,
     "nearFieldHipBias": [
@@ -68,6 +100,7 @@
       ]
     },
     "sights": {
+      "mountKind": "ar",
       "default": "scope2",
       "allowed": [
         "irons",

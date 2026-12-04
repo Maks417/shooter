@@ -68,7 +68,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_write_then_check_is_clean_and_deterministic(self):
         written = gen.run(self.repo.root, check=False)
-        self.assertEqual(20, len(written))  # ten generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props) and .meta
+        self.assertEqual(22, len(written))  # eleven generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props; ADR-160 sight mounts) and .meta
         self.assertEqual([], gen.run(self.repo.root, check=True))
         first = (self.repo.root / gen.CATALOG_OUT).read_bytes()
         gen.run(self.repo.root, check=False)
@@ -242,7 +242,7 @@ class GeneratorTests(unittest.TestCase):
     def test_mesh_catalog_embeds_compact_recipes(self):
         gen.run(self.repo.root, check=False)
         meshes = (self.repo.root / gen.MESHES_OUT).read_text(encoding="utf-8")
-        self.assertIn('WeaponMeshSource.Prop("knife")', meshes)
+        self.assertIn('WeaponMeshSource.Prop("knife", licensedModel: true)', meshes)
         self.assertIn('\\"silhouette\\":\\"carbine\\"', meshes)
 
     def test_kill_feed_glyph_data_is_generated(self):
@@ -392,7 +392,7 @@ class GeneratorTests(unittest.TestCase):
         skins = (self.repo.root / gen.SKINS_OUT).read_text(encoding="utf-8")
         self.assertIn('new WeaponSkinSlot(6, "WeaponSkinArt/Metal048A/Metal048A_1K-JPG", tileMeters: 0.25f', skins)
         self.assertNotIn('", "gold-plate")', skins)
-        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(skin="gold-plate"))
+        self.repo.edit("pistol.weapon.json", lambda d: (d["visual"].pop("licensedProp"), d["visual"].update(skin="gold-plate")))
         gen.run(self.repo.root, check=False)
         skins = (self.repo.root / gen.SKINS_OUT).read_text(encoding="utf-8")
         self.assertIn('("pistol", "gold-plate")', skins)
@@ -410,7 +410,7 @@ class GeneratorTests(unittest.TestCase):
         self.rejects("visual.skin: expected one of")
 
     def test_one_mesh_one_skin(self):
-        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(skin="gold-plate"))
+        self.repo.edit("pistol.weapon.json", lambda d: (d["visual"].pop("licensedProp"), d["visual"].update(skin="gold-plate")))
         doc = json.loads(self.repo.path("pistol.weapon.json").read_text(encoding="utf-8"))
         doc["id"] = "weapons/plain-pistol"
         doc["order"] = 99
@@ -550,6 +550,17 @@ class GeneratorTests(unittest.TestCase):
         props = (self.repo.root / gen.PROPS_OUT).read_text(encoding="utf-8")
         self.assertIn('new LicensedPropDefinition("ak47", null, null,', props)
         self.assertIn('fromView: new DefinitionId("weapons/ak47")', props)
+
+    def test_licensed_model_can_bake_another_weapons_pack(self):
+        # ADR-160: the legacy test guns draw the M4 and G17 packs instead of a generated mesh.
+        gen.run(self.repo.root, check=False)
+        props = (self.repo.root / gen.PROPS_OUT).read_text(encoding="utf-8")
+        self.assertIn('new LicensedPropDefinition("rifle", null, null,', props)
+        self.assertEqual(3, props.count('fromView: new DefinitionId("weapons/m4a1")'))
+        self.repo.edit("rifle.weapon.json", lambda d: d["visual"]["licensedProp"].update(fromView="weapons/m16"))
+        self.rejects("is not another weapon with a licensed pack of its own")
+        self.repo.edit("rifle.weapon.json", lambda d: d["visual"]["licensedProp"].update(fromView="M4"))
+        self.rejects("expected true or weapons/<kebab-name>")
 
     def test_licensed_model_from_view_rules(self):
         self.gun_model("m16.weapon.json", resource=None, model=None, fromView=True)

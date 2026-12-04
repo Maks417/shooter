@@ -172,7 +172,6 @@ namespace Shooter.Tests
         public void ReloadArticulatesFingersAndStretchesSleeveWithoutMovingElbow()
         {
             var root=new GameObject("Articulated reload test");
-            var before=new Mesh(); var after=new Mesh();
             try
             {
                 var camera=new GameObject("Camera").AddComponent<Camera>(); camera.transform.SetParent(root.transform);
@@ -185,22 +184,24 @@ namespace Shooter.Tests
                 var snapshot=new MatchViewSnapshot(1,10,10,53990,GameMatchPhase.Playing,MatchOutcome.None,FinishReason.None,0,0,
                     new[]{new ParticipantState(new ParticipantId(1),"Human",1,true,id,new LifeId(1),true,0,0,0)},0);
                 presentation.Sync(snapshot,lifecycle,null,0,id,false,.016f,Array.Empty<CombatEvent>(),10);
-                var hand=camera.transform.Find("Local FP rifle/FP support glove and sleeve").GetComponent<SkinnedMeshRenderer>();
-                var elbow=hand.bones[1].localPosition; var wrist=hand.bones[2].localPosition;
-                hand.BakeMesh(before);
+                // ADR-129: the hand skeleton is not drawn; the licensed arms are solved onto its joints.
+                var hand=camera.transform.Find("Local FP rifle/FP support hand rig");
+                Transform Bone(int j)=>hand.GetComponentsInChildren<Transform>(true).First(t=>t.name=="FP joint "+j);
+                var elbow=Bone(1).localPosition; var wrist=Bone(2).localPosition;
                 var reload=new CombatEvent(new EventId(1,10,id,1),CombatEventKind.ReloadStarted,id,default,new ActionPayload(0,10,110));
                 presentation.Sync(snapshot,lifecycle,null,0,id,false,.016f,new[]{reload},24);
-                hand.BakeMesh(after);
-                Assert.That(hand.bones[1].localPosition,Is.EqualTo(elbow));
-                Assert.That(Vector3.Distance(hand.bones[2].localPosition,wrist),Is.GreaterThan(.02f));
-                Assert.That(Quaternion.Angle(hand.bones[3].localRotation,Quaternion.identity),Is.GreaterThan(20));
-                Assert.That(Vector3.Distance(before.vertices[0],after.vertices[0]),Is.LessThan(.0001f),"Elbow cuff must stay anchored as the wrist reaches.");
-                Assert.That(hand.transform.localPosition,Is.EqualTo(Vector3.zero),"The entire forearm must not be translated.");
+                Assert.That(Bone(1).localPosition,Is.EqualTo(elbow));
+                Assert.That(Vector3.Distance(Bone(2).localPosition,wrist),Is.GreaterThan(.02f));
+                Assert.That(Quaternion.Angle(Bone(3).localRotation,Quaternion.identity),Is.GreaterThan(20));
+                // ADR-102: the support hand rig sits on the licensed model's handguard point and stays there through the reload.
+                var support=LicensedProps.ForMeshKey("rifle")!.Support!.Value;
+                var onGrip=new Vector3(support.X,support.Y-.010f,support.Z-.340f);
+                Assert.That(Vector3.Distance(hand.localPosition,onGrip),Is.LessThan(1e-5f),"The entire forearm must not be translated by the reload.");
                 presentation.Sync(snapshot,lifecycle,null,0,id,false,.016f,Array.Empty<CombatEvent>(),110);
-                Assert.That(hand.bones[2].localPosition,Is.EqualTo(wrist));
-                Assert.That(Quaternion.Angle(hand.bones[3].localRotation,Quaternion.identity),Is.LessThan(.001f));
+                Assert.That(Bone(2).localPosition,Is.EqualTo(wrist));
+                Assert.That(Quaternion.Angle(Bone(3).localRotation,Quaternion.identity),Is.LessThan(.001f));
             }
-            finally { UnityEngine.Object.DestroyImmediate(root); UnityEngine.Object.DestroyImmediate(before); UnityEngine.Object.DestroyImmediate(after); }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
         [Test]
@@ -306,8 +307,8 @@ namespace Shooter.Tests
                     var arms = presentation.FirstPersonArms;
                     Assert.That(arms, Is.Not.Null, "slot " + slot + ": licensed arms missing");
                     Assert.That(arms!.IsFirstPersonArms, Is.True);
-                    foreach (var glove in camera.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.name.Contains("glove and sleeve")))
-                        Assert.That(glove.enabled, Is.False, "slot " + slot + ": packaged glove still drawn");
+                    Assert.That(camera.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.name.Contains("hand rig")), Is.False,
+                        "slot " + slot + ": the hand skeleton must not be drawn");
                     var drawn = arms.Renderers.OfType<SkinnedMeshRenderer>().ToList();
                     Assert.That(drawn.Count, Is.GreaterThanOrEqualTo(2));
                     Assert.That(drawn.All(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off), Is.True);
@@ -458,6 +459,7 @@ namespace Shooter.Tests
             {
                 var camera = new GameObject("Camera").AddComponent<Camera>();
                 camera.transform.SetParent(root.transform);
+                camera.nearClipPlane = .1f; // FoundationView's near plane; a default camera's 0.3 m is beyond the M4's eye relief
                 var presentation = ProductActorPresentation.Create(root.transform, camera);
                 var hash = ContentIdentity.Hash(System.Text.Encoding.ASCII.GetBytes("fp-handling-test"));
                 var visuals = PackagedVisualPayloads.FromBuild(MapPackageBuilder.Build("training-compound", "low", hash));
@@ -472,14 +474,15 @@ namespace Shooter.Tests
                             new ParticipantState(new ParticipantId(1), "Human", 1, true, id, new LifeId((uint)slot + 1), true, 0, 0, 0) }, 0);
                     presentation.Sync(snapshot, lifecycle, null, 0, id, true, .3f, Array.Empty<CombatEvent>(), 10);
                     var weapon = camera.transform.Find(slot == 0 ? "Local FP rifle" : "Local FP pistol");
-                    Assert.That(weapon.GetComponent<MeshFilter>().sharedMesh.vertexCount,
-                        Is.EqualTo(slot == 0
-                            ? MapVisualClosure.DecodeWeaponLod(visuals, "rifle", 0).Positions.Count
-                            : MapVisualClosure.DecodeWeaponLod(visuals, "pistol", 0).Positions.Count),
-                        "Low must retain near-field first-person weapon detail independently of world LOD.");
+                    // ADR-160: the legacy test guns draw the licensed M4 and G17 models; nothing generated is packaged for them.
+                    Assert.That(weapon.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(500),
+                        "The first-person weapon must be the full licensed model on Low.");
+                    Assert.That(WeaponMeshCatalog.Require(slot == 0 ? "rifle" : "pistol").Packaged, Is.False);
                     float scale = FirstPersonHandling.NearFieldScale(slot);
                     Assert.That(weapon.localScale.x, Is.EqualTo(scale).Within(1e-5f));
-                    Vector3 sight = new Vector3(0, slot == 0 ? .115f : .1f, slot == 0 ? -.04f : -.07f);
+                    // The eye lies on the licensed model's own sight line (ADR-153), not the retired recipe's.
+                    var sightEye = LicensedProps.ForMeshKey(slot == 0 ? "rifle" : "pistol")!.SightEye!.Value;
+                    Vector3 sight = new Vector3(sightEye.X, sightEye.Y, sightEye.Z);
                     Vector3 eye = camera.transform.InverseTransformPoint(weapon.TransformPoint(sight));
                     Assert.That(eye.x, Is.EqualTo(0f).Within(.00001f));
                     Assert.That(eye.y, Is.EqualTo(0f).Within(.00001f));
@@ -487,14 +490,15 @@ namespace Shooter.Tests
                     Assert.That(weapon.localRotation, Is.EqualTo(Quaternion.identity));
                     foreach (bool support in new[] { false, true })
                     {
-                        var hand = weapon.Find(support ? "FP support glove and sleeve" : "FP trigger glove and sleeve");
+                        var hand = weapon.Find(support ? "FP support hand rig" : "FP trigger hand rig");
                         Assert.That(hand, Is.Not.Null);
-                        Assert.That(hand.GetComponent<SkinnedMeshRenderer>().sharedMesh.vertexCount,
-                            Is.EqualTo(MapVisualClosure.DecodeFirstPersonHand(visuals, slot, support).Positions.Count));
-                        Assert.That(hand.GetComponent<SkinnedMeshRenderer>().sharedMaterials.Length, Is.EqualTo(3));
-                        Assert.That(hand.GetComponent<SkinnedMeshRenderer>().shadowCastingMode,
-                            Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
-                        Assert.That(hand.localPosition, Is.EqualTo(Vector3.zero), "New lives/weapon slots start at the packaged grip.");
+                        Assert.That(hand.GetComponent<Renderer>(), Is.Null, "ADR-160: the hand skeleton is an IK target, not a drawn glove.");
+                        // ADR-102: the trigger rig stays at the grip; the support rig moves from the retired recipe's
+                        // bind point onto the licensed model's support point.
+                        var grip = LicensedProps.ForMeshKey(slot == 0 ? "rifle" : "pistol")!.Support!.Value;
+                        var bind = slot == 0 ? new Vector3(0f, .010f, .340f) : new Vector3(-.022f, 0f, -.005f);
+                        var expected = support ? new Vector3(grip.X, grip.Y, grip.Z) - bind : Vector3.zero;
+                        Assert.That(Vector3.Distance(hand.localPosition, expected), Is.LessThan(1e-5f), "New lives/weapon slots start at the model's grip.");
                     }
                 }
                 presentation.ClearAll();

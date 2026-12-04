@@ -113,10 +113,7 @@ Every Unity wrapper re-runs the curation check. After one full hash verification
 - It writes `viewmodel.mp4`, `timeline.json`, stills per step and a labelled `sheet.png`.
 - It takes over the desktop for about 1.5 minutes. A bot can kill the player mid-run, so check the sheet.
 
-**Diagnostic compilers** never produce product content:
-- `Compile-Content.ps1`, `Compile-Gallery.ps1` and `Smoke-Gallery.ps1`;
-- `Compile-Soldier.ps1` and `Compile-M1Content.ps1`;
-- the `Measure-*` scripts.
+**Diagnostic tools** never produce product content: `Compile-Content.ps1` (box collision). The gallery, soldier and M1 compilers were removed by ADR-160.
 
 Product map registry and weapon catalog generators are `python Tools/generate_map_registry.py` and `python Tools/generate_weapon_catalog.py`.
 

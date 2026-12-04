@@ -24,6 +24,38 @@
   "visual": {
     "meshKey": "ak102",
     "geometryRecipe": "ak102",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.005,
+        0.26
+      ],
+      "magazine": [
+        0,
+        -0.08,
+        0.13
+      ],
+      "shoulder": [
+        0,
+        0.015,
+        -0.395
+      ],
+      "sightEye": [
+        0,
+        0.118,
+        -0.03
+      ],
+      "muzzle": [
+        0,
+        0.08,
+        0.425
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.12,
     "nearFieldHipBias": [
@@ -66,6 +98,7 @@
       ]
     },
     "sights": {
+      "mountKind": "ak",
       "default": "irons",
       "allowed": [
         "irons",
