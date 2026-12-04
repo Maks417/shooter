@@ -41,9 +41,11 @@ namespace Shooter.Generation.Tests
         public void Other_maps_ignore_oil_dressing()
         {
             var plan = ProductMapPlanner.Generate("depot-yard");
-            var a = MapSolidsMesh.Build(plan);
+            // ADR-156: a map-aware build omits what licensed props draw, so compare two map-aware builds.
+            var a = MapSolidsMesh.Build(plan, "training-compound");
             var b = MapSolidsMesh.Build(plan, "depot-yard");
             Assert.Equal(a.Positions.Count, b.Positions.Count);
+            Assert.True(a.Positions.Count < MapSolidsMesh.Build(plan).Positions.Count);
         }
 
         [Fact]

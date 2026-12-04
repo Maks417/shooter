@@ -126,7 +126,8 @@ namespace Shooter.Tests
             var boxes = new[]
             {
                 new CollisionBox(1001, 2001, 1, new Float3(0, 1, 0), new Float3(2, 2, 2), true),
-                new CollisionBox(1002, 2002, 2, new Float3(4, 0.6f, 0), new Float3(1.2f, 1.2f, 1.2f), true)
+                // 0.8 m deep: thinner than the block cover ADR-156 draws as props, thicker than its barriers.
+                new CollisionBox(1002, 2002, 2, new Float3(4, 0.6f, 0), new Float3(0.8f, 1.2f, 1.2f), true)
             };
             var root = new GameObject("Product surface apron cover");
             try
@@ -143,7 +144,7 @@ namespace Shooter.Tests
                     Is.LessThan(ground.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor").r));
                 Transform cover = view.transform.Find("Product cover 1002");
                 Assert.That(cover, Is.Not.Null);
-                Assert.That(cover!.localScale.x, Is.EqualTo(1.2f * ProductMapView.CoverHorizontalInset).Within(0.0001f));
+                Assert.That(cover!.localScale.x, Is.EqualTo(0.8f * ProductMapView.CoverHorizontalInset).Within(0.0001f));
                 Assert.That(cover.localScale.y, Is.EqualTo(1.2f * ProductMapView.CoverVerticalInset).Within(0.0001f));
                 Assert.That(cover.position.y, Is.EqualTo(0.6f + ProductMapView.CoverOverlayLift(1.2f)).Within(0.0001f));
                 Assert.That(cover.GetComponent<MeshRenderer>().sharedMaterial.GetFloat("_BumpScale"),

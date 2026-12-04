@@ -53,6 +53,42 @@ public static class ShooterMapCapture
         return views;
     }
 
+    /// <summary>ADR-156: a close eye-height view of the first object drawn as each licensed prop kind.</summary>
+    private static List<(string name, Vector3 eye, Vector3 target)> PropViews(List<CollisionBox> boxes, MapPresentationFeatures.Decoded features)
+    {
+        var views = new List<(string, Vector3, Vector3)>();
+        var seen = new HashSet<CoverPropKind>();
+        var dressed = new HashSet<ulong>(features.DressedBoxIds);
+        void Add(CoverPropKind kind, Vector3 target, float reach)
+        {
+            if (!seen.Add(kind)) return;
+            // The eye of eight around the object whose line of sight crosses the fewest other boxes.
+            Vector3 best = default; int bestHits = int.MaxValue;
+            for (int step = 0; step < 8; step++)
+            {
+                float angle = (step * 45f + 22.5f) * Mathf.Deg2Rad;
+                var eye = new Vector3(target.x + Mathf.Sin(angle) * reach, 1.7f, target.z + Mathf.Cos(angle) * reach);
+                int hits = 0;
+                foreach (var box in boxes)
+                {
+                    var bounds = new Bounds(new Vector3(box.Center.X, box.Center.Y, box.Center.Z), new Vector3(box.Size.X, box.Size.Y, box.Size.Z));
+                    if (bounds.Contains(target)) continue;
+                    var ray = new Ray(eye, (target - eye).normalized);
+                    if (bounds.Contains(eye) || (bounds.IntersectRay(ray, out float distance) && distance < (target - eye).magnitude)) hits++;
+                }
+                if (hits < bestHits) { bestHits = hits; best = eye; }
+            }
+            views.Add(("prop-" + ProductMapProps.ModelFor(kind), best, target));
+        }
+        foreach (var box in boxes)
+            if (ProductMapProps.Draws(box, dressed))
+                Add(CoverPropDressing.KindFor(box), new Vector3(box.Center.X, box.Center.Y, box.Center.Z), 2.4f + Mathf.Max(box.Size.X, box.Size.Z) * 0.6f);
+        foreach (var vehicle in features.Vehicles)
+            if (CoverPropDressing.LicensedVehicle(vehicle.Kind))
+                Add(CoverPropDressing.Vehicle(vehicle.Kind, vehicle.Center, vehicle.Size, vehicle.Facing).Kind, new Vector3(vehicle.Center.X, vehicle.Center.Y, vehicle.Center.Z), 7f);
+        return views;
+    }
+
     public static void Capture() => Guard(() =>
     {
         ShooterBuild.CheckToolchain();
@@ -86,7 +122,9 @@ public static class ShooterMapCapture
                 {
                     view.Install(boxes, package.MetadataBytes, mapId, visuals);
                     LogSolidsProbes(view, mapId, label);
-                    foreach (var (name, eye, target) in Views(package.MetadataBytes, sun))
+                    var views = Views(package.MetadataBytes, sun);
+                    views.AddRange(PropViews(boxes, ProductMapView.PublishedFeatures(visuals, mapId)));
+                    foreach (var (name, eye, target) in views)
                     {
                         camera.transform.position = eye; camera.transform.LookAt(target);
                         string path = Path.Combine(output, $"{label}-{mapId}-{name}.png");

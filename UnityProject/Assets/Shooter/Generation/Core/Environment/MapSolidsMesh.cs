@@ -120,6 +120,8 @@ namespace Shooter.Generation.Environment
                 CollisionBox box = plan.CollisionBoxes[i];
                 if (oil && OilDepotDressing.ReplacedByDressing(box)) continue;
                 if (ArenaFeatureDressing.ReplacedByDressing(box, plan.Features)) continue;
+                // ADR-156: licensed props (crates, bags, barrels, barriers, containers) are drawn by presentation instead.
+                if (mapId != null && CoverPropDressing.Replaces(box)) continue;
                 ushort slot = Classify(box, coverIds);
                 // Small physical edge radii catch directional light instead of a razor-sharp blockout edge.
                 float minimum = Math.Min(box.Size.X, Math.Min(box.Size.Y, box.Size.Z));
@@ -131,7 +133,7 @@ namespace Shooter.Generation.Environment
                     Math.Min(box.Size.X, box.Size.Z) <= 2.01f && Math.Max(box.Size.X, box.Size.Z) >= 3f)
                     AddWallDetails(assembly, box);
             }
-            ArenaFeatureDressing.Append(assembly, plan.Features);
+            ArenaFeatureDressing.Append(assembly, plan.Features, licensedVehicles: mapId != null);
             if (plan.Site != null) SiteDressing.Append(assembly, plan);
             if (oil) OilDepotDressing.Append(assembly, plan);
             if (assembly.VertexCount > MaxVisualVertices)
