@@ -76,6 +76,7 @@ Other `Compile-*`, `Measure-*`, `Benchmark-*` and `Review-Benchmark` wrappers ar
 ## Repo-specific gotchas
 
 - **Docs check:** `python docs/verify_docs.py` checks pages, index coverage, links and anchors only (the hash manifest was removed by ADR-160). A new page must be linked from `docs/index.md`.
+- **New art:** `./Tools/Add-ArtPack.ps1` registers a pack (manifest entry, file hashes, credits, provenance check); see `docs/adding-content.md`.
 - **Credits:** after changing `Tools/art-sources.json` run `python Tools/generate_credits.py`; CI runs it with `--check`.
 - **Hash-locked docs:** `docs/content-format.md`, `docs/weapon-recipe-baseline.md`, `docs/soldier-baseline.md` and everything in `docs/fixtures`, `game-fixtures`, `feature-fixtures`, `feature-schemas` and `content-schemas` are pinned by the root lock files; editing them needs a reviewed lock refreeze (`python Tools/verify_<lock>.py --refreeze ADR-NNN`, never a hand edit). The feature lock hashes generator C# by code tokens, so comment-only edits there need no refreeze (ADR-121). ADR headings in `docs/decisions.md` are link anchors cited by schemas, locks and generator output, so never rename them.
 - **Unity `.meta` files:** every asset and folder under `UnityProject/Assets` needs its committed `.meta`. Missing or orphan metadata fails `Test-SourceProvenance.ps1`.

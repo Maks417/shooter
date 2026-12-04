@@ -6,11 +6,14 @@ How to add art, weapons, props, surfaces, soldier skins and sound. Rules for wha
 
 1. **Check the licence.** CC0, CC-BY 4.0 or CC-BY 3.0, redistributable, with a credible original author. Reject Fuse/Mixamo characters and re-uploads.
 2. **Place the files** under `UnityProject/Assets/Shooter/Art/<Category>/<pack-id>/` (`Weapons`, `Environment`, `Soldiers`, `Fx`). Runtime-loaded files go in a `Resources/` subfolder as the existing packs do. Allowed types: `.fbx`, `.glb`, `.png`, `.tga`, `.jpg`, `.hdr`. Pack a `.gltf` first with `python Tools/pack_gltf_glb.py`.
-3. **Add the pack entry** to `Tools/art-sources.json`: `id`, `title`, `author`, `sourceUrl`, `license`, `notes`, and for CC-BY an `attribution` line that names any changes.
-4. **Pin the files:** `./Tools/Update-ArtSources.ps1` rewrites the per-file hash list.
-5. **Open Unity once** so the code postprocessors import the files, and commit the `.meta` files.
-6. **Regenerate credits:** `python Tools/generate_credits.py`.
-7. **Check:** `./Tools/Test-SourceProvenance.ps1` and `python Tools/generate_credits.py --check`.
+3. **Register the pack** in one step:
+
+   ```powershell
+   ./Tools/Add-ArtPack.ps1 -Category Weapons -PackId <author-model> -Title '<title>' -Author '<author>' -SourceUrl https://... -License CC-BY-4.0 -Attribution '"<title>" by <author> (<profile url>), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)' -Notes '<what the files are and any changes>'
+   ```
+
+   It adds the pack entry to `Tools/art-sources.json`, pins every file by hash (`Update-ArtSources.ps1`), regenerates `CREDITS.md` and runs `Test-SourceProvenance.ps1`. Run it once before copying files to create the folder; run it again after changing files to re-pin them.
+4. **Open Unity once** so the code postprocessors import the files, commit the `.meta` files, and run `./Tools/Test-SourceProvenance.ps1` again.
 
 ## A weapon
 

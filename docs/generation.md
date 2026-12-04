@@ -110,9 +110,7 @@ Every lock verifier takes `--refreeze ADR-NNN` for a reviewed change (`contract-
 
 `ValidatedRecipe` checks schema validity and exact source/document agreement before the compiler accepts a feature recipe ([ADR-019](decisions.md#adr-019--accepted-additive-m1-feature-recipes-and-reproducible-source-byte-lock)).
 
-**Diagnostic compilers** produce diagnostic outputs only, never product content:
-- `Compile-Content.ps1` (box collision);
-- `Compile-Gallery.ps1` and `Smoke-Gallery.ps1` (weapons and material families).
+**Diagnostic compiler.** `Compile-Content.ps1` (box collision) produces a diagnostic output only, never product content.
 
 Product maps are published by `Compile-GameContent.ps1 -Native`.
 
