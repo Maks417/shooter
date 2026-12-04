@@ -1,10 +1,6 @@
 # Milestones and acceptance
 
-This page holds the milestone gates, the scenario IDs each gate needs and the final release sequence. Current status lives in [next playable build](next-playable-build.md). Evidence goes in the milestone handoffs:
-- [M8](milestones/m8-runtime-composition/handoff.md)
-- [M9](milestones/m9-team-deathmatch/handoff.md)
-- [M10](milestones/m10-maps-shell/handoff.md)
-- [M11](milestones/m11-playable-release/handoff.md)
+This page holds the milestone gates, the scenario IDs each gate needs and the final release sequence. Current status lives in [next playable build](next-playable-build.md). Evidence goes in the [M11 handoff](milestones/m11-playable-release/handoff.md); the M8–M10 handoffs are in git history.
 
 ## Gates
 

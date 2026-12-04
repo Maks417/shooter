@@ -1,4 +1,4 @@
-# Feature: procedural materials and rendering
+# Feature: materials and rendering
 
 The goal is plausible modern materials at low bandwidth cost, using generated textures and conventional URP rasterization. The code lives in:
 - `Generation/Core/Materials`;

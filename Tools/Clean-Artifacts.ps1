@@ -16,7 +16,7 @@ Set-StrictMode -Version Latest
 # Reclaims disk space from ignored local evidence after a milestone/installer build.
 # Scope: per-commit run folders Artifacts/<area>/<40-hex commit>/ only. A run is KEPT when any of these hold:
 #   - its full commit hash, or its 7-character short hash, appears in any file tracked at HEAD
-#     (handoffs, product-state audit, coordination.json, locks, ...) - i.e. it is cited evidence;
+#     (handoff, status page, locks, ...) - i.e. it is cited evidence;
 #   - it is the HEAD commit's run;
 #   - it is among the newest -KeepNewestPerArea runs of its area, or was written within -KeepRecentHours;
 #   - it holds the newest installer-report.json (Build-Installer -PreviousInstallerReport needs it).
