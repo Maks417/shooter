@@ -6,16 +6,16 @@ Evidence log for M11, newest first. Each delivery and change records identities,
 
 The owner asked to start on map art, props first, under the unchanged CC0/CC-BY rule. Recorded in [ADR-156](../../decisions.md#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers).
 
-**Art in:** four Poly Haven CC0 models (owner approved the download; MD5 checked against the Poly Haven API) and four Sketchfab CC-BY 4.0 models the owner downloaded (Ural 4320, Truck Trailer, Classic Shipping Container, Jersey Barrier). The Sketchfab textures were scaled from 2K–4K to 1K when packed; the manifest notes and attribution lines say so. A fifth owner download, "Sandbags", is not imported: no product map has a sandbag feature.
+**Art in:** four Poly Haven CC0 models (owner approved the download; MD5 checked against the Poly Haven API) and five Sketchfab CC-BY 4.0 models the owner downloaded (Ural 4320, Truck Trailer, Classic Shipping Container, Jersey Barrier and, later the same day, zairiqzairiq's Fuel Truck). The first four had their textures scaled from 2K–4K to 1K when packed (the manifest notes and attribution lines say so); the fuel truck's bytes are unchanged. A fifth owner download, "Sandbags", is not imported: no product map has a sandbag feature.
 
-**Changed:** block cover draws as crate stacks, cement-bag stacks or barrel clusters, thin cover slabs as concrete barriers, cargo-container boxes as shipping containers, trucks and trailers as vehicle models. Each fills its own collision box; collision, navigation and the content schemas are unchanged, and no lock was refrozen.
+**Changed:** block cover draws as crate stacks, cement-bag stacks or barrel clusters, thin cover slabs as concrete barriers, cargo-container boxes as shipping containers, trucks, tankers and trailers as vehicle models. Each fills its own collision box; collision, navigation and the content schemas are unchanged, and no lock was refrozen.
 
 **Counts** (editor log `SHOOTER_MAP_PROPS`, same on Low and High):
 
 | Map | Replaced boxes and vehicles | Props | Triangles added |
 |---|---|---|---|
 | Harbour (`depot-yard`) | 35 | 132 | 606,192 |
-| Oil Depot (`oil-depot`) | 20 | 162 | 318,122 |
+| Oil Depot (`oil-depot`) | 25 | 167 | 469,902 |
 | Old Town (`training-compound`) | 30 | 237 | 416,914 |
 
 **Checks on this source** (uncommitted tree on `7d2b80d`; diagnostic, not acceptance):
@@ -24,12 +24,13 @@ The owner asked to start on map art, props first, under the unchanged CC0/CC-BY 
 - `Capture-Maps.ps1` PASS (`capture-maps-20261204T114918299Z-a69a2a42`): a close view of each model on each map at Low and High. Kept in `Artifacts/visual-design/adr-156-map-props` (High prop views of all maps, Low prop views of Harbour, High overview and team-1 views). Reviewed by the agent: every model draws in place with its textures; the cover slab no longer covers replaced boxes.
 - `Test-SourceProvenance.ps1` PASS (1,744 entries); `art-sources.json` lists 110 files in 26 packs.
 
+**Tanker amendment, checked on the uncommitted tree on `a192b98`** (diagnostic, not acceptance): pure `Test-All.ps1` PASS (`m0-foundation/a192b98…/test-all-20261204T120055480Z-b49cc556`), EditMode 175/175 (`tests-editmode-20261204T120409711Z-b82c9964`), PlayMode 39/39 (`tests-playmode-20261204T121158476Z-c06ad034`), `Capture-Maps.ps1` PASS (`capture-maps-20261204T115902838Z-16282989`; tanker views at Low and High kept in `Artifacts/visual-design/adr-156-map-props`), `Test-SourceProvenance.ps1` PASS; `art-sources.json` lists 111 files in 27 packs. The first-pass run ids above are for the tree without the tanker.
+
 **Pending / NotClaimed:**
 - owner review of every model in play (the squeezed trailer on Old Town, the half-width barrier, the container's open door);
 - the frame cost of the added triangles in a player build at Low and High (a play log of the next release); not in an installer;
-- a licensed fuel tanker: none acceptable was found.
 
-**Not done:** tankers, storage tanks, cargo loads, booths, tarp fences and pipe racks stay code-drawn; building facades and soldiers are untouched.
+**Not done:** storage tanks, cargo loads, booths, tarp fences and pipe racks stay code-drawn; building facades and soldiers are untouched.
 
 ## ADR-154 frame cost round three — 2026-12-04
 

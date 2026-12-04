@@ -228,6 +228,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"Jersey Barrier\" by emran.bayati (https://sketchfab.com/emran.bayati), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); textures scaled down to 1024 px",
       "notes": "ADR-156 concrete barriers in place of thin cover slabs. Change from the source (CC-BY 4.0 section 3(a)(1)(B)): Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, textures) into one .glb with --max-texture 1024, which scaled each texture down to 1024 px and re-encoded it as JPEG; the geometry bytes are unchanged. The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
+    },
+    {
+      "id": "zairiqzairiq-fuel-truck",
+      "title": "Fuel Truck",
+      "author": "zairiqzairiq (Sketchfab @zairiqzairiq)",
+      "sourceUrl": "https://sketchfab.com/3d-models/fuel-truck-7542dfdb60e44eab9ba65a314146b1cd",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Fuel Truck\" by zairiqzairiq (https://sketchfab.com/zairiqzairiq), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "notes": "ADR-156 parked fuel tankers. Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, three base-colour textures) into one .glb; the buffer and image bytes are unchanged (no texture exceeds 1024 px). The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
     }
   ],
   "files": [
@@ -390,6 +399,11 @@
       "path": "UnityProject/Assets/Shooter/Art/Environment/sebastian-webster-container/Resources/EnvArt/props/shipping_container.glb",
       "sha256": "e2d267d4aef7250b1f86db94bc43e4bf4b315be0587f040e36411bc3c20de418",
       "pack": "sebastian-webster-container"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/zairiqzairiq-fuel-truck/Resources/EnvArt/props/fuel_truck.glb",
+      "sha256": "1ca027ba0d1c4934c5adf9285c38a4dc027be497e8b6a761643ff0ed2e98d1b6",
+      "pack": "zairiqzairiq-fuel-truck"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Fx/unity-labs-vfx/Resources/FxArt/DiscSmoke01_16x4.png",

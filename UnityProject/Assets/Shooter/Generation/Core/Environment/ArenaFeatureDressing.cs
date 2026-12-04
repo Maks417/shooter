@@ -39,7 +39,7 @@ namespace Shooter.Generation.Environment
 
         public static void Append(MeshAssembly mesh, IReadOnlyList<ArenaFeature> features) => Append(mesh, features, false);
 
-        /// <summary>ADR-156: with <paramref name="licensedVehicles"/> the trucks and trailers are left to their licensed models.</summary>
+        /// <summary>ADR-156: with <paramref name="licensedVehicles"/> the trucks, tankers and trailers are left to their licensed models.</summary>
         public static void Append(MeshAssembly mesh, IReadOnlyList<ArenaFeature> features, bool licensedVehicles)
         {
             if (mesh == null) throw new ArgumentNullException(nameof(mesh));

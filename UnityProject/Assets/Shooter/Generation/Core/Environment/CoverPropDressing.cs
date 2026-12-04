@@ -19,7 +19,9 @@ namespace Shooter.Generation.Environment
         /// <summary>A parked truck feature (placed by presentation from the package's vehicle list).</summary>
         Truck = 7,
         /// <summary>A parked trailer feature.</summary>
-        Trailer = 8
+        Trailer = 8,
+        /// <summary>A parked fuel tanker feature.</summary>
+        Tanker = 9
     }
 
     /// <summary>
@@ -94,7 +96,7 @@ namespace Shooter.Generation.Environment
         }
 
         /// <summary>True for the feature kinds a licensed vehicle model draws instead of the code-drawn dressing.</summary>
-        public static bool LicensedVehicle(ArenaFeatureKind kind) => kind == ArenaFeatureKind.Truck || kind == ArenaFeatureKind.Trailer;
+        public static bool LicensedVehicle(ArenaFeatureKind kind) => kind == ArenaFeatureKind.Truck || kind == ArenaFeatureKind.Trailer || kind == ArenaFeatureKind.Tanker;
 
         /// <summary>
         /// A licensed vehicle filling a vehicle feature's envelope: the model's long axis (Z, front at +Z) lies on the
@@ -105,7 +107,7 @@ namespace Shooter.Generation.Environment
             if (!LicensedVehicle(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
             bool alongX = size.X >= size.Z;
             float yaw = (alongX ? 90f : 0f) + (facing >= 0f ? 0f : 180f);
-            return new CoverProp(kind == ArenaFeatureKind.Truck ? CoverPropKind.Truck : CoverPropKind.Trailer, center,
+            return new CoverProp(kind == ArenaFeatureKind.Truck ? CoverPropKind.Truck : kind == ArenaFeatureKind.Trailer ? CoverPropKind.Trailer : CoverPropKind.Tanker, center,
                 new Float3(alongX ? size.Z : size.X, size.Y, alongX ? size.X : size.Z), yaw);
         }
 
