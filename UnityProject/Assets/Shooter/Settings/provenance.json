@@ -44,7 +44,7 @@
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/Balanced.asset",
-            "sha256": "eebbccdfb27aff0dcf5d72541bb5bafa2ffc1ca22cfa98766f4c5f2da5b553b0"
+            "sha256": "8e385990ab5d16cb866faa9ef34def54d92d789fca95a5e89142fbd6fe385587"
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/DefaultVolumeProfile.asset",
@@ -68,7 +68,7 @@
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/High.asset",
-            "sha256": "39e7c446d77bbe25607f2419e59b03d13814bd579c8d27a71734120c326379c9"
+            "sha256": "0a6dfd19ffbc7a2ff27b9b8fbdd04f5ab6ab630ac7989d6d8098ba198eca7447"
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/Low.asset",
