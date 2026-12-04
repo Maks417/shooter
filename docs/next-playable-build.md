@@ -4,13 +4,15 @@ This is the only page that tracks current status: the build, open findings, open
 
 ## Current build
 
-**Latest installer: 0.3.33 (2026-12-03).**
-- Installer: `Artifacts/deliveries/Shooter-Setup-0.3.33.exe`, from clean source `3bc5a9c` ([delivery evidence](milestones/m11-playable-release/handoff.md#delivery-0333--2026-12-03)). Published as the GitHub pre-release `v0.3.33`.
-- Contents beyond 0.3.32 (`b3bdd3e`):
-  - the HUD and kill-feed grenade icon traced from the RGD-5 (ADR-152 amendment);
-  - the licensed arsenal: every gun a pinned CC-BY model held by a donor pack's rig, licensed in third person, dropped and in icons; the Golden Eagle as a gold Desert Eagle; the M-TAC 338 as the Orsis T-5000M; the Leupold VX-6 scopes (ADR-153).
-- Passed: native packages, IL2CPP Client, smoke, package and installer builders. On the delivered source: Unity EditMode 171/171, PlayMode 39/39, pure lanes.
-- Still Pending: an actual install and upgrade over 0.3.32, a playtest of this build (owner review of every licensed gun and the scopes in first and third person, and the 0.3.32 items), a play log confirming the match-start freeze is gone (ADR-154 found and fixed its cause in source) and the GPU cost of licensed guns at Low, the TDM-5v5 Low benchmark, and all acceptance.
+**Latest installer: 0.3.34 (2026-12-04).**
+- Installer: `Artifacts/deliveries/Shooter-Setup-0.3.34.exe`, from clean source `f6b10e4` ([delivery evidence](milestones/m11-playable-release/handoff.md#delivery-0334--2026-12-04)). Published as the GitHub pre-release `v0.3.34`.
+- Contents beyond 0.3.33 (`3bc5a9c`):
+  - frame cost round three and the render-scale setting (ADR-154, ADR-155);
+  - licensed map props and vehicles, building surfaces, door and window joinery (ADR-156 to ADR-158);
+  - the licensed textured soldier body (ADR-159);
+  - no generated gun, soldier or glove mesh is packaged or drawn; weapon skins, networking and the server target are removed (ADR-160). The Golden Eagle keeps its own gold model.
+- Passed: native packages, IL2CPP Client, smoke, package and installer builders; pure lanes, Unity EditMode and PlayMode on the source before the build-generated settings commit. A diagnostic capture of a Harbour match showed map, arms, gun, soldiers and HUD drawn.
+- Still Pending: an actual install and upgrade over 0.3.33, a playtest of this build (every map, the new soldier body, props and surfaces, every gun in first and third person), a play log confirming the match-start freeze is gone, the TDM-5v5 Low benchmark and REL01–REL06.
 
 ## Product and scope
 
@@ -111,7 +113,7 @@ Every feature from ADR-096 to ADR-153 is in the installer. Each still needs owne
 
 ## Order of remaining work
 
-1. **Install 0.3.33** as a real upgrade over 0.3.32, and record a reference-laptop Old Town 10v10 play log at Low and High.
+1. **Install 0.3.34** as a real upgrade over 0.3.33, and record a reference-laptop Old Town 10v10 play log at Low and High.
 2. **T071 formal playtest on that installer.** Follow the [playtest guide](playtest-guide.md):
    - every map at 5v5, 8v8, 10v10 and 15v15;
    - at least one complete normal match per map;

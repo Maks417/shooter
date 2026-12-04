@@ -4,11 +4,11 @@
 
 [![Shooter in combat](site/assets/combat.jpg)](https://maks417.github.io/shooter/)
 
-[**Website**](https://maks417.github.io/shooter/) · [**Download v0.3.33 for Windows**](https://github.com/Maks417/shooter/releases/tag/v0.3.33) · [Docs](docs/index.md)
+[**Website**](https://maks417.github.io/shooter/) · [**Download v0.3.34 for Windows**](https://github.com/Maks417/shooter/releases/tag/v0.3.34) · [Docs](docs/index.md)
 
 Shooter is a Unity 6 URP first-person shooter. Map layouts, collision and navigation are generated from code. The soldiers, first-person arms, every gun, the knife, the grenade, the scopes, props, vehicles, surfaces, skies and fire and smoke are licensed CC0 and CC-BY art (see [License](#license)). You play Team Deathmatch against local allied and enemy bots, with no account, network or server.
 
-> **Status: playtest build.** v0.3.33 is playable but still in development. The [release notes](https://github.com/Maks417/shooter/releases/tag/v0.3.33) list known issues.
+> **Status: playtest build.** v0.3.34 is playable but still in development. The [release notes](https://github.com/Maks417/shooter/releases/tag/v0.3.34) list known issues.
 
 ## Features
 

@@ -2,6 +2,34 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-27 (deliveries up to 0.3.25) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## Delivery 0.3.34 — 2026-12-04
+
+`Tools/Deliver.ps1 -ForceContent -SkipTests -ReleaseVersion 0.3.34` on clean `f6b10e4` PASS (`m11-playable-release/f6b10e4…/deliver-20261204T180617489Z-e4652850`). It carries ADR-154 to ADR-160 on top of 0.3.33: frame cost round three and the render-scale setting, licensed map props and vehicles, building surfaces, door and window joinery, the licensed textured soldier body, and the removal of the gun, soldier and hand generators, weapon skins, networking and the server target.
+
+**Steps:**
+- Native content and IL2CPP Client: `m8-runtime-composition/f6b10e4…/compile-gamecontent-20261204T180617708Z-1bacace9`, `m0-foundation/f6b10e4…/build-client-20261204T180645767Z-d162403e`.
+- Smoke PASS (`smoke-client-20261204T180826192Z-e52bde44`), with product map loads.
+- Package PASS (`package-20261204T180911339Z-2e63864b`).
+- Installer `Shooter-Setup-0.3.34.exe`: 233,780,733 bytes (205,126,533 for 0.3.33), SHA-256 `ae4c6e442a5b808cde9820c5256276226ba111f258620c458b507e686e716189`, workspace clean (`installer-20261204T180917723Z-b3edf445`). It is copied with its report to `Artifacts/deliveries/`.
+- A first run on `b5f24ac` built and smoked but its package was rejected as dirty: the player build rewrote the URP SSAO prefilter fields of `Balanced.asset` and `High.asset` (ADR-154 moved SSAO to the depth source after 0.3.33). `f6b10e4` records those fields; nothing else differs between the two commits.
+
+**Diagnostic look (not acceptance):** `Tools/Capture-UiReview.ps1` on the built client started a Harbour match (`Artifacts/visual-design/delivery-0.3.34/check`). The frames show the map with brick surfaces and a truck prop, the licensed first-person arms and AK-47 with the generated collimator, a licensed third-person soldier holding a gun, the HUD and kill-feed weapon icons.
+
+**Published:** GitHub pre-release `v0.3.34` (tag on `f6b10e4`) with the installer and its `.sha256`. The site and README point at it. The site screenshots were not retaken and still show 0.3.33.
+
+**Tests:**
+- Pure `Test-All.ps1` PASS on `b5f24ac` (inside the first Deliver run) and on `027fa2b` (`test-all-20261204T174055201Z-e4b3702c`).
+- Unity EditMode PASS (`m0-foundation/027fa2b…/tests-editmode-20261204T174254461Z-3c7a1ffa`) and PlayMode PASS on `027fa2b`. `f6b10e4` differs from that tree only by the two prefilter assets and `provenance.json`; the Unity lanes were not rerun on it.
+- Docs, provenance and credits checks PASS on `f6b10e4`.
+
+**Pending / NotClaimed:**
+- an install and upgrade over 0.3.33;
+- owner review in play of every map, the licensed soldier body, props, building surfaces and joinery, and every gun in first and third person after the generator removal;
+- a real-client play log at High showing no match-start freeze (ADR-151, ADR-154);
+- the upstream credit of the DuqueCD7 gun meshes;
+- the TDM-5v5 Low benchmark;
+- REL01–REL06.
+
 ## ADR-159 licensed soldier body — 2026-12-04
 
 The owner asked for soldiers after the windows and doors. Recorded in [ADR-159](../../decisions.md#adr-159--accepted-licensed-textured-soldier-body-rigged-by-script-in-place-of-the-low-poly-bodies).
