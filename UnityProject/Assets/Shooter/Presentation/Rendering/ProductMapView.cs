@@ -29,6 +29,9 @@ namespace Shooter.Presentation.Rendering
 
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly List<GameObject> solids = new List<GameObject>();
+        /// <summary>ADR-156: cover blocks drawn as licensed props, and the props drawn.</summary>
+        public int PropBoxCount { get; private set; }
+        public int PropCount { get; private set; }
         private Shader? litShader;
         private Shader? mapShader;
         private static readonly int AoVolumeId = Shader.PropertyToID("_ShooterAoVolume");
@@ -177,10 +180,21 @@ namespace Shooter.Presentation.Rendering
             var placedMetalCovers = new HashSet<ulong>();
             // ADR-103: features drawn by ArenaFeatureDressing (sandbags, vehicles, cargo) get no metal slab overlay;
             // the slab shared planes with the dressing's top course and flickered.
-            foreach (ulong dressed in PublishedFeatures(visuals, mapId).DressedBoxIds) placedMetalCovers.Add(dressed);
+            var publishedFeatures = PublishedFeatures(visuals, mapId);
+            foreach (ulong dressed in publishedFeatures.DressedBoxIds) placedMetalCovers.Add(dressed);
+            // ADR-156: cover drawn as licensed props has no baked box, so it gets no slab either.
+            var featureDressed = new HashSet<ulong>(placedMetalCovers);
+            propDrawnBoxes.Clear();
+            for (int i = 0; i < boxes.Count; i++) if (ProductMapProps.Draws(boxes[i], featureDressed)) { placedMetalCovers.Add(boxes[i].StableId); propDrawnBoxes.Add(boxes[i]); }
             if (metadataBytes != null && metadataBytes.Length > 0)
                 PlaceMetadataCovers(metadataBytes, coverIds, placedMetalCovers);
             PlaceCoverOverlaysFromBoxes(boxes, coverIds, placedMetalCovers);
+            yield return 0;
+            // ADR-156: licensed props and vehicles in place of the cover, containers, trucks and trailers the packaged solids omit.
+            var props = ProductMapProps.Build(transform, boxes, featureDressed, publishedFeatures.Vehicles, value => owned.Add(value), out int propBoxes, out int propItems, out int propTriangles);
+            if (props != null) solids.Add(props);
+            PropBoxCount = propBoxes; PropCount = propItems;
+            Debug.Log("SHOOTER_MAP_PROPS map=" + mapId + " boxes=" + propBoxes + " props=" + propItems + " triangles=" + propTriangles);
             yield return 0;
 
             Decals=ProductDecals.Create(transform,visuals);
@@ -348,6 +362,8 @@ namespace Shooter.Presentation.Rendering
                     if (alreadyPlaced.Contains(id)) continue;
                     var center = c["centerMeters"].Array;
                     var size = c["sizeMeters"].Array;
+                    // ADR-156: a cover proxy has its own id; the block it describes may be drawn as licensed props.
+                    if (IsPropBox((float)center[0].Number, (float)center[1].Number, (float)center[2].Number, (float)size[0].Number, (float)size[1].Number, (float)size[2].Number)) continue;
                     PlaceCover(
                         "Product cover-meta " + id.ToString(CultureInfo.InvariantCulture),
                         new Vector3((float)center[0].Number, (float)center[1].Number, (float)center[2].Number),
@@ -362,6 +378,16 @@ namespace Shooter.Presentation.Rendering
             {
                 throw new InvalidOperationException("Map cover metadata unreadable for product visuals: " + error.Message);
             }
+        }
+
+        private readonly List<CollisionBox> propDrawnBoxes = new List<CollisionBox>();
+
+        private bool IsPropBox(float x, float y, float z, float sx, float sy, float sz)
+        {
+            foreach (var box in propDrawnBoxes)
+                if (Mathf.Abs(box.Center.X - x) < 0.01f && Mathf.Abs(box.Center.Y - y) < 0.01f && Mathf.Abs(box.Center.Z - z) < 0.01f &&
+                    Mathf.Abs(box.Size.X - sx) < 0.01f && Mathf.Abs(box.Size.Y - sy) < 0.01f && Mathf.Abs(box.Size.Z - sz) < 0.01f) return true;
+            return false;
         }
 
         private void PlaceCoverOverlaysFromBoxes(

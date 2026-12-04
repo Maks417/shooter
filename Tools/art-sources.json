@@ -184,6 +184,50 @@
       "license": "CC-BY-4.0",
       "attribution": "\"LEUPOLD VX-6 SIGHT & VORTEX CANTIELIVER 30mm\" by 3DYAROSLAV2 (https://sketchfab.com/3DYAROSLAV2), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-153 rifle scope: Sketchfab's converted GLB download at 1K (leupold_vx-6_sight__vortex_cantieliver_30mm.glb, 8,077,348 bytes, owner download 2026-12-03), kept unchanged; its asset block names the author, CC-BY-4.0 and this source. 11,769 triangles in two PBR materials (scope and cantilever mount)."
+    },
+    {
+      "id": "polyhaven-props",
+      "title": "Poly Haven models: barrels, crate and cement bag",
+      "author": "Jorge Camacho, Serhii Khromov, James Ray Cock, Jurita Burger, PierreB3D (Poly Haven)",
+      "sourceUrl": "https://polyhaven.com/models",
+      "license": "CC0-1.0",
+      "notes": "ADR-156 map cover props (2026-12-04), the 1K glTF downloads: Barrel_01 (Jorge Camacho; https://polyhaven.com/a/Barrel_01), barrel_03 (Serhii Khromov; https://polyhaven.com/a/barrel_03), wooden_crate_02 (James Ray Cock, Jurita Burger; https://polyhaven.com/a/wooden_crate_02), cement_bag (PierreB3D; https://polyhaven.com/a/cement_bag). Each source file's MD5 matched the Poly Haven API. Tools/pack_gltf_glb.py repacked each .gltf + .bin + three .jpg into one .glb: the buffer and image bytes are unchanged, only the JSON's URIs became buffer views; file names are lower case. Poly Haven states CC0 for all assets (https://polyhaven.com/license)."
+    },
+    {
+      "id": "davidbroutian-ural-4320",
+      "title": "Ural 4320",
+      "author": "Brout (Sketchfab @davidbroutian)",
+      "sourceUrl": "https://sketchfab.com/3d-models/ural-4320-f953c51a5dbc4a15949f4dcc0905c4e8",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Ural 4320\" by Brout (https://sketchfab.com/davidbroutian), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); textures scaled down to 1024 px",
+      "notes": "ADR-156 parked trucks. Change from the source (CC-BY 4.0 section 3(a)(1)(B)): Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, textures) into one .glb with --max-texture 1024, which scaled each texture down to 1024 px and re-encoded it as JPEG; the geometry bytes are unchanged. The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
+    },
+    {
+      "id": "cmitche1-truck-trailer",
+      "title": "Truck Trailer",
+      "author": "cmitche1 (Sketchfab @cmitche1)",
+      "sourceUrl": "https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Truck Trailer\" by cmitche1 (https://sketchfab.com/cmitche1), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); textures scaled down to 1024 px",
+      "notes": "ADR-156 parked trailers. Change from the source (CC-BY 4.0 section 3(a)(1)(B)): Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, textures) into one .glb with --max-texture 1024, which scaled each texture down to 1024 px and re-encoded it as JPEG; the geometry bytes are unchanged. The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
+    },
+    {
+      "id": "sebastian-webster-container",
+      "title": "Classic Shipping Container (Free/Gameready)",
+      "author": "Sebastian Webster (Sketchfab @Sebastian.Hamish.Webster)",
+      "sourceUrl": "https://sketchfab.com/3d-models/classic-shipping-container-freegameready-772f4be391a245f699c54e6cf157c58d",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Classic Shipping Container (Free/Gameready)\" by Sebastian Webster (https://sketchfab.com/Sebastian.Hamish.Webster), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); textures scaled down to 1024 px",
+      "notes": "ADR-156 shipping containers. Change from the source (CC-BY 4.0 section 3(a)(1)(B)): Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, textures) into one .glb with --max-texture 1024, which scaled each texture down to 1024 px and re-encoded it as JPEG; the geometry bytes are unchanged. The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
+    },
+    {
+      "id": "emran-bayati-jersey-barrier",
+      "title": "Jersey Barrier",
+      "author": "emran.bayati (Sketchfab @emran.bayati)",
+      "sourceUrl": "https://sketchfab.com/3d-models/jersey-barrier-b52246c9611a42a99a03b425535a0237",
+      "license": "CC-BY-4.0",
+      "attribution": "\"Jersey Barrier\" by emran.bayati (https://sketchfab.com/emran.bayati), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); textures scaled down to 1024 px",
+      "notes": "ADR-156 concrete barriers in place of thin cover slabs. Change from the source (CC-BY 4.0 section 3(a)(1)(B)): Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, textures) into one .glb with --max-texture 1024, which scaled each texture down to 1024 px and re-encoded it as JPEG; the geometry bytes are unchanged. The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
     }
   ],
   "files": [
@@ -293,6 +337,41 @@
       "pack": "ambientcg"
     },
     {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/cmitche1-truck-trailer/Resources/EnvArt/props/truck_trailer.glb",
+      "sha256": "b37fb753467b05a9ad414858c2e116d0312685e02ded838b81add9233cbe1c45",
+      "pack": "cmitche1-truck-trailer"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/davidbroutian-ural-4320/Resources/EnvArt/props/ural_4320.glb",
+      "sha256": "85cdc96bbc9b69e44f365340353ffb44a2a0539fe76f2f423fd8e8e5e146b51b",
+      "pack": "davidbroutian-ural-4320"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/emran-bayati-jersey-barrier/Resources/EnvArt/props/jersey_barrier.glb",
+      "sha256": "7b7ca53186e21915d8f6938299fa89b26276426cf690ef8aad85b1d3338de19b",
+      "pack": "emran-bayati-jersey-barrier"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven-props/Resources/EnvArt/props/barrel_01.glb",
+      "sha256": "61d722dff328ef7b3e6fa737dcbdf97cb830eb0c053120caed521b14b19472f5",
+      "pack": "polyhaven-props"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven-props/Resources/EnvArt/props/barrel_03.glb",
+      "sha256": "ac47c9c9a377d5911c739338bef0cc8cdd325975a739668cecc21bf78029863b",
+      "pack": "polyhaven-props"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven-props/Resources/EnvArt/props/cement_bag.glb",
+      "sha256": "91d0714cad635d01268c7182d778b9f50256768bd1b2f9de3b7c1d3aa68fabea",
+      "pack": "polyhaven-props"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven-props/Resources/EnvArt/props/wooden_crate_02.glb",
+      "sha256": "36cb50770079b143b1a30011af1e1d96abec68def99a0cf8d9831c1edf93ec4d",
+      "pack": "polyhaven-props"
+    },
+    {
       "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven/Resources/EnvArt/Sky/belfast_sunset_puresky_2k.hdr",
       "sha256": "273003109ca1cfb798ce6b96e09ac8440f763d0ef0c376bbe77492613540b4a3",
       "pack": "polyhaven"
@@ -306,6 +385,11 @@
       "path": "UnityProject/Assets/Shooter/Art/Environment/polyhaven/Resources/EnvArt/Sky/overcast_soil_puresky_2k.hdr",
       "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc",
       "pack": "polyhaven"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Environment/sebastian-webster-container/Resources/EnvArt/props/shipping_container.glb",
+      "sha256": "e2d267d4aef7250b1f86db94bc43e4bf4b315be0587f040e36411bc3c20de418",
+      "pack": "sebastian-webster-container"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Fx/unity-labs-vfx/Resources/FxArt/DiscSmoke01_16x4.png",

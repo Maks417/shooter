@@ -307,7 +307,7 @@ namespace Shooter.Presentation.Session
             boundMapId = mapId ?? "";
             hudBoxes = boxes;
             BuildMinimapField(boxes);
-            impactMetalBoxes = ClassifyImpactMetal(boxes, boundMapId);
+            impactMetalBoxes = ClassifyImpactMetal(boxes, boundMapId, new HashSet<ulong>(ProductMapView.PublishedFeatures(visuals, mapId).DressedBoxIds));
             impactAsphaltGround = MapRegistry.TryGet(boundMapId, out var impactMap) && impactMap.GroundSurface == "asphalt";
             enemySpawn = null;
             if (metadataBytes != null)

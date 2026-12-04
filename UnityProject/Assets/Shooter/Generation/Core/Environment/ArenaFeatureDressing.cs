@@ -37,13 +37,17 @@ namespace Shooter.Generation.Environment
             return false;
         }
 
-        public static void Append(MeshAssembly mesh, IReadOnlyList<ArenaFeature> features)
+        public static void Append(MeshAssembly mesh, IReadOnlyList<ArenaFeature> features) => Append(mesh, features, false);
+
+        /// <summary>ADR-156: with <paramref name="licensedVehicles"/> the trucks and trailers are left to their licensed models.</summary>
+        public static void Append(MeshAssembly mesh, IReadOnlyList<ArenaFeature> features, bool licensedVehicles)
         {
             if (mesh == null) throw new ArgumentNullException(nameof(mesh));
             if (features == null) throw new ArgumentNullException(nameof(features));
             for (int i = 0; i < features.Count; i++)
             {
                 var f = features[i];
+                if (licensedVehicles && CoverPropDressing.LicensedVehicle(f.Kind)) continue;
                 switch (f.Kind)
                 {
                     case ArenaFeatureKind.Truck: AddTruck(mesh, f, tanker: false); break;
