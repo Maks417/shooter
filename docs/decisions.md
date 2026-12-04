@@ -1768,7 +1768,7 @@ Consequences: Presentation only. No lock, contract, fixture or content change. `
 
 Rollback: revert the commit.
 
-Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-117-collimator-dot-and-zoom--2026-11-19). The in-game look is Pending owner playtest.
+Evidence: M11 handoff (git history). The in-game look is Pending owner playtest.
 
 ## ADR-118 — Accepted: M4A1, Mk 16, M24 SWS and M870: pellets, shell reloads and geometry.weapon 1.5.0
 
