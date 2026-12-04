@@ -10,7 +10,7 @@ namespace Shooter.Presentation.Rendering
     /// <summary>
     /// ADR-156: draws the licensed models that stand in for map objects. <see cref="CoverPropDressing"/> lays out
     /// crates, cement bags, barrels, barriers and containers in place of cover and cargo boxes, and the package's
-    /// vehicle list places trucks and trailers. The packaged solids omit all of them; collision still has every box.
+    /// vehicle list places trucks, tankers and trailers. The packaged solids omit all of them; collision still has every box.
     /// Each box or vehicle is one combined mesh and one renderer, so it culls and takes its reflection probe on its
     /// own. A missing model is a failure, never a silent plain box.
     /// </summary>
@@ -39,6 +39,7 @@ namespace Shooter.Presentation.Rendering
             [CoverPropKind.Container] = new Model("shipping_container", 90f),
             [CoverPropKind.Truck] = new Model("ural_4320"),
             [CoverPropKind.Trailer] = new Model("truck_trailer", 90f),
+            [CoverPropKind.Tanker] = new Model("fuel_truck"),
         };
 
         public static Model ModelOf(CoverPropKind kind) =>
@@ -73,6 +74,7 @@ namespace Shooter.Presentation.Rendering
             var source = new Source();
             var turn = Matrix4x4.Rotate(Quaternion.Euler(0f, model.TurnDegrees, 0f)) * prefab.transform.worldToLocalMatrix;
             bool any = false;
+            var crcs = new List<int>();
             foreach (var filter in prefab.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh;
@@ -80,8 +82,10 @@ namespace Shooter.Presentation.Rendering
                 if (mesh == null || renderer == null || renderer.sharedMaterial == null || Skipped(filter.transform, prefab.transform, model)) continue;
                 if (!mesh.isReadable) throw new InvalidOperationException("ADR-156: map prop mesh is not readable: " + path);
                 var toRoot = turn * filter.transform.localToWorldMatrix;
-                int material = source.Materials.IndexOf(renderer.sharedMaterial);
-                if (material < 0) { material = source.Materials.Count; source.Materials.Add(renderer.sharedMaterial); }
+                // Materials that differ only by name draw as one (the tanker names twelve over three textures).
+                int crc = renderer.sharedMaterial.ComputeCRC();
+                int material = crcs.IndexOf(crc);
+                if (material < 0) { material = source.Materials.Count; source.Materials.Add(renderer.sharedMaterial); crcs.Add(crc); }
                 source.Meshes.Add(mesh); source.ToRoot.Add(toRoot); source.MaterialIndex.Add(material);
                 source.Triangles += (int)(mesh.GetIndexCount(0) / 3);
                 foreach (var vertex in mesh.vertices)

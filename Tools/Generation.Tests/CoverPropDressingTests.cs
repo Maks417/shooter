@@ -131,7 +131,8 @@ namespace Shooter.Generation.Tests
             Assert.Equal(270f, truck.YawDegrees, 3);
             var trailer = CoverPropDressing.Vehicle(ArenaFeatureKind.Trailer, new Float3(0f, 1.3f, 0f), new Float3(2.4f, 2.6f, 6f), 1f);
             Assert.Equal(0f, trailer.YawDegrees, 3);
-            Assert.Throws<ArgumentOutOfRangeException>(() => CoverPropDressing.Vehicle(ArenaFeatureKind.Tanker, default, new Float3(1f, 1f, 1f), 1f));
+            Assert.Equal(CoverPropKind.Tanker, CoverPropDressing.Vehicle(ArenaFeatureKind.Tanker, default, new Float3(9f, 3.2f, 2.6f), 1f).Kind);
+            Assert.Throws<ArgumentOutOfRangeException>(() => CoverPropDressing.Vehicle(ArenaFeatureKind.Tank, default, new Float3(1f, 1f, 1f), 1f));
 
             var plan = ProductMapPlanner.Generate("depot-yard");
             var with = new MeshAssembly(); ArenaFeatureDressing.Append(with, plan.Features);
