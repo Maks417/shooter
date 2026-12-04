@@ -1,5 +1,5 @@
 <Solution>
-  <!-- Pure SDK lane (ADR-076). Parked Tools/Networking and Tools/Networking.Tests are intentionally absent; see Test-Networking.ps1. -->
+  <!-- Pure SDK lane (ADR-076). -->
   <Project Path="Bootstrap.Core/Shooter.Bootstrap.Core.csproj" />
   <Project Path="Bootstrap.Release/Shooter.Bootstrap.Release.csproj" />
   <Project Path="Content.Maps/Shooter.Content.Maps.csproj" />

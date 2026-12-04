@@ -14,6 +14,10 @@
 *.png binary
 *.tga binary
 *.glb binary
+*.jpg binary
+*.jpeg binary
+*.hdr binary
+*.exr binary
 # Unity serializes empty YAML scalar values with a trailing space; retain native output.
 *.meta whitespace=-blank-at-eol
 *.unity whitespace=-blank-at-eol

@@ -17,7 +17,5 @@
     "Editor"
   ],
   "autoReferenced": false,
-  "defineConstraints": [
-    "!UNITY_SERVER"
-  ]
+  "defineConstraints": []
 }

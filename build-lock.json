@@ -13,13 +13,9 @@
     }
   ],
   "clientBackend": "IL2CPP",
-  "serverBackend": "Mono",
   "clientTarget": "Windows64",
-  "serverTarget": "Windows64Server",
   "requiredModules": [
-    "windows-il2cpp",
-    "windows-server"
+    "windows-il2cpp"
   ],
-  "provenanceAllowlistVersion": 2,
-  "transportVersion": null
+  "provenanceAllowlistVersion": 2
 }

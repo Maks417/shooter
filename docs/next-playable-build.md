@@ -28,7 +28,7 @@ Match rules:
 
 Native 1280×720 Low at 30 FPS on the reference machine is an acceptance gate. 60 FPS is a stretch goal.
 
-Networking is parked ([ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence)). See [vision](vision.md).
+There is no networking ([ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence), removed by ADR-160). See [vision](vision.md).
 
 A delivered installer is a **test candidate**, not proof of playability. Any observed functional blocker means a build cannot be called proven playable.
 

@@ -7,8 +7,7 @@ $run = New-ShooterRun "tests-$($Mode.ToLowerInvariant())" $unity
 try {
     $resultPath = Join-Path $run.Path 'test-results.xml'
     # Do not use -quit with -runTests: the test runner owns shutdown.
-    # A preceding Dedicated Server build persists UNITY_SERVER in local editor state.
-    # Select Player before project load so client-side test assemblies are discovered.
+    # Select the Player subtarget before project load so the test assemblies are discovered.
     Invoke-ShooterEditor $unity $run @('-buildTarget', 'StandaloneWindows64', '-standaloneBuildSubtarget', 'Player', '-runTests', '-testPlatform', $Mode, '-testResults', $resultPath) $TimeoutSeconds
     if (!(Test-Path -LiteralPath $resultPath -PathType Leaf)) { throw 'Unity produced no fresh test XML.' }
     [xml]$results = Get-Content -LiteralPath $resultPath -Raw

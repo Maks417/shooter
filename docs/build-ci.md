@@ -2,7 +2,7 @@
 
 Commands and wrapper scopes are in the [runbook](bootstrap-runbook.md). Release gates are in [acceptance](acceptance.md).
 
-Under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence), CI and the release flow build and smoke the Client only. `Build.ps1 -Target Server` still works if you explicitly request it, but nothing depends on it.
+Under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence), CI and the release flow build and smoke the Client only. The Dedicated Server target was removed by ADR-160.
 
 ## Lanes
 

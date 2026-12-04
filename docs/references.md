@@ -9,4 +9,4 @@ These primary sources back particular architectural cautions. They are not evide
 | [Editor command line](https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor) | Batch-mode test and build invocation |
 | [PCG minimal C implementation](https://www.pcg-random.org/using-pcg-c-basic.html) | The selected XSH-RR scheme and its published example sequence |
 
-The hardware configuration was supplied by the owner. Engine and design choices are recorded in the [decisions](decisions.md). Networking sources are parked with networking under ADR-076.
+The hardware configuration was supplied by the owner. Engine and design choices are recorded in the [decisions](decisions.md). Networking sources left with the networking code (ADR-076, ADR-160).

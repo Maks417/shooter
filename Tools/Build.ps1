@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Client','Server')][string]$Target,
+param([Parameter(Mandatory)][ValidateSet('Client')][string]$Target,
     [ValidateRange(60,7200)][int]$TimeoutSeconds = 1800)
 . (Join-Path $PSScriptRoot 'Unity.Common.ps1')
 $unity = Get-ShooterUnity

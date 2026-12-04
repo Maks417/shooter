@@ -43,10 +43,9 @@ public static class ShooterBuild
     {
         public int schemaVersion;
         public string editorVersion, editorRevision, urpVersion, aiNavigationVersion, graphicsApi, dotnetSdk;
-        public string clientBackend, serverBackend, clientTarget, serverTarget;
+        public string clientBackend, clientTarget;
         public string[] requiredModules;
         public int provenanceAllowlistVersion;
-        public string transportVersion;
         public LockedPackage[] packages;
     }
     [Serializable] public sealed class LockedPackage { public string name, version; }
@@ -54,7 +53,7 @@ public static class ShooterBuild
     public sealed class BuildLock
     {
         public int schemaVersion;
-        public string lockSchema, clientBackend, serverBackend, clientTarget, serverTarget, transportVersion;
+        public string lockSchema, clientBackend, clientTarget;
         public string[] requiredModules;
         public int provenanceAllowlistVersion;
         public LockedPackage[] packages;
@@ -71,10 +70,9 @@ public static class ShooterBuild
         var build = JsonUtility.FromJson<BuildLock>(File.ReadAllText(BuildLockPath));
         if (build.schemaVersion != 1 || build.lockSchema != "shooter.build-lock.v1" || build.packages == null)
             throw new InvalidOperationException("Unsupported build-lock.json schema");
-        expected.clientBackend = build.clientBackend; expected.serverBackend = build.serverBackend;
-        expected.clientTarget = build.clientTarget; expected.serverTarget = build.serverTarget;
+        expected.clientBackend = build.clientBackend; expected.clientTarget = build.clientTarget;
         expected.requiredModules = build.requiredModules; expected.provenanceAllowlistVersion = build.provenanceAllowlistVersion;
-        expected.transportVersion = build.transportVersion; expected.packages = build.packages;
+        expected.packages = build.packages;
         string actual = FileVersionInfo.GetVersionInfo(EditorApplication.applicationPath).ProductVersion;
         if (expected.schemaVersion != 2 || Application.unityVersion != expected.editorVersion || actual != expected.editorVersion + "_" + expected.editorRevision)
             throw new InvalidOperationException("Editor does not match toolchain lock: " + actual);
@@ -150,7 +148,6 @@ public static class ShooterBuild
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server, ScriptingImplementation.Mono2x);
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 720;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
@@ -409,9 +406,8 @@ public static class ShooterBuild
         using var process = Process.Start(start); string result = process.StandardOutput.ReadToEnd(); process.WaitForExit();
         if (process.ExitCode != 0) throw new InvalidOperationException("Cannot determine source identity"); return result.Trim();
     }
-    public static void BuildClient() => Guard(() => Build(false));
-    public static void BuildServer() => Guard(() => Build(true));
-    private static void Build(bool server)
+    public static void BuildClient() => Guard(Build);
+    private static void Build()
     {
         var toolchain = CheckToolchain();
         // Capture dirt before BuildPlayer/SaveAssets/sibling writers can mutate the tree mid-build.
@@ -428,8 +424,6 @@ public static class ShooterBuild
         WriteJson(contentPath, new HarnessManifest { toolchainHash = HashFile(LockPath), sources = sourceProofs });
         string sourceHash;
         using (var digest = SHA256.Create()) sourceHash = BitConverter.ToString(digest.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", sourceProofs.Select(p => p.path + ":" + p.sha256))))).Replace("-", "").ToLowerInvariant();
-        // Dedicated Server strips/invalidates graphics objects during its build. Retain asset paths,
-        // then reload after the build instead of restoring potentially invalid native object handles.
         string[] profileNames = { "Low", "Balanced", "High" };
         if (!QualitySettings.names.SequenceEqual(profileNames)) throw new InvalidOperationException("Unexpected foundation quality registry");
         string[] qualityPaths = profileNames.Select(name => "Assets/Shooter/Settings/" + name + ".asset").ToArray();
@@ -440,13 +434,6 @@ public static class ShooterBuild
         var preloaded = PlayerSettings.GetPreloadedAssets();
         try
         {
-            if (server)
-            {
-                GraphicsSettings.defaultRenderPipeline = null;
-                for (int i = 0; i < qualityPaths.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = null; }
-                UnityEditor.Rendering.EditorGraphicsSettings.SetRenderPipelineGlobalSettingsAsset<UniversalRenderPipeline>(null); PlayerSettings.SetPreloadedAssets(Array.Empty<UnityEngine.Object>());
-            }
-            else
             {
                 var surfaceVariants = ProductSurfaceVariantPaths.Select(path =>
                     AssetDatabase.LoadAssetAtPath<Material>(path) ?? throw new InvalidOperationException(
@@ -481,7 +468,7 @@ public static class ShooterBuild
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Shooter/Bootstrap/Scenes/Bootstrap.unity" }, locationPathName = Path.Combine(output, "Shooter.exe"),
-                target = BuildTarget.StandaloneWindows64, subtarget = (int)(server ? StandaloneBuildSubtarget.Server : StandaloneBuildSubtarget.Player), options = BuildOptions.None
+                target = BuildTarget.StandaloneWindows64, subtarget = (int)StandaloneBuildSubtarget.Player, options = BuildOptions.None
             });
             string[] sourceAssets = report.packedAssets.SelectMany(p => p.contents).Select(p => p.sourceAssetPath).Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray();
             string[] artExtensions = { ".png", ".jpg", ".jpeg", ".tga", ".exr", ".hdr", ".psd", ".fbx", ".glb", ".gltf", ".obj", ".blend", ".anim", ".spriteatlas", ".wav", ".mp3", ".ogg" };
@@ -490,14 +477,13 @@ public static class ShooterBuild
             string[] packedArt = sourceAssets.Where(p => artExtensions.Contains(Path.GetExtension(p).ToLowerInvariant())).ToArray();
             string[] importedArt = packedArt.Where(p => !licensedArt.Contains(p)).ToArray();
             string[] graphics = sourceAssets.Where(p => p.EndsWith(".shader", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".mat", StringComparison.OrdinalIgnoreCase) || packedArt.Contains(p)).ToArray();
-            var manifest = new BuildManifest { result = report.summary.result.ToString(), target = server ? "Server" : "Client", sourceCommit = sourceCommitAtRequest,
+            var manifest = new BuildManifest { result = report.summary.result.ToString(), target = "Client", sourceCommit = sourceCommitAtRequest,
                 sourceDirty = sourceDirtyAtRequest, sourceHash = sourceHash, toolchainHash = HashFile(LockPath), buildLockHash = HashFile(BuildLockPath), contentManifestHash = HashFile(contentPath), editorVersion = toolchain.editorVersion, editorRevision = toolchain.editorRevision,
-                backend = server ? toolchain.serverBackend : toolchain.clientBackend, development = false, totalBytes = report.summary.totalSize, graphicsSourceAssets = graphics, sourceAssetPaths = sourceAssets };
+                backend = toolchain.clientBackend, development = false, totalBytes = report.summary.totalSize, graphicsSourceAssets = graphics, sourceAssetPaths = sourceAssets };
             WriteJson(Argument("-shooterReport"), manifest);
             if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("Build failed: " + report.summary.result);
             if (importedArt.Length != 0) throw new InvalidOperationException("Unapproved imported art in player: " + string.Join(",", importedArt));
-            if (server && graphics.Length != 0) throw new InvalidOperationException("Server unexpectedly includes graphics payloads: " + string.Join(",", graphics));
-            if (!server) CopyCombatAudioBankBesidePlayer(output);
+            CopyCombatAudioBankBesidePlayer(output);
             Debug.Log("SHOOTER_BUILD_SUCCEEDED " + manifest.target);
         }
         finally
@@ -533,7 +519,7 @@ public static class ShooterBuild
     public static void CompileNativeGameContentAndBuildClient() => Guard(() =>
     {
         ShooterNativeContentBuild.Compile("-shooterNavReport");
-        Build(false);
+        Build();
     });
 
     /// <summary>

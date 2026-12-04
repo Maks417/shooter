@@ -18,11 +18,6 @@ namespace Shooter.Bootstrap
 {
     public sealed class FoundationEntry : MonoBehaviour
     {
-#if UNITY_SERVER
-        public const bool IsServer = true;
-#else
-        public const bool IsServer = false;
-#endif
         private readonly Stopwatch monotonic = new Stopwatch();
         private ISimulation simulation;
         private UnityWorldQueries world;
@@ -32,7 +27,6 @@ namespace Shooter.Bootstrap
         private Action<FoundationEntry> viewFactory;
         private long previousTimestamp;
         private double smokeSeconds;
-        private bool reportedOverload;
         private bool diagnosticMode;
         private OfflineGameSession productSession;
         private CompoundMapRuntime productMap;
@@ -65,7 +59,7 @@ namespace Shooter.Bootstrap
 
         public void InstallView(Action<FoundationEntry> factory)
         {
-            if (Ready || viewFactory != null || IsServer) throw new InvalidOperationException("Invalid client composition order");
+            if (Ready || viewFactory != null) throw new InvalidOperationException("Invalid client composition order");
             viewFactory = factory ?? throw new ArgumentNullException(nameof(factory));
         }
 
@@ -124,8 +118,7 @@ namespace Shooter.Bootstrap
             try
             {
                 Physics.simulationMode = SimulationMode.Script;
-                hasApplicationFocus = IsServer || Application.isFocused;
-                if (IsServer) Application.targetFrameRate = 60;
+                hasApplicationFocus = Application.isFocused;
                 smokeSeconds = double.Parse(CommandLine("-shooterSmokeSeconds", "0"), CultureInfo.InvariantCulture);
                 if (smokeSeconds < 0 || smokeSeconds > 30 || double.IsNaN(smokeSeconds)) throw new ArgumentException("Invalid smoke duration");
                 string benchmarkWorkload = CommandLine("-shooterBenchmark", "");
@@ -140,13 +133,12 @@ namespace Shooter.Bootstrap
 
                 // ADR-046: only the normal offline product client recovers from a hitch; diagnostics, benchmarks
                 // and failure injection keep the fatal retained-debt overload.
-                clock = new FixedTickClock(IsServer, !IsServer && !diagnosticMode && benchmarkWorkload.Length == 0);
+                clock = new FixedTickClock(false, !diagnosticMode && benchmarkWorkload.Length == 0);
                 clock.SetSuspended(!CanAdvanceProduct());
                 // Measurement-only: the IL2CPP allocation hook re-enters itself when Unity first attaches a native
                 // thread (e.g. the audio thread), overflowing that thread's stack. Normal play never installs it.
                 if (benchmarkWorkload.Length != 0) AllocationMeter.Initialize();
                 tickAction = Step;
-                if (!IsServer)
                 {
                     if (viewFactory == null) throw new InvalidOperationException("Client presentation factory is missing");
                     viewFactory(this);
@@ -331,8 +323,8 @@ namespace Shooter.Bootstrap
             }
             LastStepAllocatedBytes = before < 0 ? -1 : AllocationMeter.ThreadBytes - before;
             LastStepMilliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-            if (!IsServer && !diagnosticMode && tick % AiSummaryIntervalTicks == 0 && tick != 0) LogAiSummary(tick);
-            if (!IsServer && !diagnosticMode && productSession != null && productSession.Phase == GameMatchPhase.Finished
+            if (!diagnosticMode && tick % AiSummaryIntervalTicks == 0 && tick != 0) LogAiSummary(tick);
+            if (!diagnosticMode && productSession != null && productSession.Phase == GameMatchPhase.Finished
                 && !ReferenceEquals(stuckSitesLoggedFor, productSession))
             {
                 stuckSitesLoggedFor = productSession;
@@ -389,9 +381,9 @@ namespace Shooter.Bootstrap
             {
                 if (!Ready)
                 {
-                    if (!IsServer && monotonic.Elapsed.TotalSeconds < 2) return;
+                    if (monotonic.Elapsed.TotalSeconds < 2) return;
                     Ready = true; monotonic.Restart(); previousTimestamp = 0;
-                    Debug.Log(IsServer ? "SHOOTER_READY_SERVER" : "SHOOTER_READY_CLIENT");
+                    Debug.Log("SHOOTER_READY_CLIENT");
                     return;
                 }
                 long now = monotonic.ElapsedTicks;
@@ -410,15 +402,12 @@ namespace Shooter.Bootstrap
                     Debug.LogWarning("SHOOTER_HITCH elapsed=" + LastElapsedSeconds.ToString("R", CultureInfo.InvariantCulture)
                         + " droppedDebt=" + clock.LastDroppedDebtSeconds.ToString("R", CultureInfo.InvariantCulture)
                         + " serviced=" + clock.LastAdvanceTicks + " nextTick=" + clock.NextTick);
-                if (IsServer && clock.Overloaded && !reportedOverload)
-                    Debug.LogWarning("SHOOTER_TICK_OVERLOAD debtSeconds=" + clock.DebtSeconds.ToString("R", CultureInfo.InvariantCulture));
-                reportedOverload = clock.Overloaded;
-                if (clock.Overloaded && !IsServer) throw new InvalidOperationException("Offline tick overload; simulation paused with debt=" + clock.DebtSeconds.ToString("R", CultureInfo.InvariantCulture)
+                if (clock.Overloaded) throw new InvalidOperationException("Offline tick overload; simulation paused with debt=" + clock.DebtSeconds.ToString("R", CultureInfo.InvariantCulture)
                     + " elapsed=" + LastElapsedSeconds.ToString("R", CultureInfo.InvariantCulture) + " serviced=" + clock.LastAdvanceTicks + " nextTick=" + clock.NextTick);
                 if (smokeSeconds > 0 && monotonic.Elapsed.TotalSeconds >= smokeSeconds)
                 {
                     if (CompletedTicks < 60) throw new InvalidOperationException("Smoke did not service 60 simulation ticks");
-                    Debug.Log("SHOOTER_SMOKE_PASS mode=" + (IsServer ? "Server" : "Client") + " ticks=" + CompletedTicks);
+                    Debug.Log("SHOOTER_SMOKE_PASS mode=Client ticks=" + CompletedTicks);
                     Application.Quit(0); enabled = false;
                 }
             }
@@ -432,7 +421,7 @@ namespace Shooter.Bootstrap
                 && !ContentRecoveryRequired
                 && productSession.Phase == GameMatchPhase.Playing
                 && productSession.PauseState == SessionPauseState.Running
-                && (IsServer || hasApplicationFocus);
+                && hasApplicationFocus;
         }
 
         private void SuspendProductClock(bool suspended)
@@ -445,7 +434,7 @@ namespace Shooter.Bootstrap
         private void OnApplicationFocus(bool hasFocus)
         {
             hasApplicationFocus = hasFocus;
-            if (diagnosticMode || IsServer || productSession == null) return;
+            if (diagnosticMode || productSession == null) return;
             if (!hasFocus)
             {
                 if (productSession.Phase == GameMatchPhase.Playing

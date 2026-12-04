@@ -19,7 +19,6 @@ shooter/
       World/Runtime/                 # pure navigation/streaming (Shooter.World.Runtime)
       Presentation/                  # Unity rigs, rendering, input, audio/FX adapters
       Presentation/Model/            # Unity-free view/HUD/menu/audio/FX models (Shooter.Presentation.Model)
-      Networking/                    # parked while offline-only (ADR-076)
       Bootstrap/Core|Runtime|Release|Client|Editor/ # composition roots and ShooterBuild.* editor entry points
       Shaders/                       # HLSL and URP shader wrappers
       Settings/                      # URP assets, quality profiles, generated provenance
