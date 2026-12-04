@@ -78,7 +78,7 @@ namespace Shooter.Tests
         public void AuthoredBodyStaysInTheHitVolumesAndOnTheGrips(float speed, bool crouch, float pitch)
         {
             var catalog = SoldierSkinCatalog.Load();
-            var rifle = WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(Application.dataPath, "Shooter/Generation/FeatureRecipes/rifle.json")));
+            var rifle = Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             var gearMaterials = Enumerable.Range(0, 4).Select(_ => Track(new Material(shader))).ToArray();
             foreach (var variant in catalog.Variants)
@@ -135,7 +135,7 @@ namespace Shooter.Tests
         public void StrafeClipsFollowTheWorldTravelFromTheDrawnFacing(float travelOffsetDegrees)
         {
             var catalog = SoldierSkinCatalog.Load();
-            var rifle = WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(Application.dataPath, "Shooter/Generation/FeatureRecipes/rifle.json")));
+            var rifle = Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             var gearMaterials = Enumerable.Range(0, 4).Select(_ => Track(new Material(shader))).ToArray();
             var variant = catalog.Variants[0];
@@ -182,7 +182,7 @@ namespace Shooter.Tests
         public void SupportHandWrapsEveryHandguard(float speed)
         {
             var catalog = SoldierSkinCatalog.Load();
-            var rifle = WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(Application.dataPath, "Shooter/Generation/FeatureRecipes/rifle.json")));
+            var rifle = Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             var gearMaterials = Enumerable.Range(0, 4).Select(_ => Track(new Material(shader))).ToArray();
             var guns = WeaponMeshCatalog.All.Where(g => g.Recipe != null && g.Recipe.IsLongGun).ToList();

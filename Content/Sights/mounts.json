@@ -1,0 +1,264 @@
+{
+  "schemaId": "shooter.sight-mounts.v1",
+  "sights": [
+    "irons",
+    "collimator",
+    "scope2",
+    "scope4",
+    "scope8"
+  ],
+  "kinds": {
+    "ak": {
+      "irons": {
+        "eye": [
+          0,
+          0.118,
+          -0.03
+        ],
+        "mesh": false
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.155,
+          0.03
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.158,
+          -0.035
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.159,
+          -0.14
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.178,
+          -0.16
+        ],
+        "mesh": true
+      }
+    },
+    "ar": {
+      "irons": {
+        "eye": [
+          0,
+          0.131,
+          -0.05
+        ],
+        "mesh": true
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.15,
+          0.055
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.153,
+          -0.01
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.154,
+          -0.115
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.173,
+          -0.135
+        ],
+        "mesh": true
+      }
+    },
+    "dmr": {
+      "irons": {
+        "eye": [
+          0,
+          0.142,
+          -0.05
+        ],
+        "mesh": true
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.156,
+          0.12
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.159,
+          0.055
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.163,
+          -0.05
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.179,
+          -0.07
+        ],
+        "mesh": true
+      }
+    },
+    "bolt": {
+      "irons": {
+        "eye": [
+          0,
+          0.13,
+          -0.06
+        ],
+        "mesh": true
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.139,
+          0.02
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.142,
+          -0.045
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.143,
+          -0.15
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.162,
+          -0.17
+        ],
+        "mesh": true
+      }
+    },
+    "scar": {
+      "irons": {
+        "eye": [
+          0,
+          0.138,
+          -0.05
+        ],
+        "mesh": true
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.152,
+          0.055
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.155,
+          -0.01
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.156,
+          -0.115
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.175,
+          -0.135
+        ],
+        "mesh": true
+      }
+    },
+    "pump": {
+      "irons": {
+        "eye": [
+          0,
+          0.13,
+          -0.06
+        ],
+        "mesh": true
+      },
+      "collimator": {
+        "eye": [
+          0,
+          0.144,
+          0.03
+        ],
+        "mesh": true
+      },
+      "scope2": {
+        "eye": [
+          0,
+          0.147,
+          -0.035
+        ],
+        "mesh": true
+      },
+      "scope4": {
+        "eye": [
+          0,
+          0.148,
+          -0.14
+        ],
+        "mesh": true
+      },
+      "scope8": {
+        "eye": [
+          0,
+          0.167,
+          -0.16
+        ],
+        "mesh": true
+      }
+    }
+  }
+}

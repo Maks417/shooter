@@ -23,6 +23,38 @@
   "visual": {
     "meshKey": "m24",
     "geometryRecipe": "m24",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        -0.015,
+        0.33
+      ],
+      "magazine": [
+        0,
+        -0.03,
+        0.02
+      ],
+      "shoulder": [
+        0,
+        0.05,
+        -0.46
+      ],
+      "sightEye": [
+        0,
+        0.13,
+        -0.06
+      ],
+      "muzzle": [
+        0,
+        0.085,
+        0.78
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.12,
     "nearFieldHipBias": [
@@ -64,6 +96,7 @@
       ]
     },
     "sights": {
+      "mountKind": "bolt",
       "default": "scope8",
       "allowed": [
         "irons",

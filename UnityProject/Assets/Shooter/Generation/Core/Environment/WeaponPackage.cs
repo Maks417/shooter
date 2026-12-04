@@ -80,6 +80,8 @@ namespace Shooter.Generation.Environment
             foreach (var source in WeaponMeshCatalog.All)
             {
                 keys.Add(source.MeshKey);
+                // ADR-160: a key drawn by a licensed model carries no generated mesh.
+                if (!source.Packaged) continue;
                 if (source.IsSight)
                 {
                     var sight = WeaponSights.BuildLods(source.MountKind!, source.Sight!);

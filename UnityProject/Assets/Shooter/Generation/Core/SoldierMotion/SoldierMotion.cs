@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Shooter.Contracts;
+using Shooter.Generation.Environment;
 using static Shooter.Generation.GeometryMath;
 using static Shooter.Generation.MotionMath;
 
@@ -167,21 +168,15 @@ namespace Shooter.Generation
         private Float3 cachedChest;
         private static readonly Float3 Up = new Float3(0, 1, 0), Forward = new Float3(0, 0, 1);
 
-        public SoldierMotion(WeaponRecipe rifle, bool upgraded = false)
+        /// <summary>ADR-160: the weapon points come from the weapon definition (<see cref="WeaponSockets"/>), not a recipe.</summary>
+        public SoldierMotion(WeaponSockets rifle, bool upgraded = false)
         {
             this.upgraded=upgraded;
-            if (rifle == null || !rifle.IsLongGun) throw new ArgumentException("Soldier motion needs a shouldered long gun (rifle or ADR-102 archetype).", nameof(rifle));
-            foreach (var socket in WeaponGeometry.Sockets(rifle))
-            {
-                if (socket.Id == "right-hand-grip") grip = socket.Position;
-                else if (socket.Id == "left-hand-grip") support = socket.Position;
-                else if (socket.Id == "magazine-grip") magazine = socket.Position;
-                else if (socket.Id == "shoulder") stock = socket.Position;
-                else if (socket.Id == "sight-eye") sight = socket.Position;
-            }
+            if (rifle == null || !rifle.IsLongGun) throw new ArgumentException("Soldier motion needs a shouldered long gun.", nameof(rifle));
+            grip = rifle.Grip; support = rifle.Support; magazine = rifle.Magazine; stock = rifle.Shoulder!.Value; sight = rifle.SightEye;
         }
 
-        public SoldierMotion(WeaponRecipe rifle, ShootingPosture posture) : this(rifle)
+        public SoldierMotion(WeaponSockets rifle, ShootingPosture posture) : this(rifle)
         {
             shooting = posture ?? throw new ArgumentNullException(nameof(posture));
         }
@@ -219,19 +214,14 @@ namespace Shooter.Generation
         }
         private static readonly Float3 EyeOffset=new Float3(.035f,-.005f,.103f);
 
-        public void SetVisualWeapon(WeaponRecipe recipe) => SetVisualWeapon(recipe, null);
+        public void SetVisualWeapon(WeaponSockets sockets) => SetVisualWeapon(sockets, null);
 
         /// <summary>ADR-107: as above, with the line of sight of a rail-mounted sight replacing the body's own sight-eye.</summary>
-        public void SetVisualWeapon(WeaponRecipe recipe, Float3? sightEye)
+        public void SetVisualWeapon(WeaponSockets sockets, Float3? sightEye)
         {
-            foreach(var socket in WeaponGeometry.Sockets(recipe))
-            {
-                if(socket.Id=="right-hand-grip")grip=socket.Position;
-                else if(socket.Id=="left-hand-grip")support=socket.Position;
-                else if(socket.Id=="magazine-grip")magazine=socket.Position;
-                else if(socket.Id=="shoulder")stock=socket.Position;
-                else if(socket.Id=="sight-eye")sight=socket.Position;
-            }
+            // A handgun has no shoulder point: the stock keeps the last long gun's, as it did with recipe sockets.
+            grip=sockets.Grip;support=sockets.Support;magazine=sockets.Magazine;sight=sockets.SightEye;
+            if(sockets.Shoulder.HasValue)stock=sockets.Shoulder.Value;
             if(sightEye.HasValue)sight=sightEye.Value;
             upperCacheValid=false;
         }

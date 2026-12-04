@@ -39,7 +39,10 @@ namespace Shooter.Simulation.Tests.Combat
             foreach (var profile in WeaponVisualProfiles.All)
             {
                 Assert.NotEmpty(MapVisualClosure.LodPathsForMeshKey(profile.MeshAssetKey));
-                if (profile.HasMagazineCycle)
+                // ADR-160: a licensed model brings its own magazine and cycle parts; only generated meshes are packaged.
+                bool packaged = Shooter.Generation.Environment.WeaponMeshCatalog.Require(profile.MeshAssetKey).Packaged;
+                Assert.Equal(Shooter.Presentation.View.LicensedProps.ForMeshKey(profile.MeshAssetKey) == null, packaged);
+                if (profile.HasMagazineCycle && packaged)
                 {
                     Assert.NotNull(MapVisualClosure.MagazinePathForMeshKey(profile.MeshAssetKey));
                     Assert.NotNull(MapVisualClosure.CyclePathForMeshKey(profile.MeshAssetKey));

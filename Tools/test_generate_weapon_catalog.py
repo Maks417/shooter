@@ -68,7 +68,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_write_then_check_is_clean_and_deterministic(self):
         written = gen.run(self.repo.root, check=False)
-        self.assertEqual(20, len(written))  # ten generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props) and .meta
+        self.assertEqual(22, len(written))  # eleven generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props; ADR-160 sight mounts) and .meta
         self.assertEqual([], gen.run(self.repo.root, check=True))
         first = (self.repo.root / gen.CATALOG_OUT).read_bytes()
         gen.run(self.repo.root, check=False)

@@ -15,7 +15,7 @@ public sealed class HitVolumeRigAlignmentTests
 {
     private sealed class Flat : ISoldierGround { public bool TrySample(float x, float z, out float height) { height = 0; return true; } }
 
-    private static WeaponRecipe Rifle() => WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "FeatureRecipes", "rifle.json")));
+    private static Shooter.Generation.Environment.WeaponSockets Rifle() => Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
 
     [Theory]
     [InlineData(0f, false, -0.4f)]

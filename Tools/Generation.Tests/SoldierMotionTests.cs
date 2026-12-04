@@ -9,7 +9,7 @@ public sealed class SoldierMotionTests
 {
     private readonly ITestOutputHelper output;
     public SoldierMotionTests(ITestOutputHelper output) { this.output = output; }
-    private static WeaponRecipe Rifle() => WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "FeatureRecipes", "rifle.json")));
+    private static Shooter.Generation.Environment.WeaponSockets Rifle() => Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
     private static double Distance(Float3 a, Float3 b) => Math.Sqrt((double)(a.X - b.X) * (a.X - b.X) + (double)(a.Y - b.Y) * (a.Y - b.Y) + (double)(a.Z - b.Z) * (a.Z - b.Z));
     private sealed class Ground : ISoldierGround
     {
@@ -57,11 +57,8 @@ public sealed class SoldierMotionTests
     {
         var rifle = Rifle(); var motion = new SoldierMotion(rifle);
         var pose=motion.Evaluate(new SoldierMotionInput(new Float3(0,0,0),0,0,0),new Ground());
-        foreach(var socket in WeaponGeometry.Sockets(rifle))
-        {
-            if(socket.Id=="right-hand-grip") Assert.InRange(Distance(pose.RightHandTarget,Transform(pose.WeaponPosition,pose.WeaponRotation,socket.Position)),0,1e-6);
-            if(socket.Id=="left-hand-grip") Assert.InRange(Distance(pose.LeftHandTarget,Transform(pose.WeaponPosition,pose.WeaponRotation,socket.Position)),0,1e-6);
-        }
+        Assert.InRange(Distance(pose.RightHandTarget,Transform(pose.WeaponPosition,pose.WeaponRotation,rifle.Grip)),0,1e-6);
+        Assert.InRange(Distance(pose.LeftHandTarget,Transform(pose.WeaponPosition,pose.WeaponRotation,rifle.Support)),0,1e-6);
         Assert.InRange(pose.RightGripError,0,.02f); Assert.InRange(pose.LeftGripError,0,.02f);
         Assert.True(pose.WorldPositions[13].Y<pose.WorldPositions[12].Y-.05f, "Held rifle task keeps the trigger elbow below the shoulder instead of raising it beside the face.");
         Assert.True(pose.WorldPositions[9].Y<pose.WorldPositions[6].Y-.06f, "Support elbow stays below the head center in the neutral held pose.");

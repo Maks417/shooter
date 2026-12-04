@@ -13,7 +13,7 @@ public sealed class SoldierSkinPoseTests
     public void ThousandPosesDeformEveryLodWithFiniteNoncollapsedTrianglesInsideConservativeBounds()
     {
         var soldier=SoldierGeometry.Build(SoldierRecipe.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"FeatureRecipes","soldier.json"))));
-        var motion=new SoldierMotion(WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"FeatureRecipes","rifle.json"))));var ground=new Ground();
+        var motion=new SoldierMotion(Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!);var ground=new Ground();
         for(int sample=0;sample<1000;sample++)
         {
             float distance=sample*3.5f/60;

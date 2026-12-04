@@ -111,6 +111,13 @@ public sealed class MapVisualClosureTests : IDisposable
         Assert.True(payloads.HasWeapons);
         foreach (var source in WeaponMeshCatalog.All)
         {
+            // ADR-160: a key a licensed model draws carries no generated mesh in the package.
+            if (!source.Packaged)
+            {
+                Assert.Throws<InvalidOperationException>(() => MapVisualClosure.DecodeWeaponLod(payloads, source.MeshKey, 0));
+                Assert.False(payloads.Has(WeaponMeshCatalog.LodPath(source.MeshKey, 0)));
+                continue;
+            }
             Assert.True(MapVisualClosure.DecodeWeaponLod(payloads, source.MeshKey, 0).Positions.Count > 0);
             Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponMagazine(payloads, source.MeshKey) != null);
             Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponCycle(payloads, source.MeshKey) != null);

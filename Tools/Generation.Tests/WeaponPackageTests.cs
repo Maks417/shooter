@@ -29,10 +29,20 @@ public sealed class WeaponPackageTests : IDisposable
         var bytes = build.Dependencies.ToDictionary(d => d.Path, d => d.Bytes);
         foreach (var source in WeaponMeshCatalog.All)
         {
+            // ADR-160: a key a licensed model draws (ADR-152/153) carries no generated mesh.
+            if (!source.Packaged)
+            {
+                Assert.All(WeaponMeshCatalog.LodPaths(source.MeshKey), path => Assert.False(bytes.ContainsKey(path), path));
+                Assert.Null(WeaponMeshCatalog.MagazinePath(source.MeshKey));
+                continue;
+            }
             foreach (string path in WeaponMeshCatalog.LodPaths(source.MeshKey))
                 Assert.True(GeometryCodec.DecodeMesh(ArtifactCodec.Decode(bytes[path], ContentKind.Mesh, source.Fingerprint, toolchain)).Positions.Count > 0, path);
             Assert.Equal(source.HasMagazineCycle, WeaponMeshCatalog.MagazinePath(source.MeshKey) != null);
         }
+        // Only the three legacy test guns and the iron and collimator sights are still generated.
+        Assert.Equal(new[] { "rifle", "rifle-carbine", "pistol" }, WeaponMeshCatalog.All.Where(s => !s.IsSight && s.Packaged).Select(s => s.MeshKey));
+        Assert.All(WeaponMeshCatalog.All.Where(s => s.IsSight), s => Assert.Equal(s.Sight == "irons" || s.Sight == "collimator", s.Packaged));
         Assert.Equal(new[] { "rifle", "rifle-carbine", "pistol", "knife", "grenade", "ak47", "ak102", "m16", "mk14", "mtac338", "g17", "golden-eagle",
                 "m4a1", "m24", "mk16", "m870" },
             WeaponMeshCatalog.All.Where(s => !s.IsSight).Select(s => s.MeshKey));
@@ -51,13 +61,13 @@ public sealed class WeaponPackageTests : IDisposable
     public void GunMeshesAreByteIdenticalToTheirGeometryWeaponRecipes()
     {
         var bytes = WeaponPackage.Build(toolchain).Dependencies.ToDictionary(d => d.Path, d => d.Bytes);
-        foreach (var source in WeaponMeshCatalog.All.Where(s => s.IsSight))
+        foreach (var source in WeaponMeshCatalog.All.Where(s => s.IsSight && s.Packaged))
         {
             byte[] sight = ArtifactCodec.Encode(ContentKind.Mesh, GeometryCodec.EncodeMesh(WeaponSights.BuildLods(source.MountKind!, source.Sight!)[0]),
                 WeaponMeshCatalog.SightFingerprint, toolchain);
             Assert.Equal(sight, bytes[WeaponMeshCatalog.LodPath(source.MeshKey, 0)]);
         }
-        foreach (var source in WeaponMeshCatalog.All.Where(s => s.Recipe != null))
+        foreach (var source in WeaponMeshCatalog.All.Where(s => s.Recipe != null && s.Packaged))
         {
             var gun = WeaponGeometry.Build(source.Recipe!);
             // Meshes carry their recipe's own generator version (ADR-082; 1.2.0 arsenal recipes under ADR-102).

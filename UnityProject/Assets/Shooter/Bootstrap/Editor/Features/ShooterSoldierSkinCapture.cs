@@ -125,7 +125,7 @@ public static class ShooterSoldierSkinCapture
                         weapon.AddComponent<MeshRenderer>().sharedMaterials = Enumerable.Repeat(gunMetal, rifleMesh.subMeshCount).ToArray();
                         try
                         {
-                            var motion = new SoldierMotion(rifle, new ShootingPosture());
+                            var motion = new SoldierMotion(Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!, new ShootingPosture());
                             var ground = new Flat();
                             const float yaw = 0f;
                             double distance = 0;

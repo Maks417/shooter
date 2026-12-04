@@ -256,6 +256,7 @@ namespace Shooter.Generation.Environment
         public static MeshData DecodeWeaponLod(PackagedVisualPayloads payloads, string meshAssetKey, int lod)
         {
             var source = WeaponMeshCatalog.Require(meshAssetKey);
+            if (!source.Packaged) throw new InvalidOperationException("No packaged mesh: a licensed model draws " + meshAssetKey + ".");
             return DecodeWeaponMesh(payloads, WeaponMeshCatalog.LodPath(meshAssetKey, lod), source.Fingerprint);
         }
 

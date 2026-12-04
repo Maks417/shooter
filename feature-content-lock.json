@@ -29,7 +29,8 @@
     "ADR-116",
     "ADR-118",
     "ADR-121",
-    "ADR-133"
+    "ADR-133",
+    "ADR-160"
   ],
   "generators": [
     {
@@ -152,7 +153,7 @@
     "UnityProject/Assets/Shooter/Generation/Core/Materials/NumericPlanes.cs": "0c2f96382be2b393d8c3b36c03492e3b3c34d332c17a858e69473cd572ca4741",
     "UnityProject/Assets/Shooter/Generation/Core/SoldierMotion/ArmBodyClearance.cs": "c17b9ae8b1d469219d510970ece92b266c70eeada42e65841e447c2f466de038",
     "UnityProject/Assets/Shooter/Generation/Core/SoldierMotion/CollisionSoldierGround.cs": "3430f1294409d6338a7b90bb1349cce5aae262807dd754b2218ae438aa4fb8a0",
-    "UnityProject/Assets/Shooter/Generation/Core/SoldierMotion/SoldierMotion.cs": "fda70d7a77579c8ba05eecd123dbd0ffc064f101ece7422e392ce06ab7c47237",
+    "UnityProject/Assets/Shooter/Generation/Core/SoldierMotion/SoldierMotion.cs": "7bd5ed3f9b8cecadfd3ed5a0f79a776b1ca11c3ccba3a6cbca8c5acaa81ed4b8",
     "UnityProject/Assets/Shooter/Generation/Core/SoldierMotion/TwoBoneIk.cs": "821ddfe6a4ac8c799b0074d94b7cf4dc55345782eb92f929f8fe9f39f919fcd2",
     "UnityProject/Assets/Shooter/Generation/Core/Soldiers/SoldierAssetGenerator.cs": "8964e1c893de42501c28065c25c2f417c727f18207cf874f19272bf3e10edd26",
     "UnityProject/Assets/Shooter/Generation/Core/Soldiers/SoldierGeometry.cs": "986503d2556c7a55fe256b017c57797002c5a79742f5cd0fb2ac63fa022fd4b7",

@@ -29,6 +29,38 @@
   "visual": {
     "meshKey": "m870",
     "geometryRecipe": "m870",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.01,
+        0.305
+      ],
+      "magazine": [
+        0,
+        0,
+        0.085
+      ],
+      "shoulder": [
+        0,
+        0.04,
+        -0.445
+      ],
+      "sightEye": [
+        0,
+        0.13,
+        -0.06
+      ],
+      "muzzle": [
+        0,
+        0.078,
+        0.68
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.12,
     "nearFieldHipBias": [
@@ -70,6 +102,7 @@
       ]
     },
     "sights": {
+      "mountKind": "pump",
       "default": "irons",
       "allowed": [
         "irons",

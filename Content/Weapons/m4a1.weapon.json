@@ -24,6 +24,38 @@
   "visual": {
     "meshKey": "m4a1",
     "geometryRecipe": "m4a1",
+    "sockets": {
+      "grip": [
+        0,
+        0,
+        0
+      ],
+      "support": [
+        0,
+        0.01,
+        0.34
+      ],
+      "magazine": [
+        0,
+        -0.075,
+        0.075
+      ],
+      "shoulder": [
+        0,
+        0.06,
+        -0.36
+      ],
+      "sightEye": [
+        0,
+        0.131,
+        -0.05
+      ],
+      "muzzle": [
+        0,
+        0.08,
+        0.59
+      ]
+    },
     "magazineCycle": true,
     "nearFieldScale": 1.12,
     "nearFieldHipBias": [
@@ -65,6 +97,7 @@
       ]
     },
     "sights": {
+      "mountKind": "ar",
       "default": "irons",
       "allowed": [
         "irons",
