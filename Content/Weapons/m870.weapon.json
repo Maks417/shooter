@@ -28,7 +28,6 @@
   },
   "visual": {
     "meshKey": "m870",
-    "geometryRecipe": "m870",
     "sockets": {
       "grip": [
         0,

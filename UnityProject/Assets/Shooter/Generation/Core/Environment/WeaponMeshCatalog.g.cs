@@ -12,65 +12,51 @@ namespace Shooter.Generation.Environment
         private static WeaponMeshSource[] CreateGeneratedSources() => new[]
         {
             // Content/Weapons/rifle.weapon.json
-            WeaponMeshSource.FromRecipe("rifle",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/rifle\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"rifle\",\"silhouette\":\"standard\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f)), licensedModel: true),
+            WeaponMeshSource.Gun("rifle",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f))),
             // Content/Weapons/rifle-carbine.weapon.json
-            WeaponMeshSource.FromRecipe("rifle-carbine",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/rifle-carbine\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"rifle\",\"silhouette\":\"carbine\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f)), licensedModel: true),
+            WeaponMeshSource.Gun("rifle-carbine",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.065f), sightEye: new Float3(0f, 0.115f, -0.04f), muzzle: new Float3(0f, 0.08f, 0.64f), shoulder: new Float3(0f, 0.06f, -0.32f))),
             // Content/Weapons/pistol.weapon.json
-            WeaponMeshSource.FromRecipe("pistol",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/pistol\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.0.5\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"pistol\",\"silhouette\":\"standard\"},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.1f, -0.07f), muzzle: new Float3(0f, 0.07f, 0.13f)), licensedModel: true),
+            WeaponMeshSource.Gun("pistol",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.1f, -0.07f), muzzle: new Float3(0f, 0.07f, 0.13f))),
             // Content/Weapons/knife.weapon.json
-            WeaponMeshSource.Prop("knife", licensedModel: true),
+            WeaponMeshSource.Prop("knife"),
             // Content/Weapons/grenade.weapon.json
-            WeaponMeshSource.Prop("grenade", licensedModel: true),
+            WeaponMeshSource.Prop("grenade"),
             // Content/Weapons/ak47.weapon.json
-            WeaponMeshSource.FromRecipe("ak47",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/ak47\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"ak\",\"parts\":{\"barrelFrontMm\":520,\"furniture\":\"wood\",\"muzzle\":\"slant\",\"optic\":\"mount\",\"stock\":\"wood\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.005f, 0.305f), magazine: new Float3(0f, -0.08f, 0.13f), sightEye: new Float3(0f, 0.118f, -0.03f), muzzle: new Float3(0f, 0.08f, 0.59f), shoulder: new Float3(0f, 0.015f, -0.395f)), licensedModel: true),
+            WeaponMeshSource.Gun("ak47",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.005f, 0.305f), magazine: new Float3(0f, -0.08f, 0.13f), sightEye: new Float3(0f, 0.118f, -0.03f), muzzle: new Float3(0f, 0.08f, 0.59f), shoulder: new Float3(0f, 0.015f, -0.395f))),
             // Content/Weapons/ak102.weapon.json
-            WeaponMeshSource.FromRecipe("ak102",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/ak102\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"ak\",\"parts\":{\"barrelFrontMm\":380,\"furniture\":\"polymer\",\"muzzle\":\"flash\",\"optic\":\"mount\",\"stock\":\"folding\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.005f, 0.26f), magazine: new Float3(0f, -0.08f, 0.13f), sightEye: new Float3(0f, 0.118f, -0.03f), muzzle: new Float3(0f, 0.08f, 0.425f), shoulder: new Float3(0f, 0.015f, -0.395f)), licensedModel: true),
+            WeaponMeshSource.Gun("ak102",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.005f, 0.26f), magazine: new Float3(0f, -0.08f, 0.13f), sightEye: new Float3(0f, 0.118f, -0.03f), muzzle: new Float3(0f, 0.08f, 0.425f), shoulder: new Float3(0f, 0.015f, -0.395f))),
             // Content/Weapons/m16.weapon.json
-            WeaponMeshSource.FromRecipe("m16",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/m16\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"ar\",\"parts\":{\"barrelFrontMm\":640,\"furniture\":\"black\",\"muzzle\":\"birdcage\",\"optic\":\"mount\",\"stock\":\"fixed\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.131f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.69f), shoulder: new Float3(0f, 0.06f, -0.425f)), licensedModel: true),
+            WeaponMeshSource.Gun("m16",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.131f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.69f), shoulder: new Float3(0f, 0.06f, -0.425f))),
             // Content/Weapons/mk14.weapon.json
-            WeaponMeshSource.FromRecipe("mk14",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/mk14\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"dmr\",\"parts\":{\"barrelFrontMm\":600,\"furniture\":\"black\",\"muzzle\":\"brake\",\"optic\":\"mount\",\"stock\":\"chassis\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.01f, 0.33f), magazine: new Float3(0f, -0.08f, 0.08f), sightEye: new Float3(0f, 0.142f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.68f), shoulder: new Float3(0f, 0.06f, -0.405f)), licensedModel: true),
+            WeaponMeshSource.Gun("mk14",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.01f, 0.33f), magazine: new Float3(0f, -0.08f, 0.08f), sightEye: new Float3(0f, 0.142f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.68f), shoulder: new Float3(0f, 0.06f, -0.405f))),
             // Content/Weapons/mtac338.weapon.json
-            WeaponMeshSource.FromRecipe("mtac338",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/mtac338\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"bolt\",\"parts\":{\"barrelFrontMm\":820,\"furniture\":\"polymer\",\"muzzle\":\"brake\",\"optic\":\"mount\",\"stock\":\"folding\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.015f, 0.33f), magazine: new Float3(0f, -0.03f, 0.02f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.085f, 0.9f), shoulder: new Float3(0f, 0.05f, -0.46f)), licensedModel: true),
+            WeaponMeshSource.Gun("mtac338",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.015f, 0.33f), magazine: new Float3(0f, -0.03f, 0.02f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.085f, 0.9f), shoulder: new Float3(0f, 0.05f, -0.46f))),
             // Content/Weapons/g17.weapon.json
-            WeaponMeshSource.FromRecipe("g17",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/g17\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.3.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"pistol-striker\",\"parts\":{\"barrelFrontMm\":125,\"furniture\":\"black\",\"muzzle\":\"none\",\"optic\":\"irons\",\"stock\":\"none\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.094f, -0.06f), muzzle: new Float3(0f, 0.07f, 0.125f)), licensedModel: true),
+            WeaponMeshSource.Gun("g17",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.022f, 0f, -0.005f), magazine: new Float3(0f, -0.07f, -0.02f), sightEye: new Float3(0f, 0.094f, -0.06f), muzzle: new Float3(0f, 0.07f, 0.125f))),
             // Content/Weapons/golden-eagle.weapon.json
-            WeaponMeshSource.FromRecipe("golden-eagle",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/golden-eagle\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.3.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"pistol-eagle\",\"parts\":{\"barrelFrontMm\":185,\"furniture\":\"gold\",\"muzzle\":\"none\",\"optic\":\"irons\",\"stock\":\"none\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.025f, -0.005f, -0.01f), magazine: new Float3(0f, -0.08f, -0.03f), sightEye: new Float3(0f, 0.124f, -0.07f), muzzle: new Float3(0f, 0.09f, 0.185f)), licensedModel: true),
+            WeaponMeshSource.Gun("golden-eagle",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(-0.025f, -0.005f, -0.01f), magazine: new Float3(0f, -0.08f, -0.03f), sightEye: new Float3(0f, 0.124f, -0.07f), muzzle: new Float3(0f, 0.09f, 0.185f))),
             // Content/Weapons/m4a1.weapon.json
-            WeaponMeshSource.FromRecipe("m4a1",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/m4a1\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.5.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"ar\",\"parts\":{\"barrelFrontMm\":540,\"furniture\":\"black\",\"muzzle\":\"birdcage\",\"optic\":\"mount\",\"stock\":\"collapsible\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.131f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.59f), shoulder: new Float3(0f, 0.06f, -0.36f)), licensedModel: true),
+            WeaponMeshSource.Gun("m4a1",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.34f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.131f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.59f), shoulder: new Float3(0f, 0.06f, -0.36f))),
             // Content/Weapons/m24.weapon.json
-            WeaponMeshSource.FromRecipe("m24",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/m24\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.4.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"bolt\",\"parts\":{\"barrelFrontMm\":780,\"furniture\":\"polymer\",\"muzzle\":\"none\",\"optic\":\"mount\",\"stock\":\"fixed\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.015f, 0.33f), magazine: new Float3(0f, -0.03f, 0.02f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.085f, 0.78f), shoulder: new Float3(0f, 0.05f, -0.46f)), licensedModel: true),
+            WeaponMeshSource.Gun("m24",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, -0.015f, 0.33f), magazine: new Float3(0f, -0.03f, 0.02f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.085f, 0.78f), shoulder: new Float3(0f, 0.05f, -0.46f))),
             // Content/Weapons/mk16.weapon.json
-            WeaponMeshSource.FromRecipe("mk16",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/mk16\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.5.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"scar\",\"parts\":{\"barrelFrontMm\":560,\"furniture\":\"polymer\",\"muzzle\":\"flash\",\"optic\":\"mount\",\"stock\":\"folding\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.3f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.138f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.605f), shoulder: new Float3(0f, 0.06f, -0.415f)), licensedModel: true),
+            WeaponMeshSource.Gun("mk16",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.3f), magazine: new Float3(0f, -0.075f, 0.075f), sightEye: new Float3(0f, 0.138f, -0.05f), muzzle: new Float3(0f, 0.08f, 0.605f), shoulder: new Float3(0f, 0.06f, -0.415f))),
             // Content/Weapons/m870.weapon.json
-            WeaponMeshSource.FromRecipe("m870",
-                "{\"schemaId\":\"shooter.recipe.weapon.v1\",\"recipeId\":\"weapons/m870\",\"generatorId\":\"geometry.weapon\",\"generatorVersion\":\"1.5.0\",\"seed\":\"460072030\",\"parameters\":{\"kind\":\"pump\",\"parts\":{\"barrelFrontMm\":680,\"furniture\":\"polymer\",\"muzzle\":\"none\",\"optic\":\"mount\",\"stock\":\"fixed\"}},\"dependencies\":[]}",
-                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.305f), magazine: new Float3(0f, 0f, 0.085f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.078f, 0.68f), shoulder: new Float3(0f, 0.04f, -0.445f)), licensedModel: true),
+            WeaponMeshSource.Gun("m870",
+                new WeaponSockets(grip: new Float3(0f, 0f, 0f), support: new Float3(0f, 0.01f, 0.305f), magazine: new Float3(0f, 0f, 0.085f), sightEye: new Float3(0f, 0.13f, -0.06f), muzzle: new Float3(0f, 0.078f, 0.68f), shoulder: new Float3(0f, 0.04f, -0.445f))),
             // ADR-107 collimator on the ak rail (Content/Weapons/ak47.weapon.json)
             WeaponMeshSource.MountedSight("collimator", "ak"),
             // ADR-107 scope2 on the ak rail (Content/Weapons/ak47.weapon.json)

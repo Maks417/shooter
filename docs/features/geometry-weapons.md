@@ -1,64 +1,19 @@
 # Feature: weapons
 
-Weapon geometry is built from code under `Generation/Core/Geometry` and `Generation/Core/Weapons`. Combat mechanics belong to [combat](combat.md), and geometry can never change damage, fire rate or magazine size.
+Every gun, the knife and the grenade are licensed models ([ADR-150](../decisions.md#adr-150--accepted-aimed-sight-lines-licensed-weapons-as-data-and-weapon-skins), ADR-152, ADR-153, [ADR-160](../decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process)). The old `geometry.weapon` generator, its recipes and the feature lock are deleted; git history keeps them. Combat mechanics belong to [combat](combat.md), and a model can never change damage, fire rate or magazine size.
 
-The versioned recipe parameters are in the hash-locked [weapon recipe baseline](../weapon-recipe-baseline.md). The ADRs below explain each step.
+## Models and gun points
 
-## Construction
+A weapon definition (`Content/Weapons/<id>.weapon.json`) names:
+- `visual.licensedProp`: the model drawn in every hand, dropped, in flight and in the HUD icon, with its placement in weapon space;
+- `visual.licensedView`: the animated first-person pack (its own, or a donor's through `rigFrom`);
+- `visual.sockets`: the gun's points in weapon space (+Z along the bore, +Y up, origin at the trigger-hand grip, metres): grip, support hand, magazine, sight eye, muzzle and, on a long gun, shoulder. `SoldierMotion` and the presentation read them from the generated `WeaponMeshCatalog`.
 
-Parts come from the `ShapeKit` kernel (`Generation/Core/Geometry/ShapeKit.cs`, [ADR-106](../decisions.md#adr-106--accepted-kernel-built-weapons-gloves-soldiers-and-structured-map-surfaces)):
-- rounded side-profile slabs for receivers, guards, slides and stocks;
-- turned barrels, muzzle devices, scopes and rings;
-- superellipse lofts for handguards and stocks;
-- a sampled grip loft;
-- curved extruded magazines;
-- real rail teeth.
-
-All dimensions are real metres. Mechanical parts are closed sections with explicit joins, never general CSG.
-
-**Archetypes.** `ProfileArsenalGeometry` / `ArsenalGeometry` build every named gun from an archetype:
-- `ak`, `ar`, `dmr`, `bolt`, `scar`, `pump`;
-- `pistol-striker`, `pistol-eagle`.
-
-Each archetype also takes parts: `barrelFrontMm`, `furniture`, `muzzle`, `optic`, `stock` (`fixed`, `collapsible`, `none` …).
-
-**Material slots:**
-
-| Slots | Material |
-|---|---|
-| 0–4 | Coated metal, polymer, machined steel, recess/rubber, olive enamel |
-| 5 | Wood |
-| 6 | Gold |
-| 7–10 | Knife and grenade finishes |
-| 11 | Sight glass |
-
-**Generator versions** (`geometry.weapon`):
-- **1.4.0** gives bare-rail primaries ([ADR-107](../decisions.md#adr-107--accepted-armory-loadouts-and-reusable-rail-mounted-sights)).
-- **1.5.0** adds `scar`, `pump` and the collapsible stock ([ADR-118](../decisions.md#adr-118--accepted-m4a1-mk-16-m24-sws-and-m870-pellets-shell-reloads-and-geometryweapon-150)). It builds every 1.4.0 recipe byte-identically.
-- **Older versions** stay buildable for their fixtures and reject regeneration under a new identity.
-
-**Sockets.** Each socket has a stable semantic ID and a rigid local transform, with no non-uniform scale:
-- muzzle (+Z);
-- chamber/ejection;
-- magazine;
-- left and right hand grips;
-- shoulder;
-- sight eye line;
-- rails.
-
-Sockets and collision are declared per archetype. They match across every visual variant to within 1 mm and 0.1°. Invalid lengths or socket orientations return a structured compile error. Extreme seeds cannot detach parts or change gameplay dimensions.
-
-**LODs.** Each gun has four LODs plus separate **magazine** and **cycle** (bolt, slide or pump forend) meshes. The initial triangle ceilings are rifle 18k/8k/3k/800 and pistol 8k/4k/1.5k/400. First-person view uses LOD0 independently of the world LOD. Gameplay collision uses simplified bounds.
-
-**Props.** The knife and grenade are `LoadoutPropGeometry` (`geometry.loadout-prop` 1.1.0, [ADR-111](../decisions.md#adr-111--accepted-knife-and-grenade-overhaul-one-handed-hold-cut-and-throw-half-map-grenade-range-sound-explosion-models)):
-- an M-style clip-point knife;
-- an M67 grenade with spoon, pin and ring.
-
-Both are held one-handed.
+A gun brings its own **magazine** and **cycle** (bolt, slide or pump forend) parts from its model. The knife and grenade are held one-handed ([ADR-111](../decisions.md#adr-111--accepted-knife-and-grenade-overhaul-one-handed-hold-cut-and-throw-half-map-grenade-range-sound-explosion-models)).
 
 ## Rail-mounted sights (ADR-107)
 
-Sights are separate meshes (`ProfileArsenalGeometry.BuildSight`, `WeaponSights.cs`), built in the gun's weapon space for its archetype rail. Packages hold one mesh set per (sight, archetype), named `sight-<sight>-<kind>`. The fingerprint is `geometry.weapon-sight.1.1.0`.
+A sight is keyed `sight-<sight>-<kind>` per mount kind (`ak`, `ar`, `dmr`, `bolt`, `scar`, `pump`). The scopes are licensed models (`Content/Sights/*.sight.json`, ADR-153). The collimator and the back-up iron sights have no licensed model yet: they are the only weapon meshes still built from code (`Generation/Core/Weapons/WeaponSights.cs`, fingerprint `geometry.weapon-sight.1.1.0`) and the only meshes in the weapon package. Their bytes are pinned by hash in `SightGeometryTests`. Where each sight's line of sight sits, and whether it has a mesh, is data: `Content/Sights/mounts.json`.
 
 | Sight | Look | ADS |
 |---|---|---|
@@ -68,7 +23,7 @@ Sights are separate meshes (`ProfileArsenalGeometry.BuildSight`, `WeaponSights.c
 | `scope4` | Turret scope | PiP 4x |
 | `scope8` | Long scope | PiP 8x |
 
-`WeaponSights.EyeFor(kind, sight)` gives the line of sight for first-person ADS and for the third-person head solve. Scoped ADS is a screen-space PiP: digital lens zoom with a blurred hip-FOV periphery ([ADR-065](../decisions.md#adr-065--accepted-screen-space-pip-rifle-scope-blurred-periphery)). Sights never change combat numbers.
+`WeaponSightMounts.EyeFor(kind, sight)` gives the line of sight for first-person ADS and for the third-person head solve. Scoped ADS is a screen-space PiP: digital lens zoom with a blurred hip-FOV periphery ([ADR-065](../decisions.md#adr-065--accepted-screen-space-pip-rifle-scope-blurred-periphery)). Sights never change combat numbers.
 
 ## First-person handling
 
@@ -104,7 +59,7 @@ Sights are separate meshes (`ProfileArsenalGeometry.BuildSight`, `WeaponSights.c
 
 ## Packages
 
-Weapon meshes ship in one shared `shooter.weapon-package.v1` package beside the map packages ([ADR-078](../decisions.md#adr-078--accepted-shared-weapon-package-separate-from-map-packages)). `weapons.json` names its root hash.
+The generated sight meshes ship in one shared `shooter.weapon-package.v1` package beside the map packages ([ADR-078](../decisions.md#adr-078--accepted-shared-weapon-package-separate-from-map-packages)). `weapons.json` names its root hash.
 
 - **Load.** `VerifiedMapPackageStore.TryLoadVisual` loads and hash-checks the package once and attaches it to every map's visual payloads. A missing or corrupt package fails the load, with no regeneration fallback.
 - **Release.** `Package-Release.ps1` ships the package and adds `weapons:<root>` to the content closure.
@@ -145,20 +100,18 @@ The generator rewrites ten files. Never edit a `.g.cs` file by hand; CI runs `--
 **What is still a hand edit for a new gun:**
 - a new `KillFeedWeapon` member when it needs its own glyph;
 - a new `SynthVoiceKind` member and its `CombatAudioBank` file name, appended so earlier bank indexes stay put, plus the audio bank rebuild (a named provenance exception);
-- its feature recipe and career placement.
+- its career placement.
 
 Kill-feed drawing, mixer classification, baker fallbacks and AI range behaviour all follow from the definition.
 
-**Mesh keys.** `visual.meshKey` names the packaged mesh set. `visual.geometryRecipe` names its recipe. A key always maps to one recipe, but several guns may share a key.
-
-**New shapes.** A new rifle shape needs no code ([ADR-082](../decisions.md#adr-082--accepted-geometryweapon-110-parametric-rifle-parts)). Give the definition `visual.geometryParts` (see the [recipe baseline](../weapon-recipe-baseline.md)) and a new `meshKey`. The C# recipe parser enforces every range when the catalog loads.
+**Mesh keys.** `visual.meshKey` names the weapon's model set. Several guns may share a key when they share a model and gun points.
 
 **New sounds.** A new sound needs a new `SynthVoiceKind` and bank samples ([audio](audio.md)).
 
 ## Acceptance
 
-**Automated tests:** primitive bounds, winding, normals and UVs; stable hashes; every socket validated; LOD transitions keep the sights and silhouette.
+**Automated tests:** definition validation (`Tools/test_generate_weapon_catalog.py`), licensed model placement and parts (`LicensedPropTests`, `LicensedViewModelTests`), first-person handling, and the pinned sight meshes (`SightGeometryTests`).
 
-**Diagnostics.** Offline source renders come from `ShooterFeatureBuild.CaptureArsenal` and `CaptureHandling`. They are not packaged-player evidence.
+**Diagnostics.** Editor renders come from `ShooterLicensedArsenalTools` (model survey) and `ShooterFeatureBuild.CaptureHandling`. They are not packaged-player evidence.
 
 **Still open:** named in-game look and feel review of every gun and sight (VD3, [visual direction](../visual-direction.md)).

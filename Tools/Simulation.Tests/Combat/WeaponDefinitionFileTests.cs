@@ -34,19 +34,13 @@ namespace Shooter.Simulation.Tests.Combat
         }
 
         [Fact]
-        public void EveryProfileResolvesToPackagedWeaponMeshes()
+        public void EveryProfileResolvesToALicensedModel()
         {
             foreach (var profile in WeaponVisualProfiles.All)
             {
-                Assert.NotEmpty(MapVisualClosure.LodPathsForMeshKey(profile.MeshAssetKey));
-                // ADR-160: a licensed model brings its own magazine and cycle parts; only generated meshes are packaged.
-                bool packaged = Shooter.Generation.Environment.WeaponMeshCatalog.Require(profile.MeshAssetKey).Packaged;
-                Assert.Equal(Shooter.Presentation.View.LicensedProps.ForMeshKey(profile.MeshAssetKey) == null, packaged);
-                if (profile.HasMagazineCycle && packaged)
-                {
-                    Assert.NotNull(MapVisualClosure.MagazinePathForMeshKey(profile.MeshAssetKey));
-                    Assert.NotNull(MapVisualClosure.CyclePathForMeshKey(profile.MeshAssetKey));
-                }
+                // ADR-160: every weapon is drawn by a licensed model; nothing is packaged for its mesh key.
+                Assert.False(Shooter.Generation.Environment.WeaponMeshCatalog.Require(profile.MeshAssetKey).Packaged);
+                Assert.NotNull(Shooter.Presentation.View.LicensedProps.ForMeshKey(profile.MeshAssetKey));
             }
         }
 

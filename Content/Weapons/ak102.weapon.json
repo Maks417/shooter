@@ -23,7 +23,6 @@
   },
   "visual": {
     "meshKey": "ak102",
-    "geometryRecipe": "ak102",
     "sockets": {
       "grip": [
         0,

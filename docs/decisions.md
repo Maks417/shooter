@@ -322,7 +322,7 @@ They are specified in [content format](content-format.md) with a [manifest schem
 
 ## ADR-019 — Accepted: additive M1 feature recipes and reproducible source-byte lock
 
-Date 2026-11-12. **Decision.** Feature generators (weapon, material) live outside the frozen P02 folders. `ValidatedRecipe` validates against an explicitly composed schema and checks that the canonical source matches its document before hashing. An additive compiler overload accepts validated feature recipes, and the box constructor is unchanged. Weapon and material schemas and generator versions are registered independently of the disk format ([weapon baseline](weapon-recipe-baseline.md)). The P04 mask A channel stays 255.
+Date 2026-11-12. **Decision.** Feature generators (weapon, material) live outside the frozen P02 folders. `ValidatedRecipe` validates against an explicitly composed schema and checks that the canonical source matches its document before hashing. An additive compiler overload accepts validated feature recipes, and the box constructor is unchanged. Weapon and material schemas and generator versions are registered independently of the disk format (weapon baseline). The P04 mask A channel stays 255.
 
 **LF lock correction.** Eight P02 lock hashes had been computed from CRLF working files. They were corrected to the committed LF bytes after a byte-for-byte check, and no content changed. Locks hash LF repository bytes.
 
@@ -337,7 +337,7 @@ Date 2026-11-12. **Context.** The first gallery renders showed a disconnected ri
 
 Sockets, units, seeds and schemas are unchanged.
 
-**Migration.** Fixtures record only the generator-version change ([rifle 1.0.0](feature-fixtures/rifle-1.0.0.json) → [1.0.1](feature-fixtures/rifle-1.0.1.json), [metal 1.0.0](feature-fixtures/metal-1.0.0.json) → [1.0.1](feature-fixtures/metal-1.0.1.json)). Validators reject 1.0.0. Old caches stay immutable.
+**Migration.** Fixtures record only the generator-version change (rifle 1.0.0 → 1.0.1, metal 1.0.0 → 1.0.1). Validators reject 1.0.0. Old caches stay immutable.
 
 ## ADR-021 — Accepted: initial material benchmark camera and central-cube clarification
 
@@ -360,7 +360,7 @@ Date 2026-11-13. **Decision.** The 23 generation-local semantic joints are froze
 
 It was not a weakened threshold. Version 1.0.0 is rejected, and its caches stay immutable.
 
-**Consequences.** Two failed iterations require a scope review ([soldier baseline](soldier-baseline.md)).
+**Consequences.** Two failed iterations require a scope review (soldier baseline).
 
 ## ADR-023 — Accepted: owner-authorized third bounded body-clearance iteration
 
@@ -374,7 +374,7 @@ Date 2026-11-13. **Context.** Iteration 2 failed on persistent trigger-arm/torso
 
 Joints, sockets, ranges, limits and the art rules stay unchanged. This is not acceptance and not unlimited expansion.
 
-**Outcome.** The candidate (`soldier.loft` 1.0.2 / `motion.spike.v3`) still **FAILED**: about 2.18 mm forearm/strap contact, and eye alignment unresolved. Its parameters and residuals are in the [soldier baseline](soldier-baseline.md#third-bounded-clearance-candidate).
+**Outcome.** The candidate (`soldier.loft` 1.0.2 / `motion.spike.v3`) still **FAILED**: about 2.18 mm forearm/strap contact, and eye alignment unresolved. Its parameters and residuals are in the soldier baseline.
 
 ## ADR-024 — Accepted: P05 soldier visual scope stop after exhausted clearance iterations
 
@@ -387,7 +387,7 @@ Date 2026-11-13. Scope decision.
 
 Unlimited iteration, treating numeric passes as visual PASS, and deleting evidence were all rejected.
 
-**Consequences.** Future soldier work needs a new explicit owner authorization and a new versioned candidate ([soldier baseline](soldier-baseline.md#scope-stop)). ADR-094 later reopened the search; it failed. ADR-095 then resolved the numeric gate, and visual review is still Pending.
+**Consequences.** Future soldier work needs a new explicit owner authorization and a new versioned candidate (soldier baseline). ADR-094 later reopened the search; it failed. ADR-095 then resolved the numeric gate, and visual review is still Pending.
 
 ## ADR-025 — Accepted: M1 owner waiver of remaining hardware/resource validation and milestone close
 
@@ -1144,7 +1144,7 @@ Date 2026-11-16. **Decision.** `geometry.weapon` 1.1.0 sits beside the frozen 1.
 
 Fingerprints use each recipe's own version. A definition may give `visual.geometryParts` inline instead of a recipe. `feature-content-lock.json` was refrozen.
 
-**Consequences.** A new rifle shape is one file plus a content republish ([recipe baseline](weapon-recipe-baseline.md)).
+**Consequences.** A new rifle shape is one file plus a content republish (recipe baseline).
 
 ## ADR-083 — Accepted: map registry, arena layout documents and the generic map.arena recipe
 
@@ -3418,3 +3418,11 @@ Date 2026-12-04. **Context.** Owner decision after ADR-124 to ADR-159: the proce
 - Until step 5 lands, the feature lock still guards the generator sources, and a brand-new weapon id still needs a recipe.
 - Old evidence runs are no longer pinned by tracked files.
 - Restoring multiplayer starts from git history, not from parked code.
+
+**Step 5 as landed (2026-12-04).** Deleted: the gun, prop and soldier mesh generators (`WeaponGeometry`, `ArsenalGeometry`, `ProfileArsenalGeometry`, `LoadoutPropGeometry`, `WeaponRecipe`, `WeaponAssetGenerator`, `SoldierGeometry`, `SoldierAssetGenerator`), the weapon and soldier feature recipes, their tests, `feature-content-lock.json` with its verifiers, `docs/feature-fixtures`, `docs/feature-schemas` and the two baseline pages. `visual.geometryRecipe` and `geometryParts` are gone from the weapon definitions; every weapon needs a `licensedProp`. Links from older records to the deleted pages are plain text now.
+
+Kept, and why:
+- **Collimator and back-up iron sights** are still built from code (`Generation/Core/Weapons/WeaponSights.cs`, lifted unchanged out of the gun generator and pinned by hash in `SightGeometryTests`): no licensed model exists for them yet. They are the only meshes in the weapon package.
+- **`material.surface` and the noise materials** still bake the map and team materials the map package carries, so they are not dead code. They are covered by ordinary tests, not a lock.
+- **`SoldierSkeleton`, `SoldierMotion`, `SoldierInsignia`, the hand skeletons and `SoldierRecipe`'s fingerprint constants** are live.
+- **`UseLicensedViewModels` and `UseLicensedSurfaces`** stay: the first-person IK path they switch to is still exercised by tests.

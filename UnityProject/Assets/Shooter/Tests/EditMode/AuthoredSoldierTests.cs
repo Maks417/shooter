@@ -185,7 +185,7 @@ namespace Shooter.Tests
             var rifle = Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             var gearMaterials = Enumerable.Range(0, 4).Select(_ => Track(new Material(shader))).ToArray();
-            var guns = WeaponMeshCatalog.All.Where(g => g.Recipe != null && g.Recipe.IsLongGun).ToList();
+            var guns = WeaponMeshCatalog.All.Where(g => g.Sockets != null && g.Sockets.IsLongGun).ToList();
             Assert.That(guns, Is.Not.Empty);
             var report = new List<string>();
             foreach (var variant in catalog.Variants)
@@ -194,9 +194,10 @@ namespace Shooter.Tests
                 Assert.That(shape.LeftHand, Is.Not.Null, variant.Id + ": support hand not measured");
                 foreach (var gun in guns)
                 {
-                    var grip = WeaponGeometry.Sockets(gun.Recipe!).First(s => s.Id == "left-hand-grip").Position;
-                    var build = WeaponGeometry.Build(gun.Recipe!);
-                    var (socket, radius) = AuthoredHandGrip.MeasureHandguard(build.Lods[0], grip, build.CyclePart);
+                    // The handguard the game wraps: the licensed model's, measured at its definition's support point.
+                    var definition = LicensedProps.ForMeshKey(gun.MeshKey)!;
+                    var art = LicensedPropMesh.Load(definition, o => created.Add(o));
+                    var (socket, radius) = AuthoredHandGrip.MeasureHandguard(art.Body, definition.Support!.Value, art.CycleData);
                     var root = Track(new GameObject("Authored grip test")).transform;
                     var semantic = BuildSemantic(root);
                     var body = new AuthoredSoldierBody(catalog, shape, root, 7, m => m, gearMaterials, gearMaterials.Take(3).ToArray());

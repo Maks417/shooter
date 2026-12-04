@@ -16,7 +16,10 @@ public sealed class IconAtlasTests
     private readonly ITestOutputHelper output;
     public IconAtlasTests(ITestOutputHelper output) { this.output = output; }
 
-    /// <summary>Same inputs the player receives from the weapon package: LOD0 plus detachable parts.</summary>
+    /// <summary>
+    /// One silhouette source per weapon mesh key. The player traces licensed models (Unity assets, ADR-152/153);
+    /// this lane stands in a box of the same span so packing, naming and proportions are still checked.
+    /// </summary>
     internal static List<WeaponSilhouetteSource> GeneratedWeapons()
     {
         var list = new List<WeaponSilhouetteSource>();
@@ -24,14 +27,9 @@ public sealed class IconAtlasTests
         {
             // ADR-107 sight meshes are parts of a gun icon, never icons of their own.
             if (source.IsSight) continue;
-            MeshData[] meshes;
-            if (source.Recipe != null)
-            {
-                var build = WeaponGeometry.Build(source.Recipe);
-                meshes = new[] { build.Lods[0], build.Magazine, build.CyclePart };
-            }
-            else meshes = new[] { source.BuildPropLod(0) };
-            list.Add(new WeaponSilhouetteSource(source.MeshKey, WeaponSilhouetteSource.SpanFor(source.MeshKey), meshes));
+            int span = WeaponSilhouetteSource.SpanFor(source.MeshKey);
+            var box = PrimitiveGeometry.Box(new Float3(.04f, span == 1 ? .09f : .16f, span == 1 ? .07f : span == 2 ? .20f : .80f));
+            list.Add(new WeaponSilhouetteSource(source.MeshKey, span, new[] { box }));
         }
         return list;
     }

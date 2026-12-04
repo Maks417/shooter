@@ -174,16 +174,10 @@ namespace Shooter.Tests
                         continue;
                     }
                     // ADR-160: the legacy test guns borrow the M4 and G17 packs with those guns' placement; only a
-                    // weapon baking its own pack is held against its own recipe frame.
+                    // weapon baking its own pack is held against its own definition's gun points.
                     if (definition.MeshKey == "rifle" || definition.MeshKey == "rifle-carbine" || definition.MeshKey == "pistol") continue;
                     var source = WeaponMeshCatalog.All.Single(s => s.MeshKey == definition.MeshKey);
-                    var sockets = WeaponGeometry.Sockets(source.Recipe!);
-                    var procedural = WeaponGeometry.Build(source.Recipe!).Lods[0];
-                    var trigger = sockets.Single(s => s.Id == "right-hand-grip").Position;
-                    var (want, _, _) = AuthoredHandGrip.MeasurePistolGrip(procedural, trigger);
-                    var (have, _, _) = AuthoredHandGrip.MeasurePistolGrip(art.Body, trigger);
-                    Assert.That(Distance(want, have), Is.LessThan(.015f), $"{definition.MeshKey} pistol grip ({have.X:F3},{have.Y:F3},{have.Z:F3}) vs ({want.X:F3},{want.Y:F3},{want.Z:F3})");
-                    var muzzle = sockets.Single(s => s.Id == "muzzle").Position;
+                    var muzzle = source.Sockets!.Muzzle;
                     Assert.That(Distance(muzzle, art.Muzzle), Is.LessThan(.08f), definition.MeshKey + " muzzle");
                     Assert.That(art.Magazine, Is.Not.Null, definition.MeshKey + " magazine part");
                     Assert.That(art.Magazine!.bounds.center.y, Is.LessThan(bounds.center.y), definition.MeshKey + " magazine below");

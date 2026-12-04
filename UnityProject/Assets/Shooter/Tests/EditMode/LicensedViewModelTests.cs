@@ -296,8 +296,8 @@ namespace Shooter.Tests
                     }
                     finally { rig.Dispose(); }
                 }
-                var mountRail = typeof(Shooter.Generation.WeaponSights).Assembly.GetType("Shooter.Generation.ArsenalGeometry")!
-                    .GetMethod("MountRail", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+                var mountRail = typeof(Shooter.Generation.WeaponSights)
+                    .GetMethod("Rail", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
                 foreach (var kind in new[] { "ak", "ar", "dmr", "bolt", "scar", "pump" })
                 {
                     var (y, z) = ((float, float))mountRail.Invoke(null, new object[] { kind })!;

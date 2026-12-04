@@ -2,7 +2,7 @@
 
 Status 2026-11-17: [ADR-095](decisions.md#adr-095--accepted-structural-weapon-from-eye-shooting-posture-p05-reopening) resolves the **numeric** P05 gate (D01–D03) with the structural shooting posture, now the product default; **visual acceptance stays FAIL until a named visual review**. This page records the product visual defect inventory against the client presentation path; it does not accept P05.
 
-Authoritative stop: [ADR-024](decisions.md#adr-024--accepted-p05-soldier-visual-scope-stop-after-exhausted-clearance-iterations). Historical residuals: [soldier baseline](soldier-baseline.md#third-bounded-clearance-candidate). Repair task: T062. Exit gate: [FIX11](acceptance.md).
+Authoritative stop: [ADR-024](decisions.md#adr-024--accepted-p05-soldier-visual-scope-stop-after-exhausted-clearance-iterations). Historical residuals: soldier baseline. Repair task: T062. Exit gate: [FIX11](acceptance.md).
 
 ## Immutable gate
 

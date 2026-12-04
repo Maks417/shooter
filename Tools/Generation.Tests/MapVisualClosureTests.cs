@@ -119,8 +119,6 @@ public sealed class MapVisualClosureTests : IDisposable
                 continue;
             }
             Assert.True(MapVisualClosure.DecodeWeaponLod(payloads, source.MeshKey, 0).Positions.Count > 0);
-            Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponMagazine(payloads, source.MeshKey) != null);
-            Assert.Equal(source.HasMagazineCycle, MapVisualClosure.DecodeWeaponCycle(payloads, source.MeshKey) != null);
         }
         for (byte slot = 0; slot < 4; slot++)
             foreach (bool support in new[] { false, true })

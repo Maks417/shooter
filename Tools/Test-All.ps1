@@ -45,7 +45,7 @@ $clock = [Diagnostics.Stopwatch]::StartNew()
 try {
     Write-Host "Test-All report: $reportDirectory"
     # Lock identities are checked once here; the suites are told to skip their own copies.
-    foreach ($verifier in 'verify_contract_lock.py', 'verify_game_contract_lock.py', 'verify_content_format.py', 'verify_feature_registry.py') {
+    foreach ($verifier in 'verify_contract_lock.py', 'verify_game_contract_lock.py', 'verify_content_format.py') {
         & python (Join-Path $PSScriptRoot $verifier) | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Lock identity check failed: $verifier" }
     }

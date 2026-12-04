@@ -13,9 +13,6 @@ private static void Equal(string actual,string expected)=>Assert.That(actual,Is.
         {Equal(Hash(s=>{foreach(var m in MapRegistry.All){Add(s,AtmosphereBaker.Sky(m.SkyPreset));Add(s,AtmosphereBaker.Grade(m.Grade));}}),"73dd03c64a7e9983b70b4551eb995e1d715a84c5db737b7459e34421b89b02dc");}
         [Test] public void All_five_flipbooks_match_at_both_resolutions()
         {Equal(Hash(s=>{foreach(int n in new[]{32,64})foreach(FlipbookKind k in Enum.GetValues(typeof(FlipbookKind)))Add(s,FxFlipbook.Bake(k,n));}),"a48889bada1983689c991fcad4d778fcc5f9756885da17428cc09154bd104be5");}
-        [Test] public void Version_103_soldier_and_insignia_match_both_lanes()
-        {
-            string source="{\"schemaId\":\"shooter.soldier.v1\",\"recipeId\":\"soldiers/baseline\",\"generatorId\":\"soldier.loft\",\"generatorVersion\":\"1.0.3\",\"seed\":\"460072030\",\"parameters\":"+SoldierRecipe.ParametersJson+",\"dependencies\":[]}";
-            Equal(Hash(s=>{var build=SoldierGeometry.Build(SoldierRecipe.Parse(Encoding.UTF8.GetBytes(source)));foreach(var mesh in build.Lods){var b=GeometryCodec.EncodeMesh(mesh);s.Write(b,0,b.Length);}Add(s,SoldierInsignia.Bake(1));Add(s,SoldierInsignia.Bake(2));}),"a87c5bfba331b2a0213fbe820b4787457561f9700772a8cb468d4079694cb7a8");
-        }
+        [Test] public void Team_insignia_match_both_lanes()
+        {Equal(Hash(s=>{Add(s,SoldierInsignia.Bake(1));Add(s,SoldierInsignia.Bake(2));}),"5544d19b07120a2a1bd1e820a28f2806f34deff8acacb7007317439a61726f86");}
 } }

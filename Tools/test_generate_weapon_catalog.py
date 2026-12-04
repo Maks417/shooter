@@ -13,7 +13,7 @@ REPO = gen.ROOT
 
 
 class SyntheticRepo:
-    """Copies only what the generator reads: definitions, enum sources and feature recipes."""
+    """Copies only what the generator reads: definitions and enum sources."""
 
     def __init__(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -21,7 +21,6 @@ class SyntheticRepo:
         shutil.copytree(REPO / gen.DEFINITIONS, self.root / gen.DEFINITIONS)
         shutil.copytree(REPO / gen.SKINS, self.root / gen.SKINS)
         shutil.copytree(REPO / gen.SIGHT_DEFINITIONS, self.root / gen.SIGHT_DEFINITIONS)
-        shutil.copytree(REPO / gen.FEATURE_RECIPES, self.root / gen.FEATURE_RECIPES)
         for source in gen.ENUM_SOURCES.values():
             (self.root / source).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / source, self.root / source)
@@ -185,15 +184,18 @@ class GeneratorTests(unittest.TestCase):
         self.repo.write_raw("pistol.weapon.json", text.replace('"reloadTicks": 108', '"reloadTicks": 108.0'))
         self.rejects("integer")
 
-    def test_geometry_recipe_must_exist_and_be_a_weapon_recipe(self):
-        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(geometryRecipe="missing"))
-        self.rejects("not found")
-        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(geometryRecipe="metal"))
-        self.rejects("not a geometry.weapon recipe")
+    def test_recipes_are_gone_and_every_weapon_needs_a_licensed_model(self):
+        # ADR-160: no weapon is generated from code any more.
+        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(geometryRecipe="pistol"))
+        self.rejects("unknown geometryRecipe")
+        self.repo.close()
+        self.repo = SyntheticRepo()
+        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].pop("licensedProp"))
+        self.rejects("licensedProp: required")
 
-    def test_one_mesh_key_one_recipe(self):
+    def test_one_mesh_key_one_set_of_gun_points(self):
         self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(meshKey="rifle"))
-        self.rejects("meshKey rifle is built from a different recipe")
+        self.rejects("meshKey rifle has different sockets")
 
     def test_new_weapon_can_reuse_existing_geometry(self):
         doc = json.loads(self.repo.path("rifle-carbine.weapon.json").read_text(encoding="utf-8"))
@@ -201,49 +203,23 @@ class GeneratorTests(unittest.TestCase):
         self.repo.write_raw("smg.weapon.json", json.dumps(doc, indent=2) + "\n")
         gen.run(self.repo.root, check=False)
         meshes = (self.repo.root / gen.MESHES_OUT).read_text(encoding="utf-8")
-        self.assertEqual(1, meshes.count('WeaponMeshSource.FromRecipe("rifle-carbine"'))
+        self.assertEqual(1, meshes.count('WeaponMeshSource.Gun("rifle-carbine"'))
 
     def test_props_and_recipes_are_exclusive(self):
         self.repo.edit("knife.weapon.json", lambda d: d["visual"].update(meshKey="machete"))
-        self.rejects("required unless meshKey is a built-in prop")
+        self.rejects("uses a built-in prop key")
         self.repo.edit("knife.weapon.json", lambda d: d["visual"].update(meshKey="knife", magazineCycle=True))
         self.rejects("optic None and magazineCycle false")
         self.repo.edit("knife.weapon.json", lambda d: d["visual"].update(magazineCycle=False))
         self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(meshKey="grenade"))
         self.rejects("reserved for the built-in prop")
 
-    def test_inline_geometry_parts_make_a_new_shape_from_one_file(self):
-        doc = json.loads(self.repo.path("rifle-carbine.weapon.json").read_text(encoding="utf-8"))
-        doc.update(id="weapons/pdw", order=20, displayLabel="PDW")
-        del doc["visual"]["geometryRecipe"]
-        doc["visual"]["meshKey"] = "pdw"
-        doc["visual"]["optic"] = "Irons"
-        doc["visual"]["geometryParts"] = {"handguardFrontMm": 320, "barrelFrontMm": 430, "topRailTeeth": 8,
-                                          "gasBlockZMm": 320, "gasTubeZMm": 280, "gasTubeLengthMm": 60,
-                                          "frontSightZMm": 330, "stock": "none", "optic": "none"}
-        self.repo.write_raw("pdw.weapon.json", json.dumps(doc, indent=2) + "\n")
+    def test_mesh_catalog_lists_guns_props_and_sights(self):
         gen.run(self.repo.root, check=False)
         meshes = (self.repo.root / gen.MESHES_OUT).read_text(encoding="utf-8")
-        self.assertIn('WeaponMeshSource.FromRecipe("pdw"', meshes)
-        self.assertIn('\\"generatorVersion\\":\\"1.1.0\\"', meshes)
-        self.assertIn('\\"barrelFrontMm\\":430', meshes)
-
-    def test_geometry_parts_validation(self):
-        self.repo.edit("rifle.weapon.json", lambda d: d["visual"].update(geometryParts={}))
-        self.rejects("not both")
-        def scoped_without_optic(d):
-            del d["visual"]["geometryRecipe"]
-            d["visual"]["geometryParts"] = {"handguardFrontMm": 380, "barrelFrontMm": 520, "topRailTeeth": 10,
-                                            "gasBlockZMm": 360, "gasTubeZMm": 300, "gasTubeLengthMm": 80,
-                                            "frontSightZMm": 400, "stock": "fixed", "optic": "none"}
-        self.repo.edit("rifle.weapon.json", scoped_without_optic)
-        self.rejects("ScopedPip needs geometryParts.optic compact")
-
-    def test_mesh_catalog_embeds_compact_recipes(self):
-        gen.run(self.repo.root, check=False)
-        meshes = (self.repo.root / gen.MESHES_OUT).read_text(encoding="utf-8")
-        self.assertIn('WeaponMeshSource.Prop("knife", licensedModel: true)', meshes)
-        self.assertIn('\\"silhouette\\":\\"carbine\\"', meshes)
+        self.assertIn('WeaponMeshSource.Prop("knife")', meshes)
+        self.assertIn('WeaponMeshSource.Gun("rifle-carbine",', meshes)
+        self.assertNotIn("recipe", meshes.lower())
 
     def test_kill_feed_glyph_data_is_generated(self):
         gen.run(self.repo.root, check=False)
@@ -385,18 +361,6 @@ class GeneratorTests(unittest.TestCase):
         change(doc)
         path.write_bytes((json.dumps(doc, indent=2) + "\n").encode("utf-8"))
 
-    def test_skin_is_generated_per_mesh(self):
-        # ADR-150: a skin's slots wear its pinned ambientCG set. ADR-153: no committed weapon wears one (the Golden
-        # Eagle is a licensed model with a gold finish), so the procedural pistol borrows it here.
-        gen.run(self.repo.root, check=False)
-        skins = (self.repo.root / gen.SKINS_OUT).read_text(encoding="utf-8")
-        self.assertIn('new WeaponSkinSlot(6, "WeaponSkinArt/Metal048A/Metal048A_1K-JPG", tileMeters: 0.25f', skins)
-        self.assertNotIn('", "gold-plate")', skins)
-        self.repo.edit("pistol.weapon.json", lambda d: (d["visual"].pop("licensedProp"), d["visual"].update(skin="gold-plate")))
-        gen.run(self.repo.root, check=False)
-        skins = (self.repo.root / gen.SKINS_OUT).read_text(encoding="utf-8")
-        self.assertIn('("pistol", "gold-plate")', skins)
-
     def test_skin_textures_must_be_pinned(self):
         self.skin(lambda d: d["slots"]["gold"].update(textures="WeaponSkinArt/Metal999/Metal999_1K-JPG"))
         self.rejects("_Color.jpg must be exactly one pinned file")
@@ -408,16 +372,6 @@ class GeneratorTests(unittest.TestCase):
         self.repo = SyntheticRepo()
         self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(skin="chrome"))
         self.rejects("visual.skin: expected one of")
-
-    def test_one_mesh_one_skin(self):
-        self.repo.edit("pistol.weapon.json", lambda d: (d["visual"].pop("licensedProp"), d["visual"].update(skin="gold-plate")))
-        doc = json.loads(self.repo.path("pistol.weapon.json").read_text(encoding="utf-8"))
-        doc["id"] = "weapons/plain-pistol"
-        doc["order"] = 99
-        doc["displayLabel"] = "Plain Pistol"
-        del doc["visual"]["skin"]
-        self.repo.write_raw("plain-pistol.weapon.json", json.dumps(doc, indent=2) + "\n")
-        self.rejects("wears a different skin")
 
     def test_licensed_prop_is_generated_from_the_definition(self):
         # ADR-152: the RGD-5 replaces the packaged grenade mesh; numbers keep their source text.

@@ -35,7 +35,6 @@ python Tools/verify_contract_lock.py
 - `Tools/verify_contract_lock.py`
 - `verify_game_contract_lock.py`
 - `verify_content_format.py`
-- `verify_feature_registry.py`
 
 The frozen C0 baseline is recorded in [ADR-014](decisions.md#adr-014--accepted-initial-c0-source-freeze-and-failure-capture-lifecycle).
 

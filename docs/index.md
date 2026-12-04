@@ -35,8 +35,6 @@ Start with [next playable build](next-playable-build.md), the only page that tra
 | [Generation](generation.md) | Compiler pipeline, caches and locks |
 | [Deterministic format](deterministic-format.md) | PRNG, canonical JSON and identity |
 | [Content format v1](content-format.md) | Binary artifact format (hash-locked) |
-| [Weapon recipe baseline](weapon-recipe-baseline.md) | Weapon generator versions (hash-locked) |
-| [Soldier baseline](soldier-baseline.md) | Soldier recipe and motion log (hash-locked) |
 | [Performance](performance.md) | Profiles, budgets, workloads and protocol |
 | [UI design system](brandbook.md) | Tokens, typography, screens and accessibility |
 | [Fixture catalog](fixtures/index.md) | Lock-pinned fixtures and schemas |

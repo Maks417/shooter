@@ -20,7 +20,6 @@
   },
   "visual": {
     "meshKey": "pistol",
-    "geometryRecipe": "pistol",
     "sockets": {
       "grip": [
         0,

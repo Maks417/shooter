@@ -10,7 +10,7 @@ Budgets are in [performance](../performance.md). Lighting and textures never cha
 
 ## Material generation
 
-**Baseline families.** Seven families: metal, polymer, concrete, plaster, asphalt, soil and woven fabric (`material.surface`, [schema](../feature-schemas/material.schema.json)). They are built from seeded periodic macro, grain and wear fields, with physical height-derived normals and complete mips. Albedo filters in linear light before sRGB encoding. Lighting is never baked into albedo. Wear sits at edges and contact points, never as white-noise splatter.
+**Baseline families.** Seven families: metal, polymer, concrete, plaster, asphalt, soil and woven fabric (`material.surface`, schema). They are built from seeded periodic macro, grain and wear fields, with physical height-derived normals and complete mips. Albedo filters in linear light before sRGB encoding. Lighting is never baked into albedo. Wear sits at edges and contact points, never as white-noise splatter.
 
 **Map surfaces.** Map surfaces use `material.noise` 1.2.0 ([ADR-088](../decisions.md#adr-088--accepted-seeded-noise-material-family), [ADR-106](../decisions.md#adr-106--accepted-kernel-built-weapons-gloves-soldiers-and-structured-map-surfaces), [ADR-116](../decisions.md#adr-116--accepted-realistic-map-colour-texture-and-shadows-materialnoise-120)).
 

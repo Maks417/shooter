@@ -7,8 +7,8 @@ This script validates every file and writes ten C# files:
   UnityProject/Assets/Shooter/Simulation/Combat/SightCatalog.g.cs               (ADR-107 sight options, Simulation)
   UnityProject/Assets/Shooter/Presentation/Model/View/WeaponVisualProfiles.g.cs (presentation rows)
   UnityProject/Assets/Shooter/Presentation/Model/View/WeaponSightChoices.g.cs   (ADR-107 sight options, presentation)
-  UnityProject/Assets/Shooter/Generation/Core/Environment/WeaponMeshCatalog.g.cs (meshes for the weapon package, ADR-078;
-                                                                                  ADR-107 rail-mounted sight meshes)
+  UnityProject/Assets/Shooter/Generation/Core/Environment/WeaponMeshCatalog.g.cs (weapon mesh keys and gun points; the
+                                                                                  generated sight meshes, ADR-107)
   UnityProject/Assets/Shooter/Presentation/Model/Hud/KillFeedGlyphs.g.cs        (T195 kill-feed icon names, fallback
                                                                                   silhouettes and the review gallery)
   UnityProject/Assets/Shooter/Presentation/Model/Audio/Runtime/WeaponShotVoices.g.cs (T195 gun-report voices and the
@@ -68,15 +68,13 @@ DEFAULT_SILHOUETTE = {"PrimaryGun": "Rifle", "Sidearm": "Pistol", "Melee": "Knif
 GUN_FAMILIES = {"PrimaryGun", "Sidearm"}
 # Shipped recorded reports a named gun's interim voice may be derived from (CombatAudioBankBaker.DerivedFrom).
 DERIVE_SOURCES = {"RifleShot", "PistolShot"}
-FEATURE_RECIPES = ASSETS / "Generation/FeatureRecipes"
 SCHEMA_ID = "shooter.weapon.v1"
-# Mesh keys built by LoadoutPropGeometry instead of a geometry.weapon recipe (no magazine or cycle part).
+# Mesh keys of the knife and grenade (no magazine or cycle part).
 PROP_MESH_KEYS = {"knife", "grenade"}
 # ADR-107 rail-mounted sights (loadout order) and the optic mode each one presents with.
 SIGHT_OPTICS = {"irons": "Irons", "collimator": "Collimator", "scope2": "ScopedPip", "scope4": "ScopedPip", "scope8": "ScopedPip"}
 SIGHT_ORDER = ["irons", "collimator", "scope2", "scope4", "scope8"]
 # geometry.weapon 1.4.0 bare-rail bodies take a separate sight; these archetypes have a rail.
-MOUNT_VERSIONS = {"1.4.0", "1.5.0"}  # ADR-107 bare-rail bodies; ADR-118 adds 1.5.0 and its kinds
 MOUNT_KINDS = {"ak", "ar", "dmr", "bolt", "scar", "pump"}
 
 # Enum names are read from the C# sources so the generator can never drift from the code it feeds.
@@ -100,7 +98,7 @@ COMBAT_REQUIRED = ["fireMode", "fireIntervalTicks", "reloadTicks", "equipTicks",
 
 VISUAL_REQUIRED = ["meshKey", "optic", "magazineCycle", "nearFieldScale", "nearFieldHipBias", "hipRotationDegrees",
                    "cycleTravelMeters"]
-VISUAL_OPTIONAL = {"geometryRecipe", "geometryParts", "muzzleFx", "adsSeconds",
+VISUAL_OPTIONAL = {"muzzleFx", "adsSeconds",
                    # ADR-160: hand, shoulder, eye and muzzle points of a gun, in weapon space (metres).
                    "sockets",
                    # ADR-102: handling choreography, magnified-optic FOV and muzzle flash size.
@@ -119,8 +117,6 @@ VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "su
                   "supportShoulder", "supportElbowPole", "triggerShoulder", "triggerElbowPole"]
 VIEW_POSE_WRAPS = {"Under", "Over"}
 # ADR-082 geometry.weapon 1.1.0 numeric rifle parts (millimetres or counts).
-GEOMETRY_PART_NUMBERS = ["handguardFrontMm", "barrelFrontMm", "topRailTeeth", "gasBlockZMm", "gasTubeZMm",
-                         "gasTubeLengthMm", "frontSightZMm"]
 FAMILY_FIRE_MODES = {
     "PrimaryGun": {"Automatic", "SemiAutomatic", "Burst"},
     "Sidearm": {"Automatic", "SemiAutomatic"},
@@ -799,49 +795,16 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
     muzzle_fx = visual.get("muzzleFx", "pistol" if family == "Sidearm" else "none" if family in ("Melee", "Throwable") else "rifle")
     if muzzle_fx not in {"none", "rifle", "pistol", "carbine"}:
         raise DefinitionError(v + "muzzleFx: unknown profile")
-    recipe_source = None
-    recipe_version = recipe_kind = None
-    if "geometryRecipe" in visual and "geometryParts" in visual:
-        raise DefinitionError(v + "use geometryRecipe or geometryParts, not both")
-    if "geometryParts" in visual:
-        # ADR-082: inline geometry.weapon 1.1.0 rifle parts; the C# recipe parser enforces every range.
+    # ADR-160: every weapon is drawn by a licensed model; a melee or thrown weapon uses a built-in prop key.
+    if family in GUN_FAMILIES:
         if mesh_key in PROP_MESH_KEYS:
             raise DefinitionError(v + "meshKey: " + mesh_key + " is reserved for the built-in prop")
-        if family not in ("PrimaryGun", "Sidearm"):
-            raise DefinitionError(v + "geometryParts: only guns have rifle parts")
-        parts = visual["geometryParts"]
-        keys(parts, v + "geometryParts", GEOMETRY_PART_NUMBERS + ["stock", "optic"])
-        resolved = {name: int(number(parts[name], v + "geometryParts." + name, maximum=1000, integer=True))
-                    for name in GEOMETRY_PART_NUMBERS}
-        resolved["stock"] = choice(parts["stock"], v + "geometryParts.stock", {"fixed", "none"})
-        resolved["optic"] = choice(parts["optic"], v + "geometryParts.optic", {"compact", "none"})
-        if resolved["optic"] == "none" and optic == "ScopedPip":
-            raise DefinitionError(v + "optic: ScopedPip needs geometryParts.optic compact")
-        recipe = {"schemaId": "shooter.recipe.weapon.v1", "recipeId": weapon_id, "generatorId": "geometry.weapon",
-                  "generatorVersion": "1.1.0", "seed": "460072030",
-                  "parameters": {"kind": "rifle", "parts": {k: resolved[k] for k in sorted(resolved)}}, "dependencies": []}
-        recipe_source = json.dumps(recipe, separators=(",", ":"), ensure_ascii=True)
-    elif "geometryRecipe" not in visual:
+    else:
         if mesh_key not in PROP_MESH_KEYS:
-            raise DefinitionError(v + "geometryRecipe or geometryParts: required unless meshKey is a built-in prop ("
+            raise DefinitionError(v + "meshKey: a melee or thrown weapon uses a built-in prop key ("
                                   + ", ".join(sorted(PROP_MESH_KEYS)) + ")")
         if magazine_cycle:
             raise DefinitionError(v + "magazineCycle: prop meshes have no magazine or cycle part")
-    else:
-        if mesh_key in PROP_MESH_KEYS:
-            raise DefinitionError(v + "meshKey: " + mesh_key + " is reserved for the built-in prop")
-        recipe_name = visual["geometryRecipe"]
-        if not isinstance(recipe_name, str) or not KEY_PATTERN.match(recipe_name):
-            raise DefinitionError(v + "geometryRecipe: expected a recipe file stem")
-        recipe_path = root / FEATURE_RECIPES / (recipe_name + ".json")
-        if not recipe_path.is_file():
-            raise DefinitionError(v + "geometryRecipe: " + str(FEATURE_RECIPES / (recipe_name + ".json")) + " not found")
-        recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
-        if recipe.get("generatorId") != "geometry.weapon":
-            raise DefinitionError(v + "geometryRecipe: " + recipe_name + " is not a geometry.weapon recipe")
-        recipe_source = json.dumps(recipe, separators=(",", ":"), ensure_ascii=True)
-        recipe_version = recipe.get("generatorVersion")
-        recipe_kind = recipe.get("parameters", {}).get("kind")
 
     sockets = None
     if family in GUN_FAMILIES:
@@ -855,15 +818,12 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         raise DefinitionError(v + "sockets: only guns have sockets")
 
     sights = None
-    mounted = "geometryRecipe" in visual and recipe_version in MOUNT_VERSIONS and recipe_kind in MOUNT_KINDS
     if "sights" in visual:
-        if not mounted or family != "PrimaryGun":
-            raise DefinitionError(v + "sights: only primary guns built from a geometry.weapon 1.4.0/1.5.0"
-                                  + " rail recipe take mounted sights")
+        if family != "PrimaryGun":
+            raise DefinitionError(v + "sights: only primary guns take mounted sights")
         spec = visual["sights"]
         keys(spec, v + "sights", ["mountKind", "default", "allowed"])
-        if spec["mountKind"] != recipe_kind:
-            raise DefinitionError(v + "sights.mountKind: the geometry recipe is a " + str(recipe_kind) + " body")
+        mount_kind = choice(spec["mountKind"], v + "sights.mountKind", MOUNT_KINDS)
         allowed = spec["allowed"]
         if not isinstance(allowed, list) or not allowed:
             raise DefinitionError(v + "sights.allowed: expected a non-empty list")
@@ -876,9 +836,7 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         default = choice(spec["default"], v + "sights.default", set(allowed))
         if optic != SIGHT_OPTICS[default]:
             raise DefinitionError(v + "optic: the default sight " + default + " presents as " + SIGHT_OPTICS[default])
-        sights = {"kind": recipe_kind, "default": default, "allowed": list(allowed)}
-    elif mounted:
-        raise DefinitionError(v + "sights: required for a geometry.weapon 1.4.0/1.5.0 rail recipe")
+        sights = {"kind": mount_kind, "default": default, "allowed": list(allowed)}
 
     audio = doc["audio"]
     keys(audio, where + ".audio", ["shot"], ["derive"])
@@ -905,6 +863,8 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         licensed["rail"] = prop["rail"]
         if licensed["fold"] is not None and prop["rail"] is None:
             raise DefinitionError(v + "licensedView.foldWithMountedSight: needs a rail")
+    if prop is None:
+        raise DefinitionError(v + "licensedProp: required (ADR-160: every weapon is drawn by a licensed model)")
     return {
         "source": where, "id": weapon_id, "order": order, "label": label, "family": family, "combat": fields,
         "meshKey": mesh_key, "optic": optic, "magazineCycle": magazine_cycle,
@@ -924,7 +884,6 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         "shotDerive": derive,
         "glyph": glyph,
         "silhouette": silhouette,
-        "recipeSource": recipe_source,
         "sockets": sockets,
         "sights": sights,
         "viewPose": view_pose(visual.get("viewPose"), v + "viewPose"),
@@ -991,9 +950,6 @@ def load(root: Path) -> list:
     meshes = {}
     for weapon in weapons:
         previous = meshes.setdefault(weapon["meshKey"], weapon)
-        if previous["recipeSource"] != weapon["recipeSource"]:
-            raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " is built from a different recipe in "
-                                  + previous["source"])
         if previous["sockets"] != weapon["sockets"]:
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " has different sockets in " + previous["source"])
         if previous["skin"] != weapon["skin"]:
@@ -1215,23 +1171,20 @@ def render_mounts(mounts) -> str:
 
 
 def render_meshes(weapons, sights=()) -> str:
-    # ADR-160: a key a licensed model draws (ADR-152/153) is flagged so the weapon package carries no generated mesh for it.
+    # ADR-160: guns and props are licensed models; only a sight without a licensed model keeps a generated, packaged mesh.
     licensed_sights = {name for sight in sights for name in sight["sights"]}
     rows, seen = [], set()
     for w in weapons:
         if w["meshKey"] in seen:
             continue
         seen.add(w["meshKey"])
-        if w["recipeSource"] is None:
+        if w["sockets"] is None:
             rows.append("            // " + w["source"] + "\n"
-                        "            WeaponMeshSource.Prop(\"" + w["meshKey"] + "\""
-                        + (", licensedModel: true" if w["licensedProp"] is not None else "") + ")")
+                        "            WeaponMeshSource.Prop(\"" + w["meshKey"] + "\")")
         else:
             rows.append("            // " + w["source"] + "\n"
-                        "            WeaponMeshSource.FromRecipe(\"" + w["meshKey"] + "\",\n"
-                        "                " + csharp_string(w["recipeSource"]) + ",\n"
-                        "                " + render_sockets(w["sockets"])
-                        + (", licensedModel: true" if w["licensedProp"] is not None else "") + ")")
+                        "            WeaponMeshSource.Gun(\"" + w["meshKey"] + "\",\n"
+                        "                " + render_sockets(w["sockets"]) + ")")
     # ADR-107: one mesh set per (sight, archetype) any gun allows; AK irons are part of the body.
     for w in weapons:
         if w["sights"] is None:
