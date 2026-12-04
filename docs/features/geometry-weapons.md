@@ -72,7 +72,7 @@ Sights are separate meshes (`ProfileArsenalGeometry.BuildSight`, `WeaponSights.c
 
 ## First-person handling
 
-**Hands.** The rig is `fp.hand.v2`, with 17 camera-only joints per hand ([ADR-069](../decisions.md#adr-069--accepted-articulated-near-field-hands-and-global-analytic-reflections)). The packaged gloves are one piece with blended knuckles (ADR-106).
+**Hands.** The rig is `fp.hand.v2`, with 17 camera-only joints per hand ([ADR-069](../decisions.md#adr-069--accepted-articulated-near-field-hands-and-global-analytic-reflections)). Only this skeleton is packaged and it is never drawn: the licensed arms below are solved onto its joints. The generated glove meshes left the map packages with ADR-160.
 
 **Licensed arms** ([ADR-129](../decisions.md#adr-129--accepted-licensed-first-person-arms-wrapped-support-grips-strafe-clip-facing-and-grenade-start-contact)). With the authored bodies on (the product), the player sees the arms of their own licensed soldier, not the packaged gloves:
 - `ProductActorPresentation` builds a second `AuthoredSoldierBody` of the local player's variant and team under the camera. `ConvertToFirstPersonArms` drops its clips and gear and cuts each skinned mesh to the forearm, hand and outer upper-arm triangles, one renderer per side, with no shadows. The cut is made once per variant.

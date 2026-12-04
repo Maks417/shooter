@@ -32,7 +32,7 @@ namespace Shooter.Tests
                     .Concat(weapon.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(r=>r.sharedMesh)).ToArray();
                 // ADR-099: the hidden "FP fresh magazine" child reuses the packaged magazine mesh (no new geometry).
                 // ADR-107: plus the "FP sight" child that carries the mounted sight mesh.
-                Assert.That(meshes.Length, Is.EqualTo(7), "Weapon, magazine, fresh magazine, cycle, sight and both packaged hands must be present.");
+                Assert.That(meshes.Length, Is.EqualTo(5), "Weapon, magazine, fresh magazine, cycle and sight must be present; the hand skeletons carry no mesh (ADR-160).");
                 Object.Destroy(presentation.gameObject);
                 yield return null;
                 yield return null;

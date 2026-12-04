@@ -14,22 +14,18 @@ namespace Shooter.Generation.Environment
     {
         public const string MapSolidsMeshPath = "mesh-map-solids.bin";
         public const string UnitBoxMeshPath = "mesh-unit-box.bin";
-        public static readonly string[] FirstPersonHandPaths =
+        /// <summary>Per slot and hand: the undrawn hand skeletons the licensed first-person arms are solved onto (ADR-129, ADR-160).</summary>
+        public static readonly string[] FirstPersonHandSkeletonPaths =
         {
-            "mesh-fp-rifle-trigger-hand.bin", "mesh-fp-rifle-support-hand.bin",
-            "mesh-fp-pistol-trigger-hand.bin", "mesh-fp-pistol-support-hand.bin",
-            "mesh-fp-knife-trigger-hand.bin", "mesh-fp-knife-support-hand.bin",
-            "mesh-fp-grenade-trigger-hand.bin", "mesh-fp-grenade-support-hand.bin"
+            "skeleton-fp-rifle-trigger-hand.bin", "skeleton-fp-rifle-support-hand.bin",
+            "skeleton-fp-pistol-trigger-hand.bin", "skeleton-fp-pistol-support-hand.bin",
+            "skeleton-fp-knife-trigger-hand.bin", "skeleton-fp-knife-support-hand.bin",
+            "skeleton-fp-grenade-trigger-hand.bin", "skeleton-fp-grenade-support-hand.bin"
         };
-        public static string FirstPersonHandSkeletonPath(int index) => FirstPersonHandPaths[index].Replace("mesh-", "skeleton-");
+        public static string FirstPersonHandSkeletonPath(int index) => FirstPersonHandSkeletonPaths[index];
         public const string SoldierSkeletonPath = "skeleton-soldier.bin";
         public const string ShaderPathPrefix = "shader-";
         public const string FontPath = "font-exception.json";
-
-        public static readonly string[] SoldierLodPaths =
-        {
-            "mesh-soldier-lod0.bin", "mesh-soldier-lod1.bin", "mesh-soldier-lod2.bin"
-        };
 
         // Weapon meshes moved to the shared weapon package (ADR-078); paths come from WeaponMeshCatalog.
         public static string[] LodPathsForMeshKey(string meshAssetKey) => WeaponMeshCatalog.LodPaths(meshAssetKey);
@@ -109,9 +105,7 @@ namespace Shooter.Generation.Environment
                 ShaderPath(profile),
                 FontPath
             };
-            list.AddRange(SoldierLodPaths);
-            list.AddRange(FirstPersonHandPaths);
-            for (int hand = 0; hand < FirstPersonHandPaths.Length; hand++) list.Add(FirstPersonHandSkeletonPath(hand));
+            list.AddRange(FirstPersonHandSkeletonPaths);
             foreach (string path in MapMaterialPaths)
             {
                 list.Add(path);
@@ -258,13 +252,6 @@ namespace Shooter.Generation.Environment
             return GeometryCodec.DecodeMesh(body);
         }
 
-        public static MeshData DecodeSoldierLod(PackagedVisualPayloads payloads, int lod)
-        {
-            if (lod < 0 || lod >= SoldierLodPaths.Length) throw new ArgumentOutOfRangeException(nameof(lod));
-            byte[] body = ArtifactCodec.Decode(payloads.Bytes(SoldierLodPaths[lod]), ContentKind.Mesh, SoldierFingerprint, payloads.ToolchainHash);
-            return GeometryCodec.DecodeMesh(body);
-        }
-
         /// <summary>Weapon LOD from the attached weapon package (ADR-078).</summary>
         public static MeshData DecodeWeaponLod(PackagedVisualPayloads payloads, string meshAssetKey, int lod)
         {
@@ -291,13 +278,6 @@ namespace Shooter.Generation.Environment
             return GeometryCodec.DecodeMesh(ArtifactCodec.Decode(payloads.Bytes(path), ContentKind.Mesh, fingerprint, payloads.ToolchainHash));
         }
 
-        public static MeshData DecodeFirstPersonHand(PackagedVisualPayloads payloads, byte slot, bool support)
-        {
-            if (slot > 3) throw new ArgumentOutOfRangeException(nameof(slot));
-            int index = slot * 2 + (support ? 1 : 0);
-            return GeometryCodec.DecodeMesh(ArtifactCodec.Decode(payloads.Bytes(FirstPersonHandPaths[index]),
-                ContentKind.Mesh, MapFingerprint(payloads.MapId), payloads.ToolchainHash));
-        }
 
         public static SkeletonData DecodeFirstPersonHandSkeleton(PackagedVisualPayloads payloads, byte slot, bool support)
         {

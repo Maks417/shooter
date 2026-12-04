@@ -35,7 +35,6 @@ namespace Shooter.Presentation.Rig
             public Transform Root = null!;
             public Transform Weapon = null!;
             public Transform[] Bones = null!;
-            public SkinnedMeshRenderer? Body;
             /// <summary>ADR-124 licensed authored body; null when the generated body renders (diagnostics only).</summary>
             public AuthoredSoldierBody? Authored;
             public MeshRenderer WeaponRenderer = null!;
@@ -127,9 +126,7 @@ namespace Shooter.Presentation.Rig
         private readonly List<EntityId> despawnScratch = new List<EntityId>(16);
         private readonly List<EntityId> corpseEnsureScratch = new List<EntityId>(4);
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        private Mesh? bodyMesh;
-        // ADR-106: every packaged soldier LOD at or coarser than the tier's own, chosen per avatar by camera distance.
-        private readonly Mesh?[] bodyLods = new Mesh?[3];
+        // ADR-106: the coarsest-allowed authored body LOD of the bound quality tier; distance picks from there.
         private int bodyBaseLod;
         /// <summary>Uploaded packaged weapon meshes keyed by visual profile MeshAssetKey (ADR-078).</summary>
         private sealed class WeaponMeshSet
@@ -161,8 +158,6 @@ namespace Shooter.Presentation.Rig
         private Material[]? team1Palette;
         private Material[]? team2Palette;
         // ADR-124 authored soldier bodies: catalog, per-variant prototypes, restyled materials and gear palettes.
-        /// <summary>True for the product: licensed authored bodies. False renders the generated soldier (diagnostics).</summary>
-        public bool UseAuthoredBodies { get; set; } = true;
 
         /// <summary>
         /// Product play only: a living remote soldier whose body is outside the view frustum and whose sun shadow cannot
@@ -247,8 +242,8 @@ namespace Shooter.Presentation.Rig
         private MeshFilter? localFreshMagazineFilter;
         private Transform? localCycle;
         private MeshFilter? localCycleFilter;
-        private SkinnedMeshRenderer? triggerHand;
-        private SkinnedMeshRenderer? supportHand;
+        private Transform? triggerHand;
+        private Transform? supportHand;
         // ADR-129: licensed first-person arms cut from the local player's own authored body (replace the gloves above,
         // whose hidden fp.hand.v2 bones stay the wrist, reach and elbow targets).
         private AuthoredSoldierBody? fpArms;
@@ -287,8 +282,7 @@ namespace Shooter.Presentation.Rig
         private Shooter.Presentation.Fx.GrenadeArcPresenter? grenadeArc;
         private static readonly Vector3 KnifeEdgeBase = new Vector3(0f, -.004f, .035f);
         private static readonly Vector3 KnifeEdgeTip = new Vector3(0f, .004f, .158f);
-        private readonly Mesh?[] firstPersonHandMeshes = new Mesh?[8];
-        private Material[]? firstPersonHandMaterials;
+        private int boundHandIndex = -1;
         private readonly SkeletonData?[] handSkeletons = new SkeletonData?[8];
         private readonly Transform[][] handBones = { new Transform[FirstPersonHandRig.JointCount], new Transform[FirstPersonHandRig.JointCount] };
         private readonly ProceduralViewModel localView = new ProceduralViewModel();
@@ -486,25 +480,19 @@ namespace Shooter.Presentation.Rig
             localFreshMagazine.gameObject.SetActive(false);
             localCycleFilter = CreateWeaponChild(localWeapon, "FP cycle", out localCycle);
             localSightFilter = CreateWeaponChild(localWeapon, "FP sight", out localSight);
-            SkinnedMeshRenderer CreateHand(string name, int handIndex)
+            Transform CreateHand(string name, int handIndex)
             {
-                var hand = new GameObject(name);
-                hand.transform.SetParent(localWeapon, false);
-                var renderer = hand.AddComponent<SkinnedMeshRenderer>();
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.quality = SkinQuality.Bone2;
-                renderer.updateWhenOffscreen = true;
-                renderer.localBounds = new Bounds(new Vector3(0,-.1f,.1f),Vector3.one*1.2f);
-                for (int j=0;j<FirstPersonHandRig.JointCount;j++)
+                var hand = new GameObject(name).transform;
+                hand.SetParent(localWeapon, false);
+                for (int j = 0; j < FirstPersonHandRig.JointCount; j++)
                 {
                     var bone = new GameObject("FP joint " + j).transform;
-                    bone.SetParent(hand.transform,false); handBones[handIndex][j]=bone;
+                    bone.SetParent(hand, false); handBones[handIndex][j] = bone;
                 }
-                renderer.bones = handBones[handIndex]; renderer.rootBone=handBones[handIndex][0];
-                return renderer;
+                return hand;
             }
-            triggerHand = CreateHand("FP trigger glove and sleeve",0);
-            supportHand = CreateHand("FP support glove and sleeve",1);
+            triggerHand = CreateHand("FP trigger hand rig", 0);
+            supportHand = CreateHand("FP support hand rig", 1);
             localWeapon.localPosition = new Vector3(0.08f, -0.10f, 0.40f);
             localWeapon.localRotation = Quaternion.identity;
             localWeapon.gameObject.SetActive(false);
@@ -527,8 +515,8 @@ namespace Shooter.Presentation.Rig
             visualsBound=false;
             ClearAll();
             foreach(var value in owned)DestroyObject(value);owned.Clear();
-            bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();licensedPropPalettes.Clear();licensedSightArt.Clear();weaponMeshKeys.Clear();skinMaterials.Clear();
-            weaponMaterials=Array.Empty<Material>();team1Palette=null;team2Palette=null;firstPersonHandMaterials=null;
+            contactMesh=null;contactMaterial=null;weaponMeshes.Clear();sightMeshes.Clear();weaponPalettes.Clear();licensedPropPalettes.Clear();licensedSightArt.Clear();weaponMeshKeys.Clear();skinMaterials.Clear();
+            weaponMaterials=Array.Empty<Material>();team1Palette=null;team2Palette=null;boundHandIndex=-1;
             // ADR-133: authored-variant prototypes depend only on the licensed models, not on the packaged visuals, so
             // they survive a rebind (menu -> match -> menu); only the first-person arm cuts, owned per bind, are dropped.
             foreach(var prototype in skinPrototypes.Values)prototype.ArmMeshes.Clear();
@@ -559,11 +547,7 @@ namespace Shooter.Presentation.Rig
 
                 int soldierLod = showcase ? 0 : MapVisualClosure.SoldierLodIndex(visuals.Profile);
                 int weaponLod = showcase ? 0 : MapVisualClosure.WeaponLodIndex(visuals.Profile);
-                bodyMesh = Own(Upload(MapVisualClosure.DecodeSoldierLod(visuals, soldierLod), true));
-                Array.Clear(bodyLods, 0, bodyLods.Length); bodyBaseLod = soldierLod; bodyLods[soldierLod] = bodyMesh;
-                if (!showcase)
-                    for (int lod = soldierLod + 1; lod < bodyLods.Length; lod++)
-                    { bodyLods[lod] = Own(Upload(MapVisualClosure.DecodeSoldierLod(visuals, lod), true)); yield return 0; }
+                bodyBaseLod = soldierLod;
                 weaponMeshes.Clear();
                 weaponMeshKeys.Clear();
                 var silhouettes = new List<WeaponSilhouetteSource>();
@@ -666,12 +650,9 @@ namespace Shooter.Presentation.Rig
                 Shooter.Presentation.Session.UiIconAtlas.RegisterWeapons(silhouettes);
                 for (byte slot = 0; slot < 4; slot++)
                     for (int hand = 0; hand < 2; hand++)
-                    {
-                        var cameraSkeleton = MapVisualClosure.DecodeFirstPersonHandSkeleton(visuals,slot,hand==1);
-                        handSkeletons[slot*2+hand]=cameraSkeleton;
-                        firstPersonHandMeshes[slot*2+hand]=Own(Upload(MapVisualClosure.DecodeFirstPersonHand(visuals,slot,hand==1),false,cameraSkeleton));
-                        yield return 0;
-                    }
+                        handSkeletons[slot * 2 + hand] = MapVisualClosure.DecodeFirstPersonHandSkeleton(visuals, slot, hand == 1);
+                boundHandIndex = -1;
+                yield return 0;
 
 
                 team1Palette = new[]
@@ -708,7 +689,7 @@ namespace Shooter.Presentation.Rig
                 team1Solid = new[] { Solid("Team1 authored uniform", new Color(.46f, .54f, .45f), .26f), Solid("Team1 authored webbing", new Color(.22f, .27f, .25f), .34f) };
                 team2Solid = new[] { Solid("Team2 authored uniform", new Color(.86f, .72f, .52f), .24f), Solid("Team2 authored webbing", new Color(.36f, .26f, .17f), .30f) };
                 surfaceShader = shader;
-                if (UseAuthoredBodies && skinCatalog == null) skinCatalog = SoldierSkinCatalog.Load();
+                if (skinCatalog == null) skinCatalog = SoldierSkinCatalog.Load();
 
                 Material NearFieldSurface(string path, string label) => Shooter.Presentation.Rendering.ProductSurfaceMaterial.Create(
                     shader, MapVisualClosure.DecodeMapMaterial(visuals, path),
@@ -719,10 +700,6 @@ namespace Shooter.Presentation.Rig
                 yield return 0;
                 riflePolymer = NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[1], "Product stippled polymer");
                 yield return 0;
-                var sleeve = NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[2], "Product woven sleeve");
-                yield return 0;
-                var glove = NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[3], "Product glove grain");
-                yield return 0;
                 weaponMaterials = Shooter.Presentation.Rendering.ProductSurfaceMaterial.WeaponFinishes(
                     rifleMetal, riflePolymer,
                     NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[4], "Machined steel bevels and fasteners"),
@@ -732,7 +709,6 @@ namespace Shooter.Presentation.Rig
                     NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[FirstPersonSurfaceBaker.BladeEdge], "Polished edge grind"),
                     NearFieldSurface(MapVisualClosure.FirstPersonSurfacePaths[FirstPersonSurfaceBaker.GrenadePaint], "Olive grenade enamel"),
                     value => owned.Add(value));
-                firstPersonHandMaterials = new[] { sleeve, glove, riflePolymer };
 
                 weaponPalettes.Clear();
                 skinMaterials.Clear();
@@ -745,7 +721,7 @@ namespace Shooter.Presentation.Rig
                           " soldierLod=" + soldierLod + " weaponLod=" + weaponLod);
                 // Prepare every skin variant during the load. A variant is picked per life, so a variant first seen on
                 // a mid-match respawn otherwise ran its whole mesh preparation (bake, smoothing, normals) in a match frame.
-                if (UseAuthoredBodies && !showcase && skinCatalog != null)
+                if (!showcase && skinCatalog != null)
                 {
                     var variants = skinCatalog.Variants;
                     for (int v = 0; v < variants.Count; v++)
@@ -756,7 +732,7 @@ namespace Shooter.Presentation.Rig
                     }
                 }
             }
-            finally { if(!complete&&epoch==packagedBindEpoch){visualsBound=false;bodyMesh=null;Array.Clear(bodyLods,0,bodyLods.Length);weaponMeshes.Clear();} }
+            finally { if(!complete&&epoch==packagedBindEpoch){visualsBound=false;weaponMeshes.Clear();} }
         }
 
         public void ClearAll()
@@ -1146,10 +1122,8 @@ namespace Shooter.Presentation.Rig
                 PoseLocalHands(profile, shown, reloadPose, localView.SpecialSupportWrist, localView.SpecialSupportOpen, trigger);
                 // ADR-111: one-handed knife; the grenade rests in the throwing hand and the support hand appears for the pin.
                 bool supportVisible = FirstPersonSpecialActions.SupportHandVisible(shown, localView.Cooking, localView.CookSeconds);
-                // ADR-129: the licensed arms replace the procedural gloves, whose hidden bones remain the targets.
-                bool licensedArms = UseAuthoredBodies && EnsureFirstPersonArms(human);
-                triggerHand!.enabled = !licensedArms;
-                supportHand!.enabled = supportVisible && !licensedArms;
+                // ADR-129: the licensed arms are solved onto the hand skeleton, which is never drawn itself.
+                bool licensedArms = EnsureFirstPersonArms(human);
                 if (licensedArms)
                 {
                     PoseFirstPersonArms(profile, shown, reloadPose, localView.SpecialSupportWrist, localView.SpecialSupportOpen, trigger, supportVisible);
@@ -1392,7 +1366,7 @@ namespace Shooter.Presentation.Rig
         private void CreateAvatar(ActorLifecycleState state, bool corpse)
         {
             if (avatars.ContainsKey(state.EntityId.Value)) return;
-            if (!visualsBound || motionRecipe == null || bodyMesh == null || weaponMeshes.Count == 0) return;
+            if (!visualsBound || motionRecipe == null || weaponMeshes.Count == 0) return;
 
             byte slot = state.ActiveWeaponSlot;
             actions.SyncLifecycle(state.EntityId, slot, state.Alive && !corpse);
@@ -1426,19 +1400,7 @@ namespace Shooter.Presentation.Rig
                 bone.localRotation = Quaternion.identity;
             }
 
-            if (UseAuthoredBodies)
-                avatar.Authored = CreateAuthoredBody(avatar.Root, state.EntityId.Value, state.Team);
-            else
-            {
-                avatar.Body = avatar.Root.gameObject.AddComponent<SkinnedMeshRenderer>();
-                avatar.Body.sharedMesh = bodyMesh;
-                avatar.Body.bones = avatar.Bones;
-                avatar.Body.rootBone = avatar.Bones[0];
-                avatar.Body.sharedMaterials = state.Team == 1 ? team1Palette : team2Palette;
-                avatar.Body.quality = SkinQuality.Bone4;
-                avatar.Body.updateWhenOffscreen = true;
-                avatar.Body.localBounds = new Bounds(new Vector3(0, 1, 0), new Vector3(4, 4, 4));
-            }
+            avatar.Authored = CreateAuthoredBody(avatar.Root, state.EntityId.Value, state.Team);
 
             avatar.Weapon = new GameObject("Held weapon").transform;
             avatar.Weapon.SetParent(avatar.Root, false);
@@ -1478,15 +1440,6 @@ namespace Shooter.Presentation.Rig
                 avatar.Authored.SetLod(avatar.BodyLod);
                 return;
             }
-            if (avatar.Body == null || bodyLods[bodyBaseLod] == null) return;
-            int current = avatar.BodyLod < 0 ? bodyBaseLod : avatar.BodyLod;
-            float bias = 1.5f;
-            int wanted = distance > 40f + (current >= 2 ? -bias : bias) ? 2 : distance > 15f + (current >= 1 ? -bias : bias) ? 1 : 0;
-            wanted = Mathf.Clamp(wanted, bodyBaseLod, bodyLods.Length - 1);
-            while (wanted > bodyBaseLod && bodyLods[wanted] == null) wanted--;
-            if (wanted == avatar.BodyLod) return;
-            avatar.BodyLod = wanted;
-            avatar.Body.sharedMesh = bodyLods[wanted];
         }
 
         private void PoseAvatar(Avatar avatar, ActorLifecycleState state, float dtSeconds, uint completedTick, LocalMovementView? movement = null)
@@ -1609,7 +1562,7 @@ namespace Shooter.Presentation.Rig
             bool ambientDirty = !(Mathf.Abs(visibility - avatar.AppliedAmbient) < AmbientEpsilon);
             if (ambientDirty)
             {
-                ApplyAmbient(avatar.Body,visibility);ApplyAmbient(avatar.WeaponRenderer,visibility);ApplyAmbient(avatar.MagazineRenderer,visibility);ApplyAmbient(avatar.CycleRenderer,visibility);ApplyAmbient(avatar.SightRenderer,visibility);
+                ApplyAmbient(avatar.WeaponRenderer,visibility);ApplyAmbient(avatar.MagazineRenderer,visibility);ApplyAmbient(avatar.CycleRenderer,visibility);ApplyAmbient(avatar.SightRenderer,visibility);
             }
             if(avatar.Contact==null)avatar.Contact=CreateContact(avatar.Root);
             avatar.Contact.SetActive(QualitySettings.GetQualityLevel()==0&&!dying);
@@ -1679,8 +1632,6 @@ namespace Shooter.Presentation.Rig
                 avatar.Authored.SetMaterials(m => RestyleAuthored(m, team, variant), (team == 1 ? team1Gear : team2Gear)!, (team == 1 ? team1Paint : team2Paint)!);
             }
             avatar.Team = state.Team;
-            if (avatar.Body != null)
-                avatar.Body.sharedMaterials = state.Team == 1 ? team1Palette : team2Palette;
             if (dying && avatar.DeathPhase >= 1f && (avatar.Authored == null || avatar.Authored.DeathSettled))
                 avatar.Settled = true;
         }
@@ -1842,7 +1793,6 @@ namespace Shooter.Presentation.Rig
         private static bool AvatarDrawn(Avatar avatar)
         {
             if (avatar.Authored != null && avatar.Authored.AnyRendererVisible) return true;
-            if (avatar.Body != null && avatar.Body.isVisible) return true;
             return avatar.WeaponRenderer != null && avatar.WeaponRenderer.enabled && avatar.WeaponRenderer.isVisible;
         }
 
@@ -1924,27 +1874,25 @@ namespace Shooter.Presentation.Rig
             }
             if (triggerHand != null && supportHand != null)
             {
+                // ADR-129: the hand skeletons are not drawn; their wrists are the targets the licensed arms solve onto.
                 int index = slot * 2;
-                if (triggerHand.sharedMesh != firstPersonHandMeshes[index])
+                if (boundHandIndex != index)
                 {
-                    triggerHand.sharedMesh = firstPersonHandMeshes[index];
-                    supportHand.sharedMesh = firstPersonHandMeshes[index + 1];
-                    triggerHand.sharedMaterials = firstPersonHandMaterials;
-                    supportHand.sharedMaterials = firstPersonHandMaterials;
-                    for (int hand=0;hand<2;hand++)
+                    boundHandIndex = index;
+                    for (int hand = 0; hand < 2; hand++)
                     {
-                        var skeleton=handSkeletons[index+hand]!;
-                        for(int j=0;j<FirstPersonHandRig.JointCount;j++)
+                        var skeleton = handSkeletons[index + hand]!;
+                        for (int j = 0; j < FirstPersonHandRig.JointCount; j++)
                         {
-                            var definition=skeleton.Joints[j]; var bone=handBones[hand][j];
-                            bone.SetParent(definition.ParentId==ushort.MaxValue ? (hand==0?triggerHand.transform:supportHand.transform) : handBones[hand][definition.ParentId],false);
-                            bone.localPosition=V(definition.LocalBindPosition); bone.localRotation=Q(definition.LocalBindRotation);
+                            var definition = skeleton.Joints[j]; var bone = handBones[hand][j];
+                            bone.SetParent(definition.ParentId == ushort.MaxValue ? (hand == 0 ? triggerHand : supportHand) : handBones[hand][definition.ParentId], false);
+                            bone.localPosition = V(definition.LocalBindPosition); bone.localRotation = Q(definition.LocalBindRotation);
                         }
                     }
                 }
-                // ADR-102: the hand meshes are baked per slot for the classic rifle (handguard grip at z 340 mm) and
+                // ADR-102: the hand skeletons are baked per slot for the classic rifle (handguard grip at z 340 mm) and
                 // pistol; each gun moves the support hand onto its own left-hand-grip socket.
-                supportHand.transform.localPosition = V(SupportHandShift(profile, slot));
+                supportHand.localPosition = V(SupportHandShift(profile, slot));
             }
         }
 
@@ -2137,7 +2085,7 @@ namespace Shooter.Presentation.Rig
         public int ParkedAvatarCount => parkedAvatars.Count;
 
         private bool CanPark(Avatar avatar) =>
-            UseAuthoredBodies && avatar.Root != null && avatar.Authored != null && !avatar.Authored.IsFirstPersonArms &&
+            avatar.Root != null && avatar.Authored != null && !avatar.Authored.IsFirstPersonArms &&
             !avatar.EntityId.Equals(localHuman);
 
         private static void DisposeAvatarObjects(Avatar avatar)
@@ -2177,7 +2125,6 @@ namespace Shooter.Presentation.Rig
                 DeathPhase = corpse ? 0f : -1f,
                 Root = old.Root,
                 Bones = old.Bones,
-                Body = old.Body,
                 Authored = old.Authored,
                 Weapon = old.Weapon,
                 WeaponFilter = old.WeaponFilter,
@@ -2541,7 +2488,6 @@ namespace Shooter.Presentation.Rig
             var mode = shadowsOnly
                 ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
                 : UnityEngine.Rendering.ShadowCastingMode.On;
-            if (avatar.Body != null) avatar.Body.shadowCastingMode = mode;
             avatar.Authored?.SetShadowMode(mode);
             if (avatar.WeaponRenderer != null) avatar.WeaponRenderer.shadowCastingMode = mode;
             if (avatar.MagazineRenderer != null) avatar.MagazineRenderer.shadowCastingMode = mode;

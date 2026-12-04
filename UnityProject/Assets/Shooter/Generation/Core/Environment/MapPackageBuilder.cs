@@ -175,23 +175,13 @@ namespace Shooter.Generation.Environment
                 GeometryCodec.EncodeMesh(MapSolidsMesh.Build(plan, mapId)), mapFingerprint, toolchainHash);
             AddSgaf(dependencies, "mesh", MapVisualClosure.UnitBoxMeshPath, ContentKind.Mesh,
                 GeometryCodec.EncodeMesh(PrimitiveGeometry.Box(new Float3(1f, 1f, 1f), 0f, 1)), mapFingerprint, toolchainHash);
-            for (int hand = 0; hand < MapVisualClosure.FirstPersonHandPaths.Length; hand++)
-            {
-                AddSgaf(dependencies, "mesh", MapVisualClosure.FirstPersonHandPaths[hand], ContentKind.Mesh,
-                    GeometryCodec.EncodeMesh(FirstPersonHandGeometry.Build((byte)(hand / 2), hand % 2 == 1)), mapFingerprint, toolchainHash);
+            for (int hand = 0; hand < MapVisualClosure.FirstPersonHandSkeletonPaths.Length; hand++)
                 AddSgaf(dependencies, "skeleton", MapVisualClosure.FirstPersonHandSkeletonPath(hand), ContentKind.Skeleton,
                     GeometryCodec.EncodeSkeleton(new FirstPersonHandRig((byte)(hand/2),hand%2==1).Skeleton), mapFingerprint, toolchainHash);
-            }
 
             ContentId soldierFp = MapVisualClosure.SoldierFingerprint;
             AddSgaf(dependencies, "skeleton", MapVisualClosure.SoldierSkeletonPath, ContentKind.Skeleton,
                 GeometryCodec.EncodeSkeleton(SoldierSkeleton.Definition), soldierFp, toolchainHash);
-            var soldierRecipe = SoldierRecipe.Parse(Encoding.ASCII.GetBytes(
-                "{\"schemaId\":\"shooter.soldier.v1\",\"recipeId\":\"soldiers/baseline\",\"generatorId\":\"soldier.loft\",\"generatorVersion\":\"1.1.0\",\"seed\":\"460072030\",\"parameters\":{\"heightMm\":1800,\"shoulderWidthMm\":420,\"hipWidthMm\":280,\"uniformOffsetMm\":6,\"nearTorsoSegments\":16,\"nearLimbSegments\":12,\"walkCycleMm\":1400,\"runCycleMm\":2200,\"walkDutyPpm\":500000,\"runDutyPpm\":350000},\"dependencies\":[]}"));
-            var soldierBuild = SoldierGeometry.Build(soldierRecipe);
-            for (int lod = 0; lod < MapVisualClosure.SoldierLodPaths.Length; lod++)
-                AddSgaf(dependencies, "mesh", MapVisualClosure.SoldierLodPaths[lod], ContentKind.Mesh,
-                    GeometryCodec.EncodeMesh(soldierBuild.Lods[lod]), soldierFp, toolchainHash);
 
             foreach(Shooter.Generation.Fx.FlipbookKind kind in Enum.GetValues(typeof(Shooter.Generation.Fx.FlipbookKind)))
                 AddSgaf(dependencies,"material",Shooter.Generation.Fx.FxFlipbook.Path(kind),ContentKind.Material,
@@ -372,20 +362,14 @@ namespace Shooter.Generation.Environment
             }
             RequireMesh(MapVisualClosure.MapSolidsMeshPath, mapFingerprint);
             RequireMesh(MapVisualClosure.UnitBoxMeshPath, mapFingerprint);
-            for (int hand = 0; hand < MapVisualClosure.FirstPersonHandPaths.Length; hand++)
+            for (int hand = 0; hand < MapVisualClosure.FirstPersonHandSkeletonPaths.Length; hand++)
             {
                 byte slot = (byte)(hand/2); bool support = hand%2==1;
-                var mesh = MapVisualClosure.DecodeFirstPersonHand(payloads,slot,support);
                 var handSkeleton = MapVisualClosure.DecodeFirstPersonHandSkeleton(payloads,slot,support);
                 var expected = GeometryCodec.EncodeSkeleton(new FirstPersonHandRig(slot,support).Skeleton);
-                if (mesh.Joints == null || mesh.Weights == null || ContentIdentity.Hash(expected) != ContentIdentity.Hash(GeometryCodec.EncodeSkeleton(handSkeleton)))
-                    throw new InvalidOperationException("First-person articulated hand identity mismatch.");
-                foreach (var joints in mesh.Joints)
-                    if (joints.X >= FirstPersonHandRig.JointCount || joints.Y >= FirstPersonHandRig.JointCount || joints.Z >= FirstPersonHandRig.JointCount || joints.W >= FirstPersonHandRig.JointCount)
-                        throw new InvalidOperationException("First-person hand skin index outside its camera-only skeleton.");
+                if (ContentIdentity.Hash(expected) != ContentIdentity.Hash(GeometryCodec.EncodeSkeleton(handSkeleton)))
+                    throw new InvalidOperationException("First-person hand skeleton identity mismatch.");
             }
-            for (int i = 0; i < MapVisualClosure.SoldierLodPaths.Length; i++)
-                RequireMesh(MapVisualClosure.SoldierLodPaths[i], soldierFingerprint);
 
             var decalAtlas=MapVisualClosure.DecodeMaterial(payloads,ProceduralDecals.AtlasPath,ProceduralDecals.Fingerprint);
             if(decalAtlas.Width!=256||decalAtlas.Height!=128||decalAtlas.ChannelFormat!="rgba8-linear")throw new InvalidOperationException("Invalid numeric decal atlas.");
