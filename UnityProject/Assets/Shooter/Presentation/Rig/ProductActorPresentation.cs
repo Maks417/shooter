@@ -1240,6 +1240,8 @@ namespace Shooter.Presentation.Rig
         {
             if (fpsCamera == null || !avatars.TryGetValue(human.EntityId.Value, out var avatar) || avatar.Authored == null) return false;
             var shape = avatar.Authored.Shape;
+            // ADR-159: the catalog may name a separate body for the arms; the worn body is then third-person only.
+            if (skinCatalog!.FirstPersonArms != null) shape = SkinPrototypeFor(skinCatalog, skinCatalog.FirstPersonArms);
             string key = shape.Variant.Id + "/" + human.Team;
             if (fpArms != null && fpArmsKey == key) return true;
             DisposeFirstPersonArms();
@@ -2425,6 +2427,8 @@ namespace Shooter.Presentation.Rig
             if (variant.UniformMaterials.Any(p => AuthoredSoldierBody.Matches(name, p))) return solid[0];
             if (variant.GearMaterials.Any(p => AuthoredSoldierBody.Matches(name, p))) return solid[1];
             Texture? skinTexture = variant.SkinMaterials.Any(p => AuthoredSoldierBody.Matches(name, p)) ? variant.SkinTexture : null;
+            // ADR-159: a variant may wear another colour map on an authored material (the second team's camouflage).
+            if (variant.BaseMaps.TryGetValue(name, out var baseMap)) skinTexture = baseMap;
             if (restyledMaterials.TryGetValue((source, skinTexture), out var cached)) return cached;
             var material = Own(new Material(surfaceShader!) { name = "Authored " + name });
             var texture = skinTexture != null ? skinTexture : source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap") : source.mainTexture;
@@ -2433,6 +2437,10 @@ namespace Shooter.Presentation.Rig
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", .25f);
+            // ADR-159: an authored normal map carries over (cloth folds, pouches, helmet cover).
+            var normal = source.HasProperty("_BumpMap") ? source.GetTexture("_BumpMap") : null;
+            if (normal != null) { material.SetTexture("_BumpMap", normal); material.SetFloat("_BumpScale", 1f); material.EnableKeyword("_NORMALMAP"); }
+            if (variant.DoubleSided) material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
             restyledMaterials[(source, skinTexture)] = material;
             return material;
         }
