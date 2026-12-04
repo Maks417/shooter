@@ -14,8 +14,6 @@ This script validates every file and writes ten C# files:
   UnityProject/Assets/Shooter/Presentation/Model/Audio/Runtime/WeaponShotVoices.g.cs (T195 gun-report voices and the
                                                                                   interim derivation of named reports)
   UnityProject/Assets/Shooter/Presentation/Model/View/LicensedViewDefinitions.g.cs (ADR-150 licensed first-person packs)
-  UnityProject/Assets/Shooter/Presentation/Model/View/WeaponSkins.g.cs           (ADR-150 weapon skins from
-                                                                                  Content/WeaponSkins/*.skin.json)
   UnityProject/Assets/Shooter/Presentation/Model/View/LicensedProps.g.cs         (ADR-152 licensed models that replace
                                                                                   a built-in prop mesh)
 
@@ -50,16 +48,10 @@ SIGHT_CHOICES_OUT = ASSETS / "Presentation/Model/View/WeaponSightChoices.g.cs"
 GLYPHS_OUT = ASSETS / "Presentation/Model/Hud/KillFeedGlyphs.g.cs"
 SHOT_VOICES_OUT = ASSETS / "Presentation/Model/Audio/Runtime/WeaponShotVoices.g.cs"
 LICENSED_OUT = ASSETS / "Presentation/Model/View/LicensedViewDefinitions.g.cs"
-SKINS_OUT = ASSETS / "Presentation/Model/View/WeaponSkins.g.cs"
 PROPS_OUT = ASSETS / "Presentation/Model/View/LicensedProps.g.cs"
-# ADR-150 weapon skins: named texture sets for weapon palette slots (ProductSurfaceMaterial.WeaponFinishes order).
-SKINS = Path("Content/WeaponSkins")
-SKIN_SCHEMA_ID = "shooter.weapon-skin.v1"
 # ADR-153: licensed optic models (Content/Sights/<id>.sight.json), placed in rail space.
 SIGHT_DEFINITIONS = Path("Content/Sights")
 SIGHT_SCHEMA_ID = "shooter.licensed-sight.v1"
-SKIN_SLOTS = ["coated", "polymer", "steel", "recess", "enamel", "wood", "gold", "blade", "bladeEdge", "grenadePaint", "markingBand"]
-SKIN_TEXTURES_PATTERN = re.compile(r"^WeaponSkinArt/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$")
 # ADR-145/150: licensed first-person packs live under Art/Weapons/<pack>/Resources/<resource>/ (ADR-124 art track).
 WEAPON_ART = ASSETS / "Art/Weapons"
 # T195: fallback kill-feed silhouette when the mesh-traced icon is unavailable; defaults by family.
@@ -109,8 +101,6 @@ VISUAL_OPTIONAL = {"muzzleFx", "adsSeconds",
                    "viewPose",
                    # ADR-150: a licensed first-person pack (art, bones, clips, textures, framing, sight line, rail).
                    "licensedView",
-                   # ADR-150: a weapon skin (Content/WeaponSkins/<name>.skin.json) its packaged mesh wears.
-                   "skin",
                    # ADR-152: a licensed static model drawn in place of a built-in prop mesh (the grenade).
                    "licensedProp"}
 VIEW_POSE_KEYS = ["supportWrap", "supportRollDegrees", "supportLeanDegrees", "supportSlideMeters", "supportRadiusMeters", "supportThumbOpenDegrees", "supportElbowDegrees", "triggerElbowDegrees",
@@ -661,49 +651,6 @@ def licensed_prop(root: Path, value, where, mesh_key, family, sights, own_view):
     return result
 
 
-def load_skins(root: Path) -> dict:
-    """ADR-150 skins by id; every texture file a slot names must be pinned under Art/Weapons/*/Resources."""
-    skins = {}
-    for path in sorted((root / SKINS).glob("*.skin.json")):
-        where = str(path.relative_to(root)).replace("\\", "/")
-        raw = path.read_bytes()
-        if b"\r" in raw:
-            raise DefinitionError(where + ": expected LF line endings")
-        doc = parse(raw.decode("utf-8"), where)
-        keys(doc, where, ["schemaId", "id", "slots"])
-        if doc["schemaId"] != SKIN_SCHEMA_ID:
-            raise DefinitionError(where + ": schemaId must be " + SKIN_SCHEMA_ID)
-        skin_id = doc["id"]
-        if not isinstance(skin_id, str) or not KEY_PATTERN.match(skin_id) or path.name != skin_id + ".skin.json":
-            raise DefinitionError(where + ": id must be a kebab-case key matching the file name")
-        slots_spec = doc["slots"]
-        if not isinstance(slots_spec, dict) or not slots_spec:
-            raise DefinitionError(where + ".slots: expected an object of palette slot -> texture set")
-        slots = []
-        for slot_name in sorted(slots_spec, key=lambda n: SKIN_SLOTS.index(n) if n in SKIN_SLOTS else -1):
-            s = where + ".slots." + str(slot_name)
-            choice(slot_name, s, set(SKIN_SLOTS))
-            spec = slots_spec[slot_name]
-            keys(spec, s, ["textures", "tileMeters"], ["tint", "smoothness", "bumpScale"])
-            textures = spec["textures"]
-            if not isinstance(textures, str) or not SKIN_TEXTURES_PATTERN.match(textures):
-                raise DefinitionError(s + ".textures: expected WeaponSkinArt/<set>/<file prefix>")
-            for suffix in ("_Color", "_NormalGL", "_Roughness"):
-                found = sorted((root / WEAPON_ART).glob("*/Resources/" + textures + suffix + ".jpg"))
-                if len(found) != 1:
-                    raise DefinitionError(s + ".textures: " + textures + suffix + ".jpg must be exactly one pinned file under "
-                                          + WEAPON_ART.as_posix() + "/*/Resources (found " + str(len(found)) + ")")
-            slots.append({"slot": SKIN_SLOTS.index(slot_name), "textures": textures,
-                          "tileMeters": number(spec["tileMeters"], s + ".tileMeters", minimum=0.01, maximum=10),
-                          "tint": vector(spec.get("tint", [Literal("1"), Literal("1"), Literal("1")]), s + ".tint", 4),
-                          "smoothness": number(spec.get("smoothness", Literal("1")), s + ".smoothness", maximum=1),
-                          "bumpScale": number(spec.get("bumpScale", Literal("1")), s + ".bumpScale", maximum=4)})
-            if any(float(x) < 0 for x in slots[-1]["tint"]):
-                raise DefinitionError(s + ".tint: expected non-negative multipliers")
-        skins[skin_id] = {"source": where, "id": skin_id, "slots": slots}
-    return skins
-
-
 def adsfov(value, where):
     text = number(value, where, maximum=80)
     if float(text) != 0 and float(text) < 5:
@@ -711,8 +658,7 @@ def adsfov(value, where):
     return text
 
 
-def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
-    skins = skins or {}
+def validate(root: Path, path: Path, doc, enums) -> dict:
     where = str(path.relative_to(root)).replace("\\", "/")
     keys(doc, where, sorted(TOP_KEYS))
     if doc["schemaId"] != SCHEMA_ID:
@@ -888,7 +834,6 @@ def validate(root: Path, path: Path, doc, enums, skins=None) -> dict:
         "sights": sights,
         "viewPose": view_pose(visual.get("viewPose"), v + "viewPose"),
         "licensedView": licensed,
-        "skin": None if "skin" not in visual else choice(visual["skin"], v + "skin", set(skins)),
         "licensedProp": prop,
     }
 
@@ -931,7 +876,6 @@ def resolve_donors(weapons):
 
 def load(root: Path) -> list:
     enums = {name: enum_members(root, name) for name in ENUM_SOURCES}
-    skins = load_skins(root)
     files = sorted((root / DEFINITIONS).glob("*.weapon.json"))
     if not files:
         raise DefinitionError("no weapon definitions under " + str(DEFINITIONS))
@@ -940,7 +884,7 @@ def load(root: Path) -> list:
         raw = path.read_bytes()
         if b"\r" in raw:
             raise DefinitionError(str(path.relative_to(root)) + ": expected LF line endings")
-        weapons.append(validate(root, path, parse(raw.decode("utf-8"), str(path.relative_to(root))), enums, skins))
+        weapons.append(validate(root, path, parse(raw.decode("utf-8"), str(path.relative_to(root))), enums))
     for attr in ("id", "order"):
         seen = {}
         for weapon in weapons:
@@ -952,14 +896,9 @@ def load(root: Path) -> list:
         previous = meshes.setdefault(weapon["meshKey"], weapon)
         if previous["sockets"] != weapon["sockets"]:
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " has different sockets in " + previous["source"])
-        if previous["skin"] != weapon["skin"]:
-            # ADR-150: a skin dresses the packaged mesh, so every weapon drawn with one mesh wears the same skin.
-            raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " wears a different skin in " + previous["source"])
         if previous["licensedProp"] != weapon["licensedProp"]:
             # ADR-152: the licensed model replaces the packaged mesh, so every weapon drawn with it names the same one.
             raise DefinitionError(weapon["source"] + ": meshKey " + weapon["meshKey"] + " has a different licensedProp in " + previous["source"])
-        if weapon["licensedProp"] is not None and weapon["skin"] is not None:
-            raise DefinitionError(weapon["source"] + ": a licensed prop model wears its own textures, not a skin")
     resolve_donors(weapons)
     by_id = {w["id"]: w for w in weapons}
     for weapon in weapons:
@@ -1331,30 +1270,6 @@ def render_licensed(weapons) -> str:
             + ",\n".join(rows) + ("\n" if rows else "") + "        };\n    }\n}\n")
 
 
-def render_skins(weapons, skins) -> str:
-    rows = []
-    for skin_id in sorted(skins):
-        skin = skins[skin_id]
-        slots = ",\n".join(
-            "                    new WeaponSkinSlot(" + str(s["slot"]) + ", " + csharp_string(s["textures"]) + ", tileMeters: "
-            + f(s["tileMeters"]) + ", tint: " + float3(s["tint"]) + ", smoothness: " + f(s["smoothness"]) + ", bumpScale: "
-            + f(s["bumpScale"]) + ")" for s in skin["slots"])
-        rows.append("            // " + skin["source"] + "\n"
-                    "            new WeaponSkinDefinition(" + csharp_string(skin_id) + ", new[]\n                {\n" + slots
-                    + "\n                })")
-    worn, seen = [], set()
-    for w in weapons:
-        if w["skin"] is not None and w["meshKey"] not in seen:
-            seen.add(w["meshKey"])
-            worn.append("            // " + w["source"] + "\n            (" + csharp_string(w["meshKey"]) + ", " + csharp_string(w["skin"]) + ")")
-    return (HEADER + "#nullable enable\nusing Shooter.Contracts;\n\nnamespace Shooter.Presentation.View\n{\n"
-            "    public static partial class WeaponSkins\n    {\n"
-            "        private static WeaponSkinDefinition[] CreateGeneratedSkins() => new WeaponSkinDefinition[]\n        {\n"
-            + ",\n".join(rows) + ("\n" if rows else "") + "        };\n\n"
-            "        private static (string meshKey, string skin)[] CreateGeneratedMeshSkins() => new (string meshKey, string skin)[]\n"
-            "        {\n" + ",\n".join(worn) + ("\n" if worn else "") + "        };\n    }\n}\n")
-
-
 def render_finish(finish) -> str:
     return "finish: new[]\n                {\n" + ",\n".join(
         "                    new LicensedFinish(" + csharp_string(e["material"]) + ", "
@@ -1441,7 +1356,7 @@ def outputs(root: Path) -> dict:
                            (MESHES_OUT, render_meshes(weapons, load_sights(root))), (MOUNTS_OUT, render_mounts(load_mounts(root))), (SIGHTS_OUT, render_sights(weapons)),
                            (SIGHT_CHOICES_OUT, render_sight_choices(weapons)), (GLYPHS_OUT, render_glyphs(weapons)),
                            (SHOT_VOICES_OUT, render_shot_voices(weapons)), (LICENSED_OUT, render_licensed(weapons)),
-                           (SKINS_OUT, render_skins(weapons, load_skins(root))), (PROPS_OUT, render_props(weapons, load_sights(root)))):
+                           (PROPS_OUT, render_props(weapons, load_sights(root)))):
         result[relative] = text
         result[Path(str(relative) + ".meta")] = meta_for(relative)
     return result

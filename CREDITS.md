@@ -31,7 +31,6 @@ Every file of every pack is hash-pinned in that manifest.
 - [Poly Haven pure-sky HDRIs (2K)](https://polyhaven.com/hdris) by Greg Zaal, Jarod Guest, Sergej Majboroda, Dimitrios Savva (Poly Haven).
 - [Poly Haven models: barrels, crate and cement bag](https://polyhaven.com/models) by Jorge Camacho, Serhii Khromov, James Ray Cock, Jurita Burger, PierreB3D (Poly Haven).
 - [ambientCG PBR materials (1K JPG)](https://ambientcg.com/) by Lennart Demes (ambientCG).
-- [ambientCG PBR metals for weapon skins (1K JPG)](https://ambientcg.com/) by Lennart Demes (ambientCG).
 - [Ultimate Modular Men Pack](https://quaternius.com/packs/ultimatemodularcharacters.html) by Quaternius.
 - [Universal Animation Library (Standard)](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius.
 - [Free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) by Unity Technologies (Thomas Iche, Unity Labs).

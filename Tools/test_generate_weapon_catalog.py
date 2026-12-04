@@ -19,7 +19,6 @@ class SyntheticRepo:
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
         shutil.copytree(REPO / gen.DEFINITIONS, self.root / gen.DEFINITIONS)
-        shutil.copytree(REPO / gen.SKINS, self.root / gen.SKINS)
         shutil.copytree(REPO / gen.SIGHT_DEFINITIONS, self.root / gen.SIGHT_DEFINITIONS)
         for source in gen.ENUM_SOURCES.values():
             (self.root / source).parent.mkdir(parents=True, exist_ok=True)
@@ -67,7 +66,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_write_then_check_is_clean_and_deterministic(self):
         written = gen.run(self.repo.root, check=False)
-        self.assertEqual(22, len(written))  # eleven generated files (T195 glyphs, shot voices; ADR-150 licensed packs, skins; ADR-152 props; ADR-160 sight mounts) and .meta
+        self.assertEqual(20, len(written))  # ten generated files (T195 glyphs, shot voices; ADR-150 licensed packs; ADR-152 props; ADR-160 sight mounts) and .meta
         self.assertEqual([], gen.run(self.repo.root, check=True))
         first = (self.repo.root / gen.CATALOG_OUT).read_bytes()
         gen.run(self.repo.root, check=False)
@@ -355,24 +354,6 @@ class GeneratorTests(unittest.TestCase):
         self.licensed("m4a1", lambda lv: lv["foldWithMountedSight"].update(min=[0.1, 0.1, 0.1]))
         self.rejects("min must be below max")
 
-    def skin(self, change):
-        path = self.repo.root / gen.SKINS / "gold-plate.skin.json"
-        doc = json.loads(path.read_text(encoding="utf-8"))
-        change(doc)
-        path.write_bytes((json.dumps(doc, indent=2) + "\n").encode("utf-8"))
-
-    def test_skin_textures_must_be_pinned(self):
-        self.skin(lambda d: d["slots"]["gold"].update(textures="WeaponSkinArt/Metal999/Metal999_1K-JPG"))
-        self.rejects("_Color.jpg must be exactly one pinned file")
-
-    def test_skin_slot_and_reference_are_validated(self):
-        self.skin(lambda d: d["slots"].update(glass=d["slots"]["gold"]))
-        self.rejects("slots.glass: expected one of")
-        self.repo.close()
-        self.repo = SyntheticRepo()
-        self.repo.edit("pistol.weapon.json", lambda d: d["visual"].update(skin="chrome"))
-        self.rejects("visual.skin: expected one of")
-
     def test_licensed_prop_is_generated_from_the_definition(self):
         # ADR-152: the RGD-5 replaces the packaged grenade mesh; numbers keep their source text.
         gen.run(self.repo.root, check=False)
@@ -614,10 +595,6 @@ class GeneratorTests(unittest.TestCase):
     def test_licensed_prop_points_only_on_guns(self):
         self.prop(lambda lp: lp.update(support=[0, 0, 0]))
         self.rejects("only a gun's licensed model names grip")
-
-    def test_licensed_prop_takes_no_skin(self):
-        self.repo.edit("grenade.weapon.json", lambda d: d["visual"].update(skin="gold-plate"))
-        self.rejects("not a skin")
 
     def test_meta_guid_is_stable_and_unique(self):
         guids = {gen.meta_for(p) for p in (gen.CATALOG_OUT, gen.PROFILES_OUT, gen.MESHES_OUT)}
