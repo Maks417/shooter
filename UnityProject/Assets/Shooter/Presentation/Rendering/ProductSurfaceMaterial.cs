@@ -141,35 +141,6 @@ namespace Shooter.Presentation.Rendering
             return new[] { coated, polymer, steel, recess, enamel, wood, gold, blade, bladeEdge, grenadePaint, band, SightGlass(own) };
         }
 
-        /// <summary>
-        /// ADR-150: a weapon palette slot re-dressed by a skin: the pinned set's colour (times the slot's tint), OpenGL
-        /// normal and the packed Lit mask its roughness file imports as (R metallic from the set's metalness, A smoothness;
-        /// WeaponArtPostprocessor). Weapon meshes carry metre UVs, so the set repeats every <c>TileMeters</c>. A missing
-        /// file throws: no silent fallback to the factory finish.
-        /// </summary>
-        public static Material CreateWeaponSkin(Shader shader, Shooter.Presentation.View.WeaponSkinSlot slot, string label, Action<UnityEngine.Object> own)
-        {
-            if (shader == null) throw new ArgumentNullException(nameof(shader));
-            if (own == null) throw new ArgumentNullException(nameof(own));
-            Texture2D Load(string path) => Resources.Load<Texture2D>(path)
-                ?? throw new InvalidOperationException("ADR-150 weapon skin texture missing: Resources/" + path);
-            var material = new Material(shader) { name = label + " (" + slot.Textures + ")" };
-            own(material);
-            material.SetColor("_BaseColor", new Color(slot.Tint.X, slot.Tint.Y, slot.Tint.Z, 1f).gamma);
-            float repeats = 1f / slot.TileMeters;
-            material.SetTexture("_BaseMap", Load(slot.ColorTexture));
-            material.SetTextureScale("_BaseMap", new Vector2(repeats, repeats));
-            material.SetTexture("_BumpMap", Load(slot.NormalTexture));
-            material.SetFloat("_BumpScale", slot.BumpScale);
-            material.EnableKeyword("_NORMALMAP");
-            var mask = Load(slot.MaskTexture);
-            material.SetTexture("_MetallicGlossMap", mask);
-            material.SetFloat("_Metallic", 1f);
-            material.SetFloat("_Smoothness", slot.Smoothness);
-            material.EnableKeyword("_METALLICSPECGLOSSMAP");
-            return material;
-        }
-
         /// <summary>ADR-115 slot 11: the clear, faintly coated reflex-sight pane (transparent, no texture planes).</summary>
         public static Material SightGlass(Action<UnityEngine.Object> own)
         {

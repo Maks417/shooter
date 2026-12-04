@@ -35,14 +35,6 @@
       "notes": "ADR-135 map surfaces: Concrete042A (https://ambientcg.com/view?id=Concrete042A), Plaster007 (https://ambientcg.com/view?id=Plaster007), PaintedMetal012 (https://ambientcg.com/view?id=PaintedMetal012), Ground109 (https://ambientcg.com/view?id=Ground109), Asphalt031 (https://ambientcg.com/view?id=Asphalt031), each from its <Id>_1K-JPG.zip download (2026-12-02). Kept unchanged: _Color, _NormalGL, _AmbientOcclusion, _Roughness and, for PaintedMetal012, _Metalness; the zips' displacement, DirectX normal and scene files were not imported. ADR-157 building surfaces, same pack and rules (owner-approved downloads, 2026-12-04): Bricks097 (https://ambientcg.com/view?id=Bricks097, 5,172,084-byte zip), PaintedPlaster017 (https://ambientcg.com/view?id=PaintedPlaster017, 4,721,132 bytes; the set has no occlusion file), CorrugatedSteel007A (https://ambientcg.com/view?id=CorrugatedSteel007A, 5,091,909 bytes; with _Metalness) and RoofingTiles012A (https://ambientcg.com/view?id=RoofingTiles012A, 4,757,375 bytes; its _Opacity file was not imported). ADR-158 joinery, same rules (owner-approved download, 2026-12-04): Planks023A (https://ambientcg.com/view?id=Planks023A, 6,793,089-byte zip; its _Metalness file was not imported: the wood is not metal). ambientCG states CC0 1.0 for every asset (https://docs.ambientcg.com/license/)."
     },
     {
-      "id": "ambientcg-weapon-metals",
-      "title": "ambientCG PBR metals for weapon skins (1K JPG)",
-      "author": "Lennart Demes (ambientCG)",
-      "sourceUrl": "https://ambientcg.com/",
-      "license": "CC0-1.0",
-      "notes": "ADR-150 weapon skins: Metal048A (https://ambientcg.com/view?id=Metal048A, clean smooth gold), from https://ambientcg.com/get?file=Metal048A_1K-JPG.zip (2,595,307 bytes, 2026-12-03), the Golden Eagle's gold plating (owner choice 2026-12-03). Kept unchanged: _Color, _NormalGL, _Roughness and _Metalness; the zip's displacement, DirectX normal, preview and scene files were not imported. ambientCG states CC0 1.0 for every asset (https://docs.ambientcg.com/license/)."
-    },
-    {
       "id": "polyhaven",
       "title": "Poly Haven pure-sky HDRIs (2K)",
       "author": "Greg Zaal, Jarod Guest, Sergej Majboroda, Dimitrios Savva (Poly Haven)",
@@ -634,26 +626,6 @@
       "path": "UnityProject/Assets/Shooter/Art/Weapons/abr-ammo-v-m870/Resources/WeaponArt/m870/m870.fbx",
       "sha256": "2b44db7fa67726847edfb35e83b0c5ab91c82591b42060f55a0df5cc6cb923e8",
       "pack": "abr-ammo-v-m870"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Color.jpg",
-      "sha256": "4e0e8652610853900104071d08bc0b25c833bf5ad2f5512d1b8bb4657b7af424",
-      "pack": "ambientcg-weapon-metals"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Metalness.jpg",
-      "sha256": "df8dc61f61f73683f741161c7f8d96ba84d01de62a481e844ed2aad6794f9f50",
-      "pack": "ambientcg-weapon-metals"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_NormalGL.jpg",
-      "sha256": "34f076458a2fb64db75b3088c3ec011eccf46f390126cf43c7b6af97da20e4a6",
-      "pack": "ambientcg-weapon-metals"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Weapons/ambientcg-weapon-metals/Resources/WeaponSkinArt/Metal048A/Metal048A_1K-JPG_Roughness.jpg",
-      "sha256": "88eb1a5dfb1737755e46c9d83a0280a6b9bd5d6db3cb8258ee7592e908828e1d",
-      "pack": "ambientcg-weapon-metals"
     },
     {
       "path": "UnityProject/Assets/Shooter/Art/Weapons/barcodegames-m4-fps/Resources/WeaponArt/m4-pilot/Bullet5.56x45mm_D.png",

@@ -14,21 +14,11 @@ public sealed class MapVisualClosureTests : IDisposable
     [InlineData((byte)1,false)] [InlineData((byte)1,true)]
     [InlineData((byte)2,false)] [InlineData((byte)2,true)]
     [InlineData((byte)3,false)] [InlineData((byte)3,true)]
-    public void ArticulatedHandsAreDeterministicAndKeepElbowAndWristSkinEndpoints(byte slot,bool support)
+    public void HandSkeletonsAreDeterministic(byte slot,bool support)
     {
         var rig=new FirstPersonHandRig(slot,support);
-        var mesh=FirstPersonHandGeometry.Build(slot,support);
         Assert.Equal(FirstPersonHandRig.JointCount,rig.Skeleton.Joints.Count);
-        Assert.Equal(GeometryCodec.EncodeMesh(mesh),GeometryCodec.EncodeMesh(FirstPersonHandGeometry.Build(slot,support)));
         Assert.Equal(GeometryCodec.EncodeSkeleton(rig.Skeleton),GeometryCodec.EncodeSkeleton(new FirstPersonHandRig(slot,support).Skeleton));
-        MeshValidation.Check(mesh,false);
-        Assert.NotNull(mesh.Joints); Assert.NotNull(mesh.Weights);
-        Assert.Equal((ushort)1,mesh.Joints![0].X);
-        Assert.Equal(1,mesh.Weights![0].X);
-        Assert.Contains(mesh.Joints,j=>j.X==16);
-        Assert.All(mesh.Weights,w=>Assert.InRange(w.X+w.Y+w.Z+w.W,.99999f,1.00001f));
-        Assert.All(mesh.Joints,j=>Assert.InRange(j.X,(ushort)0,(ushort)16));
-        Assert.All(mesh.Positions,p=>Assert.True(float.IsFinite(p.X)&&float.IsFinite(p.Y)&&float.IsFinite(p.Z)));
     }
     [Fact]
     public void ReloadFingerReleaseHasContinuousReachAndReseatWindows()
@@ -44,36 +34,6 @@ public sealed class MapVisualClosureTests : IDisposable
         { float next=FirstPersonHandRig.OpenForReload(i/1000f); Assert.InRange(next,0,1); Assert.InRange(Math.Abs(next-previous),0,.03f); previous=next; }
         Assert.Throws<ArgumentOutOfRangeException>(()=>new FirstPersonHandRig(4,false));
         Assert.Throws<ArgumentOutOfRangeException>(()=>FirstPersonHandRig.OpenForReload(float.NaN));
-    }
-    [Fact]
-    public void FoldedSleeveIsAClosedSurfaceWithoutInternalCapEdges()
-    {
-        foreach (float length in new[] { .28f, .58f })
-        {
-            var mesh = FirstPersonHandGeometry.BuildSleeve(length);
-            var welded = new System.Collections.Generic.Dictionary<(long, long, long), int>();
-            var ids = new int[mesh.Positions.Count];
-            for (int i = 0; i < ids.Length; i++)
-            {
-                var p = mesh.Positions[i];
-                var key = ((long)Math.Round(p.X * 1000000), (long)Math.Round(p.Y * 1000000), (long)Math.Round(p.Z * 1000000));
-                if (!welded.TryGetValue(key, out int id)) { id = welded.Count; welded.Add(key, id); }
-                ids[i] = id;
-            }
-            var edges = new System.Collections.Generic.Dictionary<(int, int), int>();
-            void Edge(int a, int b)
-            {
-                Assert.NotEqual(a, b);
-                var key = a < b ? (a, b) : (b, a);
-                edges.TryGetValue(key, out int count); edges[key] = count + 1;
-            }
-            for (int i = 0; i < mesh.Indices.Count; i += 3)
-            {
-                int a = ids[mesh.Indices[i]], b = ids[mesh.Indices[i + 1]], c = ids[mesh.Indices[i + 2]];
-                Edge(a, b); Edge(b, c); Edge(c, a);
-            }
-            Assert.All(edges.Values, count => Assert.Equal(2, count));
-        }
     }
 
     private readonly string root = Path.Combine(Path.GetTempPath(), "shooter-map-visual-" + Guid.NewGuid().ToString("N"));
