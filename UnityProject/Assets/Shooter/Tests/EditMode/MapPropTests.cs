@@ -16,24 +16,18 @@ namespace Shooter.Tests
         [Test]
         public void EveryPropModelLoadsWithTheMapSurfaceMaterialAndItsMeasuredSize()
         {
-            var nominal = new Dictionary<CoverPropKind, Vector3>
-            {
-                [CoverPropKind.WoodenCrate] = new Vector3(CoverPropDressing.CrateX, CoverPropDressing.CrateY, CoverPropDressing.CrateZ),
-                [CoverPropKind.CementBag] = new Vector3(CoverPropDressing.BagX, CoverPropDressing.BagY, CoverPropDressing.BagZ) / 1.35f,
-                [CoverPropKind.BarrelA] = new Vector3(CoverPropDressing.BarrelADiameter, CoverPropDressing.BarrelAHeight, CoverPropDressing.BarrelADiameter),
-                [CoverPropKind.BarrelB] = new Vector3(CoverPropDressing.BarrelBDiameter, CoverPropDressing.BarrelBHeight, CoverPropDressing.BarrelBDiameter),
-            };
-            foreach (var kind in nominal.Keys)
+            foreach (var kind in CoverPropCatalog.Cover)
             {
                 var source = ProductMapProps.Load(kind);
+                var nominal = new Vector3(kind.Size.X, kind.Size.Y, kind.Size.Z) / kind.FileScale;
                 Assert.That(source.Material.shader.name, Is.EqualTo("Shooter/MapSurface"), kind.ToString());
                 Assert.That(source.Material.GetTexture("_BaseMap"), Is.Not.Null);
                 Assert.That(source.Material.IsKeywordEnabled("_NORMALMAP"));
                 Assert.That(source.Triangles, Is.InRange(500, 6000), kind.ToString());
                 var size = source.Bounds.size;
-                Assert.That(size.x, Is.EqualTo(nominal[kind].x).Within(0.02f), kind + " x");
-                Assert.That(size.y, Is.EqualTo(nominal[kind].y).Within(0.02f), kind + " y");
-                Assert.That(size.z, Is.EqualTo(nominal[kind].z).Within(0.02f), kind + " z");
+                Assert.That(size.x, Is.EqualTo(nominal.x).Within(0.02f), kind + " x");
+                Assert.That(size.y, Is.EqualTo(nominal.y).Within(0.02f), kind + " y");
+                Assert.That(size.z, Is.EqualTo(nominal.z).Within(0.02f), kind + " z");
             }
         }
 

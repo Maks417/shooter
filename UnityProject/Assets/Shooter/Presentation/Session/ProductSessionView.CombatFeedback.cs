@@ -140,7 +140,7 @@ namespace Shooter.Presentation.Session
                 ushort role=MapSolidsMesh.Classify(boxes[i]);
                 // ADR-156: crates and cement bags are not metal; barrels and containers are. ADR-158: a window sill is wall.
                 if(CoverPropDressing.IsWindowSill(boxes[i])){result[i]=false;continue;}
-                if(ProductMapProps.Draws(boxes[i],dressed)){var kind=CoverPropDressing.KindFor(boxes[i]);result[i]=kind==CoverPropKind.BarrelA||kind==CoverPropKind.BarrelB||kind==CoverPropKind.Container;continue;}
+                if(ProductMapProps.Draws(boxes[i],dressed)){result[i]=CoverPropDressing.ModelFor(boxes[i]).Metal;continue;}
                 result[i]=oil&&OilDepotDressing.ReplacedByDressing(boxes[i])||role!=(ushort)MapSolidsMaterialRole.StructureConcrete&&role!=(ushort)MapSolidsMaterialRole.Trim&&role!=(ushort)MapSolidsMaterialRole.Foundation;
             }
             return result;

@@ -45,9 +45,9 @@ namespace Shooter.Generation.Tests
                     float top = float.MinValue;
                     foreach (var prop in props)
                     {
-                        Assert.Equal(CoverPropDressing.KindFor(box), prop.Kind);
+                        Assert.Same(CoverPropDressing.ModelFor(box), prop.Model);
                         bool turned = Math.Abs(prop.YawDegrees % 180f - 90f) < 0.01f;
-                        bool barrel = prop.Kind == CoverPropKind.BarrelA || prop.Kind == CoverPropKind.BarrelB;
+                        bool barrel = prop.Model.Layout == CoverPropLayout.Barrels;
                         float halfX = (barrel ? prop.Size.X : turned ? prop.Size.Z : prop.Size.X) * 0.5f;
                         float halfZ = (barrel ? prop.Size.Z : turned ? prop.Size.X : prop.Size.Z) * 0.5f;
                         Assert.True(prop.Center.X - halfX >= box.Center.X - box.Size.X * 0.5f - 0.001f && prop.Center.X + halfX <= box.Center.X + box.Size.X * 0.5f + 0.001f);
@@ -66,16 +66,10 @@ namespace Shooter.Generation.Tests
                 foreach (var box in Dressed(mapId, ProductMapPlanner.Generate(mapId)))
                     foreach (var prop in CoverPropDressing.Layout(box))
                     {
-                        (float x, float y, float z) = prop.Kind switch
-                        {
-                            CoverPropKind.WoodenCrate => (CoverPropDressing.CrateX, CoverPropDressing.CrateY, CoverPropDressing.CrateZ),
-                            CoverPropKind.CementBag => (CoverPropDressing.BagX, CoverPropDressing.BagY, CoverPropDressing.BagZ),
-                            CoverPropKind.BarrelA => (CoverPropDressing.BarrelADiameter, CoverPropDressing.BarrelAHeight, CoverPropDressing.BarrelADiameter),
-                            _ => (CoverPropDressing.BarrelBDiameter, CoverPropDressing.BarrelBHeight, CoverPropDressing.BarrelBDiameter),
-                        };
+                        float x = prop.Model.Size.X, y = prop.Model.Size.Y, z = prop.Model.Size.Z;
                         float sx = prop.Size.X / x, sy = prop.Size.Y / y, sz = prop.Size.Z / z;
                         float most = Math.Max(sx, Math.Max(sy, sz)), least = Math.Min(sx, Math.Min(sy, sz));
-                        Assert.True(most / least <= 1.34f, $"{mapId} {prop.Kind} {box.Size.X}x{box.Size.Y}x{box.Size.Z}: {sx:0.00} {sy:0.00} {sz:0.00}");
+                        Assert.True(most / least <= 1.34f, $"{mapId} {prop.Model} {box.Size.X}x{box.Size.Y}x{box.Size.Z}: {sx:0.00} {sy:0.00} {sz:0.00}");
                     }
         }
 
@@ -108,7 +102,7 @@ namespace Shooter.Generation.Tests
             Assert.True(MapSolidsMesh.IsCargoContainer(stacked));
             var containers = CoverPropDressing.Layout(stacked);
             Assert.Equal(2, containers.Count);
-            Assert.All(containers, c => { Assert.Equal(CoverPropKind.Container, c.Kind); Assert.Equal(2.6f, c.Size.Y, 3); Assert.Equal(6f, c.Size.Z, 3); });
+            Assert.All(containers, c => { Assert.Same(CoverPropCatalog.Container, c.Model); Assert.Equal(2.6f, c.Size.Y, 3); Assert.Equal(6f, c.Size.Z, 3); });
             Assert.Equal(1.3f, containers[0].Center.Y, 3); Assert.Equal(3.9f, containers[1].Center.Y, 3);
 
             int sills = 0, cargo = 0;
@@ -129,15 +123,30 @@ namespace Shooter.Generation.Tests
         }
 
         [Fact]
+        public void The_catalog_keeps_the_shipped_choice_order_and_every_id_once()
+        {
+            // Appending a row re-deals which block shows which model; these four in this order are the 0.3.x maps.
+            Assert.Equal(new[] { "wooden_crate_02", "cement_bag", "barrel_01", "barrel_03" }, CoverPropCatalog.Cover.Select(m => m.ModelName).Take(4));
+            Assert.All(CoverPropCatalog.Cover, m => Assert.True(m.Layout == CoverPropLayout.Stack || m.Layout == CoverPropLayout.Barrels, m.Id));
+            Assert.Equal(CoverPropLayout.Container, CoverPropCatalog.Container.Layout);
+            Assert.True(CoverPropCatalog.Container.Metal);
+            var all = CoverPropCatalog.All.ToList();
+            Assert.Equal(all.Count, all.Select(m => m.Id).Distinct().Count());
+            foreach (ArenaFeatureKind kind in Enum.GetValues(typeof(ArenaFeatureKind)))
+                Assert.Equal(CoverPropCatalog.TryGetVehicle(kind, out var vehicle), CoverPropDressing.LicensedVehicle(kind));
+            Assert.True(CoverPropCatalog.TryGetVehicle(ArenaFeatureKind.Trailer, out var trailer) && trailer.TurnDegrees == 90f && trailer.Layout == CoverPropLayout.Vehicle);
+        }
+
+        [Fact]
         public void A_licensed_vehicle_fills_its_envelope_front_first_and_is_left_out_of_the_packaged_solids()
         {
             var truck = CoverPropDressing.Vehicle(ArenaFeatureKind.Truck, new Float3(4f, 1.4f, -15f), new Float3(6f, 2.8f, 2.4f), -1f);
-            Assert.Equal(CoverPropKind.Truck, truck.Kind);
+            Assert.Equal("ural_4320", truck.Model.ModelName);
             Assert.Equal(2.4f, truck.Size.X, 3); Assert.Equal(6f, truck.Size.Z, 3);
             Assert.Equal(270f, truck.YawDegrees, 3);
             var trailer = CoverPropDressing.Vehicle(ArenaFeatureKind.Trailer, new Float3(0f, 1.3f, 0f), new Float3(2.4f, 2.6f, 6f), 1f);
             Assert.Equal(0f, trailer.YawDegrees, 3);
-            Assert.Equal(CoverPropKind.Tanker, CoverPropDressing.Vehicle(ArenaFeatureKind.Tanker, default, new Float3(9f, 3.2f, 2.6f), 1f).Kind);
+            Assert.Equal("fuel_truck", CoverPropDressing.Vehicle(ArenaFeatureKind.Tanker, default, new Float3(9f, 3.2f, 2.6f), 1f).Model.ModelName);
             Assert.Throws<ArgumentOutOfRangeException>(() => CoverPropDressing.Vehicle(ArenaFeatureKind.Tank, default, new Float3(1f, 1f, 1f), 1f));
 
             var plan = ProductMapPlanner.Generate("depot-yard");

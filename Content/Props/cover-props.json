@@ -1,0 +1,15 @@
+{
+  "schemaId": "shooter.cover-props.v1",
+  "cover": [
+    { "id": "wooden-crate", "model": "wooden_crate_02", "layout": "stack", "size": [0.53, 0.465, 1.166], "metal": false },
+    { "id": "cement-bag", "model": "cement_bag", "layout": "stack", "size": [0.625, 0.243, 0.944], "fileScale": 1.35, "flipLayers": true, "metal": false },
+    { "id": "barrel-a", "model": "barrel_01", "layout": "barrels", "size": [0.565, 0.88, 0.565], "metal": true },
+    { "id": "barrel-b", "model": "barrel_03", "layout": "barrels", "size": [0.636, 0.93, 0.636], "metal": true }
+  ],
+  "container": { "id": "container", "model": "shipping_container", "turnDegrees": 90, "metal": true },
+  "vehicles": {
+    "Truck": { "id": "truck", "model": "ural_4320" },
+    "Trailer": { "id": "trailer", "model": "truck_trailer", "turnDegrees": 90 },
+    "Tanker": { "id": "tanker", "model": "fuel_truck" }
+  }
+}
