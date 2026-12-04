@@ -169,6 +169,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-154](#adr-154--accepted-frame-cost-round-three-pose-rate-by-distance-budgeted-spawns-a-lighter-high-tier-and-depth-priming) | Accepted | frame cost round three: pose rate by distance, budgeted spawns, a lighter High tier and depth priming | extends ADR-131/132 frame cost and ADR-151 play-log fixes; changes the ADR-103/116/132 High tier values |
 | [ADR-155](#adr-155--accepted-render-scale-user-setting-game-v1-additive) | Accepted | render-scale user setting (Game-v1 additive) | extends ADR-036 settings as ADR-096 did; complements ADR-154 |
 | [ADR-156](#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers) | Accepted | licensed map props and vehicles in place of code-drawn cover, containers, trucks and trailers (amended: tankers) | fourth application of ADR-124; extends ADR-135 (environment art) and ADR-144 (.glb importer); supersedes the ADR-074 truck and trailer dressing and the ADR-103 cover slab for the boxes it draws |
+| [ADR-157](#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings) | Accepted | licensed brick, plaster, sheet-steel and roof-tile surfaces on site buildings | fourth application of ADR-135 surfaces; extends the ADR-109 site dressing; no schema or lock change |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3283,3 +3284,35 @@ Date 2026-12-04. **Context.** Owner decision (this session): start on map art, p
 Rollback: remove the three `CoverPropDressing` checks in `MapSolidsMesh` and the `ProductMapProps.Build` call, delete the six packs and run `Tools/Update-ArtSources.ps1`. No lock is involved.
 
 Regression tests: `CoverPropDressingTests`, `MapPropTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-156-licensed-map-props-and-vehicles--2026-12-04).
+
+## ADR-157 — Accepted: licensed brick, plaster, sheet-steel and roof-tile surfaces on site buildings
+
+Date 2026-12-04. **Context.** Owner request ("do building surfaces next") after the ADR-156 props, with approval to download four ambientCG sets. Every building wall on the three maps drew with one concrete surface (ADR-135's Concrete042A), and every pitched roof with the oxide-paint tint of the cover metal, so a cottage, a warehouse and a pump house differed only in shape.
+
+**Decision.**
+- **Four more material roles** follow the water slot in `MapSolidsMaterialRole`: `BrickWall` 9, `PlasterWall` 10, `CorrugatedSteel` 11, `RoofTiles` 12. Only the map-aware `MapSolidsMesh.Build(plan, mapId)` uses them; the map-agnostic `Build(plan)` is unchanged.
+- **Which building wears what** is `BuildingSurfaces` (Generation core, pure), a function of the site building and the map id:
+  - walls: houses, inns, offices and control rooms are plaster; town halls, warehouses, customs and pump houses are brick; shops alternate brick and plaster by a hash of the name; sheds and loading racks are sheet steel, or brick on Old Town; the church and gatehouses stay concrete;
+  - pitched roofs: clay tiles, or sheet steel on Oil Depot; flat parapet roofs are unchanged;
+  - a mirrored twin wears what its original wears, so both teams see the same street;
+  - the out-of-bounds row of town houses alternates plaster and brick under tiled roofs.
+- **Which boxes are walls.** A structural box at most 0.61 m thick whose centre lies in a building footprint takes the building's wall role, with its sills and lintels and the stepped gable ends; chimneys are brick. Floors, roof slabs, trim, footings and everything outside a footprint keep their roles. Dressed walls keep the footing band, the top trim and the end protections of ADR-103 but drop the concrete expansion joints.
+- **Texture direction.** The box generator lays X-facing sides with U up, which would turn brick courses and steel ribs on their side. `BuildingSurfaces.UprightBox` swaps the UVs of those two faces and rebuilds their tangents, and `RoofSlab` runs U along the ridge and V from eave to ridge on both slopes. Vertex positions are unchanged (tested). `PrimitiveGeometry` itself is locked and untouched.
+- **No package field, no lock.** Roles are submesh slots of the solids mesh the package already carries; collision, navigation, the plan, `visual-features.json`, the content schemas and the locks are unchanged. Packages must be recompiled to carry the new slots.
+- **Materials.** `ProductSurfaceMaterial.ArchitecturalAccents` returns four more materials after the water. With the map shader they are the licensed sets, tinted onto a fixed linear target (`BuildingTargets`: brick .25/.17/.11, plaster .55/.52/.45, steel .33/.37/.38, tiles .30/.11/.065), because these roles have no packaged plane to take a palette from. Without it (menu map cards, tools and tests on procedural planes) they are tints of the packaged concrete and metal.
+- **Catalog.** `env-art.json` gains the roles `brick`, `plaster`, `steel` and `rooftile`, and an optional `tileMetersV` per surface: Bricks097 and PaintedPlaster017 are 1024 × 512 px, so they repeat over 2.1 × 1.05 m and 3.0 × 1.5 m. The sheet steel repeats every 2.0 m and the tiles every 2.9 m (ambientCG's stated size).
+- **Import.** `EnvironmentArtPostprocessor` packs full white occlusion for a set without an occlusion file (PaintedPlaster017); sets that have one import as before.
+- **Sets** (pack `ambientcg`, CC0-1.0, pinned in `Tools/art-sources.json`, each from its `<Id>_1K-JPG.zip`, bytes unchanged): Bricks097, PaintedPlaster017, CorrugatedSteel007A, RoofingTiles012A. Kept: colour, OpenGL normal, roughness, and occlusion and metalness where the set has them.
+
+**Tests.** Pure `BuildingSurfacesTests` (roles per map, none in the map-agnostic build, vertex positions unchanged, twins match, Old Town mix, wall and roof UV direction and tangents). EditMode `EnvironmentArtTests` (the four slots use their sets at their own tiling and reach their targets; catalog loads every role).
+
+**Consequences.**
+- Buildings read as brick, plaster or sheet-steel structures with tiled or sheet roofs; concrete remains on floors, perimeter walls, the church and the gatehouses.
+- Four more texture sets load with every map: about 5.5 MB of BC7/BC5 each at 1024 px (half that for the two 1024 × 512 sets), and up to four more materials on the solids. Not measured in a player build.
+- Bullet-impact effects still treat all building walls as non-metal, including sheet-steel sheds.
+- One tint per set: all brick buildings share a colour, as do all plaster ones.
+- Pending: owner review in play; texture memory and frame cost at Low in a player build.
+
+Rollback: pass `null` as the map id to `SiteDressing.Append` and remove the `BuildingSurfaces` block in `MapSolidsMesh.Build`; the slots, catalog roles and sets can stay unused or be removed with `Tools/Update-ArtSources.ps1`. No lock is involved.
+
+Regression tests: `BuildingSurfacesTests`, `EnvironmentArtTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-157-building-surfaces--2026-12-04).

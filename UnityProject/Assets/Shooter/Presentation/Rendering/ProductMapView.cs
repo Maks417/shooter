@@ -280,7 +280,7 @@ namespace Shooter.Presentation.Rendering
                 yield return 0;
                 cover = Surface("cover", visuals, MapVisualClosure.MapMaterialPaths[1], "Numeric cover",
                     ProductSurfaceResponse.CoverMetal, surfaceRepeats);
-                architecturalAccents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, cover, value => owned.Add(value));
+                architecturalAccents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, cover, value => owned.Add(value), UseLicensedSurfaces ? mapShader : null);
                 yield return 0;
                 ground = Surface("ground", visuals, MapVisualClosure.MapMaterialPaths[2], "Numeric soil ground",
                     ProductSurfaceResponse.Soil, surfaceRepeats);

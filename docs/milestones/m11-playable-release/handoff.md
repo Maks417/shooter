@@ -2,6 +2,37 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-157 building surfaces — 2026-12-04
+
+The owner asked for building surfaces after the map props. Recorded in [ADR-157](../../decisions.md#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings).
+
+**Art in:** four ambientCG CC0 sets (owner approved the downloads): Bricks097, PaintedPlaster017, CorrugatedSteel007A, RoofingTiles012A, 1K JPG, bytes unchanged, added to the `ambientcg` pack. `art-sources.json` now lists 127 files in 27 packs.
+
+**Changed:** building walls and pitched roofs no longer share one concrete and one painted metal.
+
+| Map | Brick walls | Plaster walls | Sheet-steel walls | Pitched roofs |
+|---|---|---|---|---|
+| Old Town (`training-compound`) | Town Hall, Stable, Granary, Tailor, Market Hall | Cottage, Inn, Smithy, Bakery, Apothecary, Newsagent | none | clay tiles |
+| Harbour (`depot-yard`) | Transit Shed, Ice Plant, Customs House | Chandlery, Harbour Office, Pilot House | Net Loft, Fish Market | clay tiles |
+| Oil Depot (`oil-depot`) | Drum Store, Pump House, Manifold House | Lab, Control Room | Rack House, Foam Store, Switch House, Meter House | sheet steel |
+
+Shops take brick or plaster by a hash of their name. The chapel, floors, flat roofs, perimeter walls, footings and trim keep their surfaces. Collision, navigation, the plan, the content schemas and the locks are unchanged; no lock was refrozen.
+
+**Draw calls of the solids** (editor log `SHOOTER_MAP_CAPTURE_DRAWS`, overview shot, Low / High): Old Town 9 / 32, Harbour 11 / 36, Oil Depot 10 / 38. No before figure was kept, so the increase is not stated.
+
+**Checks on this source** (uncommitted tree on `601aa6d`; diagnostic, not acceptance):
+- Pure `Test-All.ps1` PASS (`m0-foundation/601aa6d…/test-all-20261204T123111781Z-8788e15a`), with the new `BuildingSurfacesTests`.
+- Unity EditMode 176/176 (`tests-editmode-20261204T124425957Z-41661d16`), with the new building-surface test, and PlayMode 39/39 (`tests-playmode-20261204T124137969Z-031a5449`). A first EditMode run failed one test that counted Harbour's solids materials (7 expected, now 11); the test was updated.
+- `Capture-Maps.ps1` PASS (`capture-maps-20261204T122842521Z-e78e486a`), six views of each map at Low and High. Kept in `Artifacts/visual-design/adr-157-building-surfaces` (overview, team-1 and west views at High, overviews at Low). Reviewed by the agent: brick courses run level on all four sides, steel ribs run upright on walls and from eave to ridge on roofs, tile rows follow the ridge, and all four sets draw at Low and High.
+- `Test-SourceProvenance.ps1` PASS (1,796 entries).
+
+**Pending / NotClaimed:**
+- owner review in play: the colours, the brick and plaster mix on Old Town, plaster walls in shade (they read as plain grey from the team-1 spawn view);
+- texture memory and frame cost of four more sets in a player build, above all at Low; not in an installer;
+- which way the tile overlap faces was reasoned from the normal map, not seen at capture distance.
+
+**Not done:** flat roofs, floors, perimeter walls and the chapel are unchanged; bullet impacts on sheet-steel walls still use the non-metal effect; windows and doors are still openings without frames or glass.
+
 ## ADR-156 licensed map props and vehicles — 2026-12-04
 
 The owner asked to start on map art, props first, under the unchanged CC0/CC-BY rule. Recorded in [ADR-156](../../decisions.md#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers).
@@ -24,7 +55,7 @@ The owner asked to start on map art, props first, under the unchanged CC0/CC-BY 
 - `Capture-Maps.ps1` PASS (`capture-maps-20261204T114918299Z-a69a2a42`): a close view of each model on each map at Low and High. Kept in `Artifacts/visual-design/adr-156-map-props` (High prop views of all maps, Low prop views of Harbour, High overview and team-1 views). Reviewed by the agent: every model draws in place with its textures; the cover slab no longer covers replaced boxes.
 - `Test-SourceProvenance.ps1` PASS (1,744 entries); `art-sources.json` lists 110 files in 26 packs.
 
-**Tanker amendment, checked on the uncommitted tree on `a192b98`** (diagnostic, not acceptance): pure `Test-All.ps1` PASS (`m0-foundation/a192b98…/test-all-20261204T120055480Z-b49cc556`), EditMode 175/175 (`tests-editmode-20261204T120409711Z-b82c9964`), PlayMode 39/39 (`tests-playmode-20261204T121158476Z-c06ad034`), `Capture-Maps.ps1` PASS (`capture-maps-20261204T115902838Z-16282989`; tanker views at Low and High kept in `Artifacts/visual-design/adr-156-map-props`), `Test-SourceProvenance.ps1` PASS; `art-sources.json` lists 111 files in 27 packs. The first-pass run ids above are for the tree without the tanker.
+**Tanker amendment, checked on the uncommitted tree on `a192b98`** (diagnostic, not acceptance): pure `Test-All.ps1` PASS (`m0-foundation/a192b98…/test-all-20261204T120055480Z-b49cc556`), EditMode 175/175 (`tests-editmode-20261204T120409711Z-b82c9964`), PlayMode 39/39 (`tests-playmode-20261204T121158476Z-c06ad034`), `Capture-Maps.ps1` PASS (`capture-maps-20261204T115902838Z-16282989`; tanker views at Low and High kept in `Artifacts/visual-design/adr-156-map-props`), `Test-SourceProvenance.ps1` PASS; `art-sources.json` lists 111 files in 27 packs. The first-pass run ids above are for the tree without the tanker. The wrapper has since pruned the `a192b98…` run folders; the tanker captures remain in `Artifacts/visual-design/adr-156-map-props`.
 
 **Pending / NotClaimed:**
 - owner review of every model in play (the squeezed trailer on Old Town, the half-width barrier, the container's open door);

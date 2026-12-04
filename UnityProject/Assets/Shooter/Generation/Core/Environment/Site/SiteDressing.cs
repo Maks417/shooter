@@ -17,7 +17,13 @@ namespace Shooter.Generation.Environment
         private static readonly Quat YUp = new Quat(-S, 0f, 0f, S);
         private const float RoofPitch = 0.52f; // radians, ~30 degrees
 
-        public static void Append(MeshAssembly mesh, CompoundPlan plan)
+        public static void Append(MeshAssembly mesh, CompoundPlan plan) => Append(mesh, plan, null);
+
+        /// <summary>
+        /// ADR-157: with a map id, pitched roofs, gable ends and chimneys take the building's <see cref="BuildingSurfaces"/>
+        /// roles; without one they keep the oxide-paint roof and concrete gables.
+        /// </summary>
+        public static void Append(MeshAssembly mesh, CompoundPlan plan, string? mapId)
         {
             if (mesh == null) throw new ArgumentNullException(nameof(mesh));
             if (plan == null) throw new ArgumentNullException(nameof(plan));
@@ -27,14 +33,17 @@ namespace Shooter.Generation.Environment
             for (int i = 0; i < site.Buildings.Count; i++)
             {
                 var b = site.Buildings[i];
-                if (Pitched(b.Kind)) AddGableRoof(mesh, b.Footprint, b.Height, b.Kind == SiteBuildingKind.Church ? 0.65f : RoofPitch);
+                if (Pitched(b.Kind))
+                    AddGableRoof(mesh, b.Footprint, b.Height, b.Kind == SiteBuildingKind.Church ? 0.65f : RoofPitch,
+                        mapId == null ? (MapSolidsMaterialRole?)null : BuildingSurfaces.RoofRole(b, mapId),
+                        mapId == null ? MapSolidsMaterialRole.StructureConcrete : BuildingSurfaces.WallRole(b, mapId));
                 else AddParapetRoof(mesh, b.Footprint, b.Height, i);
                 if (b.Kind == SiteBuildingKind.Church) AddChurchTower(mesh, b);
             }
-            AddBackdrop(mesh, arena, site.South, ArenaSide.South);
-            AddBackdrop(mesh, arena, site.North, ArenaSide.North);
-            AddBackdrop(mesh, arena, site.East, ArenaSide.East);
-            AddBackdrop(mesh, arena, site.West, ArenaSide.West);
+            AddBackdrop(mesh, arena, site.South, ArenaSide.South, mapId);
+            AddBackdrop(mesh, arena, site.North, ArenaSide.North, mapId);
+            AddBackdrop(mesh, arena, site.East, ArenaSide.East, mapId);
+            AddBackdrop(mesh, arena, site.West, ArenaSide.West, mapId);
         }
 
         private static bool Pitched(SiteBuildingKind kind)
@@ -46,8 +55,11 @@ namespace Shooter.Generation.Environment
             => mesh.Add(PrimitiveGeometry.Box(size), c, Quat.Identity, (ushort)role);
 
         /// <summary>Two pitched slabs over the long axis plus crow-stepped gable ends, eaves resting on the flat roof slab.</summary>
-        private static void AddGableRoof(MeshAssembly mesh, SiteRect r, float wallHeight, float pitch)
+        private static void AddGableRoof(MeshAssembly mesh, SiteRect r, float wallHeight, float pitch,
+            MapSolidsMaterialRole? roof, MapSolidsMaterialRole wall)
         {
+            void Upright(Float3 c, Float3 size, MapSolidsMaterialRole role)
+                => mesh.Add(role == MapSolidsMaterialRole.StructureConcrete ? PrimitiveGeometry.Box(size) : BuildingSurfaces.UprightBox(size), c, Quat.Identity, (ushort)role);
             bool alongX = r.SizeX >= r.SizeZ;
             float length = (alongX ? r.SizeX : r.SizeZ) + 0.6f;
             float half = (alongX ? r.SizeZ : r.SizeX) * 0.5f + 0.3f;
@@ -66,7 +78,9 @@ namespace Shooter.Generation.Environment
                     ? new Float3(r.CenterX, eave + rise * 0.5f, r.CenterZ + across)
                     : new Float3(r.CenterX + across, eave + rise * 0.5f, r.CenterZ);
                 var size = alongX ? new Float3(length, 0.16f, slope) : new Float3(slope, 0.16f, length);
-                mesh.Add(PrimitiveGeometry.Box(size), c, q, (ushort)MapSolidsMaterialRole.OxidePaint);
+                // ADR-157: tiles and sheet ribs run from ridge to eave on both slopes.
+                if (roof is MapSolidsMaterialRole role) mesh.Add(BuildingSurfaces.RoofSlab(size, alongX, side > 0), c, q, (ushort)role);
+                else mesh.Add(PrimitiveGeometry.Box(size), c, q, (ushort)MapSolidsMaterialRole.OxidePaint);
             }
             // Crow-stepped gables fill the triangle under each end of the roof.
             const int steps = 4;
@@ -80,7 +94,7 @@ namespace Shooter.Generation.Environment
                     var c = alongX
                         ? new Float3(r.CenterX + end * e, (y0 + y1) * 0.5f, r.CenterZ)
                         : new Float3(r.CenterX, (y0 + y1) * 0.5f, r.CenterZ + end * e);
-                    Box(mesh, c, alongX ? new Float3(0.4f, y1 - y0, w) : new Float3(w, y1 - y0, 0.4f), MapSolidsMaterialRole.StructureConcrete);
+                    Upright(c, alongX ? new Float3(0.4f, y1 - y0, w) : new Float3(w, y1 - y0, 0.4f), wall);
                 }
             }
             // Ridge cap and one chimney.
@@ -89,7 +103,7 @@ namespace Shooter.Generation.Environment
             float cl = (alongX ? r.SizeX : r.SizeZ) * 0.25f;
             var chimney = alongX ? new Float3(r.CenterX + cl, eave + rise * 0.75f + 0.6f, r.CenterZ + half * 0.25f)
                                  : new Float3(r.CenterX + half * 0.25f, eave + rise * 0.75f + 0.6f, r.CenterZ + cl);
-            Box(mesh, chimney, new Float3(0.7f, rise * 0.5f + 1.2f, 0.7f), MapSolidsMaterialRole.StructureConcrete);
+            Upright(chimney, new Float3(0.7f, rise * 0.5f + 1.2f, 0.7f), roof.HasValue ? MapSolidsMaterialRole.BrickWall : MapSolidsMaterialRole.StructureConcrete);
         }
 
         /// <summary>Flat industrial roof: parapet band and a roof unit or two.</summary>
@@ -129,7 +143,7 @@ namespace Shooter.Generation.Environment
             a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
 
         /// <summary>Out-of-bounds scenery behind one perimeter side (outer wall face is 1 m beyond the playable edge).</summary>
-        private static void AddBackdrop(MeshAssembly mesh, ArenaLayout arena, SiteBoundaryKind kind, ArenaSide side)
+        private static void AddBackdrop(MeshAssembly mesh, ArenaLayout arena, SiteBoundaryKind kind, ArenaSide side, string? mapId)
         {
             float hx = arena.HalfExtentX, hz = arena.HalfExtentZ;
             bool alongX = side == ArenaSide.North || side == ArenaSide.South;
@@ -152,8 +166,16 @@ namespace Shooter.Generation.Environment
                         float c = t + w * 0.5f, d = sign * (edge + depth * 0.5f);
                         var rect = alongX ? new SiteRect(c - w * 0.5f, d - depth * 0.5f, c + w * 0.5f, d + depth * 0.5f)
                                           : new SiteRect(d - depth * 0.5f, c - w * 0.5f, d + depth * 0.5f, c + w * 0.5f);
-                        Box(mesh, new Float3(rect.CenterX, h * 0.5f, rect.CenterZ), new Float3(rect.SizeX, h, rect.SizeZ), MapSolidsMaterialRole.StructureConcrete);
-                        AddGableRoof(mesh, rect, h - 0.3f, RoofPitch);
+                        // ADR-157: the backdrop row alternates plaster and brick under tiled roofs.
+                        var wall = mapId == null ? MapSolidsMaterialRole.StructureConcrete
+                            : k % 2 == 0 ? MapSolidsMaterialRole.PlasterWall : MapSolidsMaterialRole.BrickWall;
+                        var body = new Float3(rect.SizeX, h, rect.SizeZ);
+                        mesh.Add(mapId == null ? PrimitiveGeometry.Box(body) : BuildingSurfaces.UprightBox(body),
+                            new Float3(rect.CenterX, h * 0.5f, rect.CenterZ), Quat.Identity, (ushort)wall);
+                        AddGableRoof(mesh, rect, h - 0.3f, RoofPitch,
+                            mapId == null ? (MapSolidsMaterialRole?)null
+                                : string.Equals(mapId, OilDepotDressing.MapId, StringComparison.Ordinal) ? MapSolidsMaterialRole.CorrugatedSteel : MapSolidsMaterialRole.RoofTiles,
+                            wall);
                         t += w;
                     }
                     break;

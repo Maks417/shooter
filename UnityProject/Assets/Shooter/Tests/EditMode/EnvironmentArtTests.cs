@@ -30,6 +30,43 @@ namespace Shooter.Tests
             }
         }
 
+        [Test]
+        public void BuildingSurfacesAreLicensedSetsOnSlotsNineToTwelve()
+        {
+            // ADR-157: brick, plaster, sheet steel and roof tiles follow the water slot, each on its own pinned set.
+            var catalog = EnvironmentArtCatalog.Load();
+            var shader = Shader.Find("Shooter/MapSurface");
+            var owned = new System.Collections.Generic.List<Object>();
+            try
+            {
+                var metal = ProductSurfaceMaterial.CreateLicensed(shader, catalog.Surfaces["cover"], "metal", ProductSurfaceResponse.CoverMetal,
+                    new Color(.3f, .3f, .3f), owned.Add);
+                var concrete = ProductSurfaceMaterial.CreateLicensed(shader, catalog.Surfaces["concrete"], "concrete", ProductSurfaceResponse.Concrete,
+                    new Color(.3f, .3f, .3f), owned.Add);
+                var accents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add, shader);
+                var plain = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add);
+                string[] roles = { "brick", "plaster", "steel", "rooftile" };
+                int first = (int)Shooter.Generation.Environment.MapSolidsMaterialRole.BrickWall - (int)Shooter.Generation.Environment.MapSolidsMaterialRole.DepotBlue;
+                Assert.That(accents.Length, Is.EqualTo(first + roles.Length));
+                for (int i = 0; i < roles.Length; i++)
+                {
+                    var set = catalog.Surfaces[roles[i]];
+                    var m = accents[first + i];
+                    Assert.That(m.GetTexture("_BaseMap"), Is.SameAs(set.Color), roles[i]);
+                    Assert.That(m.GetTextureScale("_BaseMap").x, Is.EqualTo(1f / set.TileMeters).Within(1e-5f), roles[i]);
+                    Assert.That(m.GetTextureScale("_BaseMap").y, Is.EqualTo(1f / set.TileMetersV).Within(1e-5f), roles[i]);
+                    // The set's width-to-height ratio is the ratio of the metres it covers, so bricks stay in proportion.
+                    Assert.That(set.TileMeters / set.TileMetersV, Is.EqualTo((float)set.Color.width / set.Color.height).Within(1e-3f), roles[i]);
+                    Color tint = m.GetColor("_BaseColor").linear, target = ProductSurfaceMaterial.BuildingTargets[i];
+                    Assert.That(set.MeanLinear.r * tint.r, Is.EqualTo(target.r).Within(.03f), roles[i] + " red");
+                    Assert.That(set.MeanLinear.g * tint.g, Is.EqualTo(target.g).Within(.03f), roles[i] + " green");
+                    Assert.That(set.MeanLinear.b * tint.b, Is.EqualTo(target.b).Within(.03f), roles[i] + " blue");
+                    Assert.That(plain[first + i].GetTexture("_BaseMap"), Is.Not.SameAs(set.Color), "without a shader the slot is a tint of the packaged plane");
+                }
+            }
+            finally { foreach (var o in owned) Object.DestroyImmediate(o); }
+        }
+
         // EnvironmentArtPostprocessor.SkyFaceSize (the editor assembly is not referenced by the tests).
         private static int EnvironmentArtPostprocessorFaceSize() => 512;
 
@@ -108,8 +145,8 @@ namespace Shooter.Tests
                     new Color(.3f, .3f, .3f), owned.Add);
                 var accents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add);
                 var sources = new[] { metal, metal, concrete, metal, metal };
-                Assert.That(accents.Length, Is.EqualTo(ProductSurfaceMaterial.AccentTargets.Length + 1));
-                Assert.That(accents[accents.Length - 1].shader.name, Is.EqualTo("Shooter/Water"), "ADR-141: slot 8 is the harbour water");
+                Assert.That(accents.Length, Is.EqualTo(ProductSurfaceMaterial.AccentTargets.Length + 1 + ProductSurfaceMaterial.BuildingTargets.Length));
+                Assert.That(accents[ProductSurfaceMaterial.AccentTargets.Length].shader.name, Is.EqualTo("Shooter/Water"), "ADR-141: slot 8 is the harbour water");
                 for (int i = 0; i < ProductSurfaceMaterial.AccentTargets.Length; i++)
                 {
                     Color mean = ProductSurfaceMaterial.MeanAlbedo(sources[i]);

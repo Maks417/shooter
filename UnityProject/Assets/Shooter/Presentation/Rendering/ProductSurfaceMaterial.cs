@@ -17,7 +17,7 @@ namespace Shooter.Presentation.Rendering
         /// and olive). ADR-141: the array continues the solids material slots from DepotBlue (3), so index 5 is the harbour
         /// water (slot 8), which is its own shader rather than a tint.
         /// </summary>
-        public static Material[] ArchitecturalAccents(Material concrete, Material metal, Action<UnityEngine.Object> own)
+        public static Material[] ArchitecturalAccents(Material concrete, Material metal, Action<UnityEngine.Object> own, Shader? licensedShader = null)
         {
             Material Variant(Material source, string name, Color target)
             {
@@ -34,8 +34,22 @@ namespace Shooter.Presentation.Rendering
                 Variant(concrete, "Concrete footing and joints", AccentTargets[2]),
                 Variant(metal, "Weathered tank enamel", AccentTargets[3]),
                 Variant(metal, "Safety yellow paint", AccentTargets[4]),
-                Water(own)
+                Water(own),
+                Building("brick", "Brick wall", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[0]),
+                Building("plaster", "Painted plaster wall", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[1]),
+                Building("steel", "Corrugated sheet steel", metal, ProductSurfaceResponse.CoverMetal, BuildingTargets[2]),
+                Building("rooftile", "Clay roof tiles", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[3])
             };
+            // ADR-157: slots 9-12. With a shader, the licensed photo set tinted onto its target; without one (map
+            // cards, tools, tests on procedural planes) a tint of the packaged concrete or metal.
+            Material Building(string role, string name, Material fallback, ProductSurfaceResponse response, Color target)
+            {
+                if (licensedShader == null) return Variant(fallback, name, target);
+                var catalog = EnvironmentArtCatalog.Load();
+                Color white = response.BaseColor.linear;
+                var palette = new Color(target.r / Mathf.Max(white.r, .02f), target.g / Mathf.Max(white.g, .02f), target.b / Mathf.Max(white.b, .02f), 1f);
+                return CreateLicensed(licensedShader, catalog.Surfaces[role], name, response, palette, own);
+            }
         }
 
         /// <summary>
@@ -55,6 +69,12 @@ namespace Shooter.Presentation.Rendering
         {
             new Color(.10f, .22f, .34f), new Color(.30f, .10f, .05f), new Color(.28f, .27f, .25f),
             new Color(.70f, .70f, .66f), new Color(.62f, .42f, .04f)
+        };
+
+        /// <summary>ADR-157 rendered linear albedo targets for slots 9-12: brick, painted plaster, sheet steel, clay tiles.</summary>
+        public static readonly Color[] BuildingTargets =
+        {
+            new Color(.25f, .17f, .11f), new Color(.55f, .52f, .45f), new Color(.33f, .37f, .38f), new Color(.30f, .11f, .065f)
         };
 
         /// <summary>Tint that maps a plane's mean linear albedo onto <paramref name="target"/>, clamped to the validated 0..8 range.</summary>
@@ -253,9 +273,9 @@ namespace Shooter.Presentation.Rendering
             own(material);
             material.SetColor("_BaseColor", LicensedTint(set.MeanLinear, paletteMeanLinear, response.BaseColor));
             meanAlbedo.AddOrUpdate(material, new System.Runtime.CompilerServices.StrongBox<Color>(set.MeanLinear));
-            float repeats = 1f / set.TileMeters;
             material.SetTexture("_BaseMap", set.Color);
-            material.SetTextureScale("_BaseMap", new Vector2(repeats, repeats));
+            // ADR-157: a 2:1 set repeats over its own width and height.
+            material.SetTextureScale("_BaseMap", new Vector2(1f / set.TileMeters, 1f / set.TileMetersV));
             material.SetTexture("_BumpMap", set.Normal);
             material.SetFloat("_BumpScale", response.BumpScale);
             material.EnableKeyword("_NORMALMAP");

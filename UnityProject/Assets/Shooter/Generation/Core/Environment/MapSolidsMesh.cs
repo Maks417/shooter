@@ -22,7 +22,15 @@ namespace Shooter.Generation.Environment
         /// <summary>Oil-depot safety-yellow rails, ladders and gantry steel.</summary>
         SafetyYellow = 7,
         /// <summary>ADR-141: open water beyond a quay (Harbour); drawn with the Shooter/Water shader.</summary>
-        Water = 8
+        Water = 8,
+        /// <summary>ADR-157: brick building walls (<see cref="BuildingSurfaces"/>).</summary>
+        BrickWall = 9,
+        /// <summary>ADR-157: painted-plaster building walls.</summary>
+        PlasterWall = 10,
+        /// <summary>ADR-157: corrugated sheet steel on industrial sheds and oil-depot roofs.</summary>
+        CorrugatedSteel = 11,
+        /// <summary>ADR-157: clay roof tiles on pitched roofs.</summary>
+        RoofTiles = 12
     }
 
     /// <summary>Builds the combined map-solids mesh with metric UVs and role submeshes.</summary>
@@ -115,6 +123,8 @@ namespace Shooter.Generation.Environment
 
             var coverIds = CoverStableIds(plan);
             var assembly = new MeshAssembly();
+            // ADR-157: the map-aware build dresses site-building walls and roofs in their own surfaces.
+            SiteLayout? site = mapId != null ? plan.Site : null;
             for (int i = 0; i < plan.CollisionBoxes.Count; i++)
             {
                 CollisionBox box = plan.CollisionBoxes[i];
@@ -123,18 +133,25 @@ namespace Shooter.Generation.Environment
                 // ADR-156: licensed props (crates, bags, barrels, barriers, containers) are drawn by presentation instead.
                 if (mapId != null && CoverPropDressing.Replaces(box)) continue;
                 ushort slot = Classify(box, coverIds);
+                bool dressedWall = false;
+                if (site != null && slot == (ushort)MapSolidsMaterialRole.StructureConcrete && BuildingSurfaces.IsWall(box)
+                    && BuildingSurfaces.BuildingAt(site, box) is SiteBuilding building)
+                {
+                    slot = (ushort)BuildingSurfaces.WallRole(building, mapId!);
+                    dressedWall = slot != (ushort)MapSolidsMaterialRole.StructureConcrete;
+                }
                 // Small physical edge radii catch directional light instead of a razor-sharp blockout edge.
                 float minimum = Math.Min(box.Size.X, Math.Min(box.Size.Y, box.Size.Z));
                 float bevel = box.Gameplay && minimum >= .3f ? .015f : 0f;
-                var local = PrimitiveGeometry.Box(box.Size, bevel, 1);
+                var local = dressedWall ? BuildingSurfaces.UprightBox(box.Size, bevel) : PrimitiveGeometry.Box(box.Size, bevel, 1);
                 assembly.Add(local, box.Center, Quat.Identity, slot);
                 if (IsCargoContainer(box)) AddCargoDetails(assembly, box);
                 else if (box.Gameplay && box.Size.Y >= 2.35f &&
                     Math.Min(box.Size.X, box.Size.Z) <= 2.01f && Math.Max(box.Size.X, box.Size.Z) >= 3f)
-                    AddWallDetails(assembly, box);
+                    AddWallDetails(assembly, box, joints: !dressedWall);
             }
             ArenaFeatureDressing.Append(assembly, plan.Features, licensedVehicles: mapId != null);
-            if (plan.Site != null) SiteDressing.Append(assembly, plan);
+            if (plan.Site != null) SiteDressing.Append(assembly, plan, mapId);
             if (oil) OilDepotDressing.Append(assembly, plan);
             if (assembly.VertexCount > MaxVisualVertices)
                 throw new InvalidOperationException("Architectural mesh exceeds the reviewed visual vertex budget.");
@@ -144,7 +161,7 @@ namespace Shooter.Generation.Environment
         private static void Box(MeshAssembly mesh, Float3 center, Float3 size, MapSolidsMaterialRole role)
             => mesh.Add(PrimitiveGeometry.Box(size), center, Quat.Identity, (ushort)role);
 
-        private static void AddWallDetails(MeshAssembly mesh, CollisionBox box)
+        private static void AddWallDetails(MeshAssembly mesh, CollisionBox box, bool joints = true)
         {
             bool alongX = box.Size.X >= box.Size.Z;
             float length = alongX ? box.Size.X : box.Size.Z;
@@ -165,7 +182,8 @@ namespace Shooter.Generation.Environment
             Box(mesh, At(0, foot + box.Size.Y + sep - trimHeight * .5f), Dimensions(length + 4f * sep, trimHeight, thickness + .05f), MapSolidsMaterialRole.Trim);
             int panels = Math.Max(1, (int)Math.Ceiling(length / 3.2f));
             float jointBottom = foot + .44f, jointTop = foot + box.Size.Y - .13f;
-            for (int i = 1; i < panels && jointTop > jointBottom + .1f; i++)
+            // ADR-157: brick, plaster and sheet-steel walls have no concrete panel joints.
+            for (int i = 1; joints && i < panels && jointTop > jointBottom + .1f; i++)
             {
                 float run = -length * .5f + length * i / panels;
                 // Narrow expansion joints run between band and trim so they never share a plane with either.

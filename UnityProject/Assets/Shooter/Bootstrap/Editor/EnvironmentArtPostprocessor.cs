@@ -104,9 +104,11 @@ namespace Shooter.Build
             string prefix = path.Substring(0, path.Length - "Roughness.jpg".Length);
             string occlusionPath = prefix + "AmbientOcclusion.jpg", metalnessPath = prefix + "Metalness.jpg";
             context.DependsOnSourceAsset(occlusionPath);
+            // ADR-157: a set without an occlusion file (PaintedPlaster017) packs full white occlusion.
+            bool occluded = File.Exists(occlusionPath);
             bool metal = File.Exists(metalnessPath);
             if (metal) context.DependsOnSourceAsset(metalnessPath);
-            PackMask(texture, ReadGrey(occlusionPath, texture.width, texture.height),
+            PackMask(texture, occluded ? ReadGrey(occlusionPath, texture.width, texture.height) : White(texture.width * texture.height),
                 metal ? ReadGrey(metalnessPath, texture.width, texture.height) : null);
         }
 
@@ -140,6 +142,13 @@ namespace Shooter.Build
                 roughness.SetPixels32(next, mip);
                 level = next; width = w; height = h;
             }
+        }
+
+        private static byte[] White(int count)
+        {
+            var bytes = new byte[count];
+            for (int i = 0; i < count; i++) bytes[i] = 255;
+            return bytes;
         }
 
         /// <summary>Green channel of a pinned greyscale JPG, decoded from disk (the import of that file is a placeholder).</summary>
