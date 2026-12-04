@@ -73,6 +73,7 @@ public sealed class MapPackageTests : IDisposable
         Assert.Equal(NavBakePublication.SoftwarePendingProvenance, package.NavBakeProvenance);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void ColdWarmForcedPublicationReproduceIdenticalBytes()
     {
@@ -137,6 +138,7 @@ public sealed class MapPackageTests : IDisposable
         }
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void PublishWritesReleaseCatalogAndLoadIsDataOnly()
     {
@@ -163,6 +165,7 @@ public sealed class MapPackageTests : IDisposable
         Assert.Equal(corrupt, File.ReadAllBytes(catalogPath));
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void CompileSeedRoundTripsThroughPersistedCatalogBytes()
     {

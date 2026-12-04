@@ -99,6 +99,7 @@ public sealed class IconAtlasTests
         Assert.True(cut.Distance(500, 300) < 0);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void Weapon_silhouettes_follow_the_mesh_proportions()
     {
@@ -137,6 +138,7 @@ public sealed class IconAtlasTests
             Assert.True(atlas.TryGet(name, out _), name);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void Atlas_is_deterministic_and_matches_the_golden()
     {

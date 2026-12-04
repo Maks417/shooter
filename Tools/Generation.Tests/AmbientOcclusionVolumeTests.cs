@@ -59,6 +59,7 @@ public sealed class AmbientOcclusionVolumeTests
         Assert.Throws<FormatException>(() => MapAmbientOcclusionVolume.FromAtlas(new MaterialData(1, 1, "rgba8-linear", new[] { new byte[4] })));
     }
 
+    [Trait("Speed", "Slow")]
     [Theory]
     [InlineData("training-compound")]
     [InlineData("depot-yard")]

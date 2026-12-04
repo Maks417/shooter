@@ -12,6 +12,7 @@ namespace Shooter.Generation.Tests
 {
     public sealed class B02B03ManifestTests
     {
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Freeze_B02_B03_route_and_content_hashes_for_canonical_seed()
         {

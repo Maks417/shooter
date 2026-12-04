@@ -101,6 +101,7 @@ public sealed class ContentStoreTests
         result.Lease!.Dispose(); Assert.Equal(0, store.ResidentBytes); Assert.Equal(0, store.PendingWaiters);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public async Task AbandonedLoadRetiresAndCanBeRequestedAgain()
     {

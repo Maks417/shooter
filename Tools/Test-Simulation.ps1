@@ -4,6 +4,11 @@ param(
     # Set by Tools/Test-All.ps1 after its single locked restore (with the NuGet advisory check) and solution build:
     # skip this wrapper's own restore and build and test the prebuilt binaries.
     [switch]$NoBuild,
+    # Set by Tools/Test-All.ps1, which runs the lock verifiers once for all suites: skip this wrapper's own lock
+    # checks and source-tree hash.
+    [switch]$SkipIdentityChecks,
+    # Inner-loop run: leaves out tests tagged [Trait("Speed", "Slow")]. Not a gate; the report records quick = true.
+    [switch]$Quick,
     [ValidateRange(30, 3600)][int]$TimeoutSeconds = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +18,9 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine source commit.' }
 $runId = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$reportDirectory = Join-Path $repoRoot "Artifacts/m2-combat-harness/$sourceCommit/test-simulation-$runId"
+# Quick runs get their own prefix so they never prune a full run's evidence.
+$runPrefix = if ($Quick) { 'test-simulation-quick' } else { 'test-simulation' }
+$reportDirectory = Join-Path $repoRoot "Artifacts/m2-combat-harness/$sourceCommit/$runPrefix-$runId"
 $null = New-Item -ItemType Directory -Path $reportDirectory
 $dotnet = (Get-Command dotnet -ErrorAction Stop).Source
 $projectPath = Join-Path $repoRoot 'Tools/Simulation.Tests/Shooter.Simulation.Tests.csproj'
@@ -40,8 +47,10 @@ function Invoke-CheckedProcess([string]$Name, [string[]]$ProcessArguments) {
 }
 try {
     Write-Host "M2 simulation report: $reportDirectory"
-    & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+    if (!$SkipIdentityChecks) {
+        & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+    }
     $report.dotnetSdk = (Invoke-CheckedProcess 'sdk' @('--version')).Trim()
     $expectedSdk = (Get-Content -LiteralPath (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json).sdk.version
     if ($report.dotnetSdk -ne $expectedSdk) { throw "Expected SDK $expectedSdk; got $($report.dotnetSdk)" }
@@ -51,8 +60,9 @@ try {
         $null = Invoke-CheckedProcess 'restore' $restoreArguments
         if (!$Offline) { $report.nugetAdvisoryCheck = 'CompletedDuringRestore: all dependency levels' }
     }
+    $quickFilter = if ($Quick) { $report['quick'] = $true; @('--filter', 'Speed!=Slow') } else { @() }
     $buildMode = if ($NoBuild) { @('--no-build') } else { @() }
-    $null = Invoke-CheckedProcess 'tests' (@('test', $projectPath, '--no-restore', '--configuration', 'Release', '--logger', 'trx;LogFileName=simulation.trx', '--results-directory', $reportDirectory) + $buildMode)
+    $null = Invoke-CheckedProcess 'tests' (@('test', $projectPath, '--no-restore', '--configuration', 'Release', '--logger', 'trx;LogFileName=simulation.trx', '--results-directory', $reportDirectory) + $buildMode + $quickFilter)
     $trxPath = Join-Path $reportDirectory 'simulation.trx'
     $summary = Get-StrictTrxSummary -Path $trxPath -SuiteName 'Simulation'
     $report.testCount = $summary.Total
@@ -66,5 +76,5 @@ finally {
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $reportDirectory 'run.json') -Encoding utf8NoBOM
 }
 if ($report.result -ne 'PASS') { exit 1 }
-Complete-ShooterReportRun $reportDirectory 'test-simulation'
+Complete-ShooterReportRun $reportDirectory $runPrefix
 Write-Host "PASS: $($report.testCount) M2 simulation tests. Evidence: $reportDirectory"

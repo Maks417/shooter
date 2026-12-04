@@ -27,7 +27,7 @@ python docs/verify_docs.py
 python Tools/verify_contract_lock.py
 ```
 
-`Test-All` does the locked restore (with the NuGet advisory check) and the Release build once for the whole solution, then starts each suite with `-NoBuild`; each suite still checks its own locks and writes its own evidence, and `test-all-<run>/run.json` lists them with their durations (about 170 s in total on the dev laptop, bounded by Test-Generation). The single suites still restore and build on their own when run directly.
+`Test-All` does the locked restore (with the NuGet advisory check) and the Release build once for the whole solution, then starts each suite with `-NoBuild`; the frozen locks are checked once up front, each suite writes its own evidence, and `test-all-<run>/run.json` lists them with their durations (about 170 s in total on the dev laptop, bounded by Test-Generation). The single suites still restore, build and check their locks on their own when run directly. `Test-All -Quick` leaves out the Generation and Simulation tests tagged `[Trait("Speed", "Slow")]` for inner-loop work; it writes `test-all-quick-<run>` evidence and is not a gate.
 
 `-Offline` restores from the local NuGet cache only and records the advisory lookup as PendingNetwork. For iteration you can run a single `dotnet test ... --filter`. That skips the lock guard and produces no evidence report.
 
@@ -81,7 +81,7 @@ Every Unity wrapper re-runs the curation check. After one full hash verification
 ./Tools/Deliver.ps1 -ForceContent [-ReleaseVersion <n.n.n> -PreviousInstallerReport <installer-report.json>]
 ```
 
-`Deliver.ps1` needs a clean tree and runs the steps below with no manual run-folder copying. It writes `deliver.json` with each step's arguments, exit code and duration under `Artifacts/m11-playable-release/<commit>/deliver-<run>/`. Without `-ReleaseVersion` it stops after Package-Release. The individual steps:
+`Deliver.ps1` needs a clean tree, runs `Test-All` first (`-SkipTests` omits it) and then the steps below with no manual run-folder copying. `Compile-GameContent` no longer re-runs Generation tests. After the installer is built, `./Tools/Set-ReleaseVersion.ps1 -Version <n.n.n>` points the README and site links, size and SHA-256 at it. It writes `deliver.json` with each step's arguments, exit code and duration under `Artifacts/m11-playable-release/<commit>/deliver-<run>/`. Without `-ReleaseVersion` it stops after Package-Release. The individual steps:
 
 ```powershell
 ./Tools/Compile-GameContent.ps1 -Native -Force [-AndBuildClient]

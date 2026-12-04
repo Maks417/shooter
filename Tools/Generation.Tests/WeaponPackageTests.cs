@@ -105,6 +105,7 @@ public sealed class WeaponPackageTests : IDisposable
         Assert.Equal(weapons.PackageRootHash, again.PackageRootHash);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void GameplayOnlyPublishDoesNotWriteTheWeaponPackage()
     {

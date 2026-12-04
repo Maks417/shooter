@@ -289,11 +289,6 @@ try {
         $report.nonNavByteIdentityGuard['sharedBytes'] = $saved
         Write-Host "Shared $([math]::Round($saved / 1MB)) MB of identical pure/native payloads through hard links."
     }
-    # Generation tests covering compound/depot package builders (not a substitute for publication).
-    $generationProject = Join-Path $repoRoot 'Tools/Generation.Tests/Generation.Tests.csproj'
-    & dotnet test $generationProject -c Release --filter 'FullyQualifiedName~MapPackage|FullyQualifiedName~Compound|FullyQualifiedName~Depot' --logger "trx;LogFileName=compile-gamecontent-tests.trx" --results-directory $reportDirectory
-    if ($LASTEXITCODE -ne 0) { throw "map package generation validation failed ($LASTEXITCODE)" }
-
     $report.packageCount = [int]$proof.packages.Count
     $report.seeds = @(460072030, 460072031, 460072032)
     $report.navBakeProvenance = @($proof.packages | ForEach-Object { [ordered]@{ mapId = $_.mapId; visualProfile = $_.visualProfile; navBakeProvenance = $_.navBakeProvenance } })

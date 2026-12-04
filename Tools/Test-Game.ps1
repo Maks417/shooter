@@ -4,6 +4,9 @@ param(
     # Set by Tools/Test-All.ps1 after its single locked restore (with the NuGet advisory check) and solution build:
     # skip this wrapper's own restore and build and test the prebuilt binaries.
     [switch]$NoBuild,
+    # Set by Tools/Test-All.ps1, which runs the lock verifiers once for all suites: skip this wrapper's own lock
+    # checks and source-tree hash.
+    [switch]$SkipIdentityChecks,
     [ValidateRange(30, 3600)][int]$TimeoutSeconds = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -40,10 +43,12 @@ function Invoke-CheckedProcess([string]$Name, [string[]]$ProcessArguments) {
 }
 try {
     Write-Host "Game report: $reportDirectory"
-    & python (Join-Path $PSScriptRoot 'verify_game_contract_lock.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen Game-v1 identity check failed.' }
-    & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+    if (!$SkipIdentityChecks) {
+        & python (Join-Path $PSScriptRoot 'verify_game_contract_lock.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen Game-v1 identity check failed.' }
+        & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+    }
     $report.dotnetSdk = (Invoke-CheckedProcess 'sdk' @('--version')).Trim()
     $expectedSdk = (Get-Content -LiteralPath (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json).sdk.version
     if ($report.dotnetSdk -ne $expectedSdk) { throw "Expected SDK $expectedSdk; got $($report.dotnetSdk)" }

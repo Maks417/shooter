@@ -95,22 +95,19 @@ namespace Shooter.Content.Maps
         public static StaticMapCatalog CompileSeed(ContentId? toolchainHash = null)
         {
             var toolchain = toolchainHash ?? ResolveToolchainHashForTests();
+            // Build under the gate: concurrent first callers (parallel test classes) wait for one build instead of
+            // each compiling all maps at once.
             lock (CatalogGate)
             {
                 if (CachedCatalog != null && CachedToolchain is ContentId cached && cached == toolchain)
                     return CachedCatalog;
-            }
-
-            byte[] bytes = ReleaseCatalogDocument.BuildBytes(toolchain, ReleaseCatalogDocument.RequiredMaps);
-            if (!TryParse(bytes, toolchain, out var created, out string diagnostic))
-                throw new InvalidOperationException("Compiled release catalog failed to parse: " + diagnostic);
-
-            lock (CatalogGate)
-            {
+                byte[] bytes = ReleaseCatalogDocument.BuildBytes(toolchain, ReleaseCatalogDocument.RequiredMaps);
+                if (!TryParse(bytes, toolchain, out var created, out string diagnostic))
+                    throw new InvalidOperationException("Compiled release catalog failed to parse: " + diagnostic);
                 CachedToolchain = toolchain;
                 CachedCatalog = created;
+                return created;
             }
-            return created;
         }
 
         /// <summary>Obsolete shipping name — use <see cref="TryLoadPublished"/> in players; tests use <see cref="CompileSeed"/>.</summary>

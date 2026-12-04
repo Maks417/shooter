@@ -190,6 +190,7 @@ namespace Shooter.Generation.Tests
             Assert.Equal(HarbourSitePlanner.Layout.Team1Exits[0].X, HarbourSitePlanner.Layout.Team2Exits[0].X);
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Legacy_plans_have_no_arena_and_keep_legacy_hashes()
         {

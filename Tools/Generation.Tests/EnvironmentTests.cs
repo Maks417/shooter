@@ -8,6 +8,7 @@ namespace Shooter.Generation.Tests
 {
     public sealed class EnvironmentTests
     {
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Canonical_seeds_produce_connected_collision_safe_compounds()
         {
@@ -57,6 +58,7 @@ namespace Shooter.Generation.Tests
             Assert.Equal(0.37f, CompoundConnectivity.RequiredClearance, 3);
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Different_seeds_change_heights_but_keep_shell_layout()
         {

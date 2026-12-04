@@ -29,6 +29,7 @@ Pure tests run without Unity. Each wrapper checks the frozen lock identities fir
 
 ```powershell
 ./Tools/Test-All.ps1            # one restore + build of Tools/Shooter.Pure.slnx, then the four suites below in parallel
+./Tools/Test-All.ps1 -Quick     # inner loop: skips tests tagged [Trait("Speed", "Slow")]; not a gate
 ./Tools/Test-Contracts.ps1      # Tools/Contracts.Tests (C0)
 ./Tools/Test-Generation.ps1     # Tools/Generation.Tests (generators, compiler, content store, map packages)
 ./Tools/Test-Simulation.ps1     # Tools/Simulation.Tests (motor/combat/AI/network/view/hud/shell)
@@ -65,7 +66,8 @@ Unity lanes need the locked editor. On a fresh checkout run Configure first: it 
 ./Tools/Smoke.ps1 -BuildRunDirectory <printed build-run dir>
 ./Tools/Compile-GameContent.ps1           # product map packages
 ./Tools/Package-Release.ps1 -ClientBuildRunDirectory <client build-run>
-./Tools/Deliver.ps1 -ForceContent [-ReleaseVersion <n.n.n>]  # content + client build in one editor session, smoke, package, installer
+./Tools/Deliver.ps1 -ForceContent [-ReleaseVersion <n.n.n>]  # Test-All (-SkipTests omits), content + client build in one editor session, smoke, package, installer
+./Tools/Set-ReleaseVersion.ps1 -Version <n.n.n>              # point README and site links, size and SHA-256 at a built installer
 ./Tools/Benchmark.ps1 -BuildRunDirectory <client build-run> -Workload TDM-5v5-v1 -Profile Low -RunIndex 1
 ```
 

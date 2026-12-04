@@ -4,6 +4,9 @@ param(
     # Set by Tools/Test-All.ps1 after its single locked restore (with the NuGet advisory check) and solution build:
     # skip this wrapper's own restore and build and test the prebuilt binaries.
     [switch]$NoBuild,
+    # Set by Tools/Test-All.ps1, which runs the lock verifiers once for all suites: skip this wrapper's own lock
+    # checks and source-tree hash.
+    [switch]$SkipIdentityChecks,
     [ValidateRange(30, 3600)][int]$TimeoutSeconds = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -51,11 +54,13 @@ function Invoke-CheckedProcess([string]$Name, [string[]]$ProcessArguments) {
 }
 try {
     Write-Host "Contracts report: $reportDirectory"
-    & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
-    $sourcePaths = @(& git -C $repoRoot ls-files --cached --others --exclude-standard)
-    $report.sourceTreeSha256 = Get-InventoryHash $sourcePaths
-    $report.fixtureTreeSha256 = Get-InventoryHash @($sourcePaths | Where-Object { $_ -like 'docs/fixtures/*' })
+    if (!$SkipIdentityChecks) {
+        & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+        $sourcePaths = @(& git -C $repoRoot ls-files --cached --others --exclude-standard)
+        $report.sourceTreeSha256 = Get-InventoryHash $sourcePaths
+        $report.fixtureTreeSha256 = Get-InventoryHash @($sourcePaths | Where-Object { $_ -like 'docs/fixtures/*' })
+    }
     $lockPath = Join-Path $repoRoot 'toolchain-lock.json'
     if (Test-Path -LiteralPath $lockPath -PathType Leaf) { $report.toolchainLockHash = (Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash.ToLowerInvariant() }
     $report.dotnetSdk = (Invoke-CheckedProcess 'sdk' @('--version')).Trim()
