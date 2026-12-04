@@ -17,6 +17,7 @@ namespace Shooter.Generation.Tests
 
         private static HashSet<ushort> Slots(MeshData mesh) => new HashSet<ushort>(mesh.Submeshes.Select(s => s.MaterialSlot));
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Each_map_carries_its_building_surfaces_and_the_map_agnostic_build_carries_none()
         {
@@ -33,6 +34,7 @@ namespace Shooter.Generation.Tests
             }
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Dressed_walls_keep_every_vertex_position_of_the_plain_build()
         {

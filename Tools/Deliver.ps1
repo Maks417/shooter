@@ -6,9 +6,12 @@ param(
     [string]$PreviousPackageDirectory = '',
     # Pass -Force to Compile-GameContent (republish every package; the runbook default for deliveries).
     [switch]$ForceContent,
+    # Skip the pure test lane (Test-All) that otherwise runs first.
+    [switch]$SkipTests,
     [switch]$Zip
 )
 # The AGENTS.md delivery sequence with no manual run-folder copying:
+#   Test-All (pure tests; -SkipTests omits it)
 #   Compile-GameContent -Native -AndBuildClient  (one editor session: nav bake + IL2CPP client build)
 #   Smoke (with product map loads) -> Package-Release -RequireNativeNav -> Build-Installer (only with -ReleaseVersion)
 # Every step is the normal wrapper with its own evidence folder and checks; this script only passes paths along and
@@ -41,6 +44,7 @@ function Get-NewestRun([string]$Area, [string]$Prefix) {
 }
 
 try {
+    if (!$SkipTests) { Invoke-Step 'tests' 'Test-All.ps1' @{} }
     $contentArgs = @{ Native = $true; AndBuildClient = $true; Force = [bool]$ForceContent }
     Invoke-Step 'content+build' 'Compile-GameContent.ps1' $contentArgs
     $contentRun = Get-NewestRun 'm8-runtime-composition' 'compile-gamecontent'

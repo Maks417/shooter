@@ -70,6 +70,7 @@ namespace Shooter.Simulation.Tests.M3
             }
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Canonical_plan_nav_streaming_and_ai_budgets_hold()
         {
@@ -129,6 +130,7 @@ namespace Shooter.Simulation.Tests.M3
             }
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Thirty_minute_tick_soak_has_no_unbounded_queues_or_orphan_covers()
         {

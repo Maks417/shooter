@@ -33,6 +33,7 @@ public sealed class MaterialNoiseVersionTests
         Assert.Throws<FormatException>(() => Recipe("concrete", "1.0.0"));
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void NoiseVersionIsDeterministicAndDistinctForEveryFamily()
     {

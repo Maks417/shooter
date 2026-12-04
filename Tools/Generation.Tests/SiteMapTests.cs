@@ -30,6 +30,7 @@ namespace Shooter.Generation.Tests
             _ => throw new ArgumentOutOfRangeException(nameof(mapId))
         };
 
+        [Trait("Speed", "Slow")]
         [Theory]
         [MemberData(nameof(SiteMaps))]
         public void Site_maps_pass_arena_and_site_rules(string mapId)

@@ -3,6 +3,7 @@ using System.IO;
 using Shooter.Generation;
 using Xunit;
 namespace Shooter.Generation.Tests { public sealed class NoiseMaterialTests {
+        [Trait("Speed", "Slow")]
         [Fact]
         public void All_noise_roles_match_the_reviewed_byte_identity()
         {

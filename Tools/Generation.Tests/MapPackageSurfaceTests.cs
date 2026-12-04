@@ -102,6 +102,7 @@ public sealed class MapPackageSurfaceTests : IDisposable
         }
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void VisualColdWarmForcedPublicationRetainsIdenticalCompanionsOnDisk()
     {

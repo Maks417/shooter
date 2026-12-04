@@ -7,6 +7,7 @@ using Xunit;
 /// <summary>ADR-106 material.noise 1.1.0: structured 4 m surfaces with Toksvig roughness mips.</summary>
 public sealed class NoiseMaterialStructuredTests
 {
+    [Trait("Speed", "Slow")]
     [Theory]
     [InlineData("concrete", 256)]
     [InlineData("asphalt", 512)]

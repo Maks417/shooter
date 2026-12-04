@@ -42,6 +42,7 @@ namespace Shooter.Generation.Tests
             Assert.Empty(compound.Buildings);
         }
 
+        [Trait("Speed", "Slow")]
         [Fact]
         public void Spawn_layout_emits_unique_ids_and_team_balance()
         {

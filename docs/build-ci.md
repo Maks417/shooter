@@ -8,7 +8,7 @@ Under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-lo
 
 | Lane | Trigger and environment | Checks |
 |---|---|---|
-| Fast | Every push and PR; hosted Windows (`.github/workflows/foundation.yml`) | Docs, fixtures, schemas, contract lock, asmdef graph, generated registries, `Test-Contracts`, source provenance and the Python/PowerShell tool regressions. Run Generation, Simulation and Game locally before merging. |
+| Fast | Every push and PR; hosted Windows (`.github/workflows/foundation.yml`) | Docs, fixtures, schemas, contract lock, asmdef graph, generated registries and credits, `Test-All` (all four pure suites), source provenance and the Python/PowerShell tool regressions. |
 | Unity | Manual dispatch; self-hosted runner with a license and the locked editor | EditMode/PlayMode, Client build, smoke, measurement and failure-shutdown checks |
 | Content | Before each delivery | `Compile-GameContent.ps1 -Native` from an empty cache; hash and provenance validation |
 | Hardware | Before release; idle reference laptop | Product TDM matrix and soaks ([performance](performance.md)) |

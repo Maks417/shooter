@@ -28,6 +28,7 @@ public sealed class MapPackagePruneTests : IDisposable
         return result;
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void RepublishRemovesSupersededPackagesOfTheSameMapProfileAndWeapons()
     {
@@ -46,6 +47,7 @@ public sealed class MapPackagePruneTests : IDisposable
         Assert.True(WeaponPackage.TryLoad(root, b, out _, out string diagnostic), diagnostic);
     }
 
+    [Trait("Speed", "Slow")]
     [Fact]
     public void OtherMapsProfilesStagingAndUnreadableDirectoriesAreKept()
     {

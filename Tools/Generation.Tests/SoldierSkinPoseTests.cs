@@ -8,6 +8,7 @@ public sealed class SoldierSkinPoseTests
 {
     private sealed class Ground : ISoldierGround
     { public bool TrySample(float x,float z,out float height){height=0;return true;} }
+    [Trait("Speed", "Slow")]
     [Fact]
     public void ThousandPosesDeformEveryLodWithFiniteNoncollapsedTrianglesInsideConservativeBounds()
     {

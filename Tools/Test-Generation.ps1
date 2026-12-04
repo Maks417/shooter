@@ -4,6 +4,11 @@ param(
     # Set by Tools/Test-All.ps1 after its single locked restore (with the NuGet advisory check) and solution build:
     # skip this wrapper's own restore and build and test the prebuilt binaries.
     [switch]$NoBuild,
+    # Set by Tools/Test-All.ps1, which runs the lock verifiers once for all suites: skip this wrapper's own lock
+    # checks and source-tree hash.
+    [switch]$SkipIdentityChecks,
+    # Inner-loop run: leaves out tests tagged [Trait("Speed", "Slow")]. Not a gate; the report records quick = true.
+    [switch]$Quick,
     [ValidateRange(30, 3600)][int]$TimeoutSeconds = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +18,9 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine source commit.' }
 $runId = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$reportDirectory = Join-Path $repoRoot "Artifacts/m1-procedural-feasibility/$sourceCommit/test-generation-$runId"
+# Quick runs get their own prefix so they never prune a full run's evidence.
+$runPrefix = if ($Quick) { 'test-generation-quick' } else { 'test-generation' }
+$reportDirectory = Join-Path $repoRoot "Artifacts/m1-procedural-feasibility/$sourceCommit/$runPrefix-$runId"
 $null = New-Item -ItemType Directory -Path $reportDirectory
 $dotnet = (Get-Command dotnet -ErrorAction Stop).Source
 $projectPath = Join-Path $repoRoot 'Tools/Generation.Tests/Generation.Tests.csproj'
@@ -57,15 +64,17 @@ function Invoke-CheckedProcess([string]$Name, [string[]]$ProcessArguments) {
 }
 try {
     Write-Host "Generation report: $reportDirectory"
-    & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
-    & python (Join-Path $PSScriptRoot 'verify_content_format.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Frozen P02 format identity check failed.' }
-    & python (Join-Path $PSScriptRoot 'verify_feature_registry.py') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Feature source registry check failed.' }
-    $sourcePaths = @(& git -C $repoRoot ls-files --cached --others --exclude-standard)
-    $report.sourceTreeSha256 = Get-InventoryHash $sourcePaths
-    $report.fixtureTreeSha256 = Get-InventoryHash @($sourcePaths | Where-Object { $_ -like 'docs/fixtures/*' })
+    if (!$SkipIdentityChecks) {
+        & python (Join-Path $PSScriptRoot 'verify_contract_lock.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen C0 identity check failed.' }
+        & python (Join-Path $PSScriptRoot 'verify_content_format.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Frozen P02 format identity check failed.' }
+        & python (Join-Path $PSScriptRoot 'verify_feature_registry.py') | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Feature source registry check failed.' }
+        $sourcePaths = @(& git -C $repoRoot ls-files --cached --others --exclude-standard)
+        $report.sourceTreeSha256 = Get-InventoryHash $sourcePaths
+        $report.fixtureTreeSha256 = Get-InventoryHash @($sourcePaths | Where-Object { $_ -like 'docs/fixtures/*' })
+    }
     $lockPath = Join-Path $repoRoot 'toolchain-lock.json'
     if (Test-Path -LiteralPath $lockPath -PathType Leaf) { $report.toolchainLockHash = (Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash.ToLowerInvariant() }
     $report.dotnetSdk = (Invoke-CheckedProcess 'sdk' @('--version')).Trim()
@@ -77,8 +86,9 @@ try {
         $null = Invoke-CheckedProcess 'restore' $restoreArguments
         if (!$Offline) { $report.nugetAdvisoryCheck = 'CompletedDuringRestore: all dependency levels' }
     }
+    $quickFilter = if ($Quick) { $report['quick'] = $true; @('--filter', 'Speed!=Slow') } else { @() }
     $buildMode = if ($NoBuild) { @('--no-build') } else { @() }
-    $null = Invoke-CheckedProcess 'tests' (@('test', $projectPath, '--no-restore', '--configuration', 'Release', '--logger', 'trx;LogFileName=generation.trx', '--results-directory', $reportDirectory) + $buildMode)
+    $null = Invoke-CheckedProcess 'tests' (@('test', $projectPath, '--no-restore', '--configuration', 'Release', '--logger', 'trx;LogFileName=generation.trx', '--results-directory', $reportDirectory) + $buildMode + $quickFilter)
     $trxPath = Join-Path $reportDirectory 'generation.trx'
     if (!(Test-Path -LiteralPath $trxPath -PathType Leaf)) { throw 'Fresh test XML was not produced.' }
     $summary = Get-StrictTrxSummary -Path $trxPath -SuiteName 'Generation'
@@ -124,5 +134,5 @@ finally {
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $reportDirectory 'run.json') -Encoding utf8NoBOM
 }
 if ($report.result -ne 'PASS') { exit 1 }
-Complete-ShooterReportRun $reportDirectory 'test-generation'
+Complete-ShooterReportRun $reportDirectory $runPrefix
 Write-Host "PASS: $($report.testCount) pure generation tests. Evidence: $reportDirectory"

@@ -92,6 +92,7 @@ public sealed class SoldierMotionTests
         Assert.InRange(Distance(magazine,SoldierMotion.ReloadTarget(.9f,support,magazine,belt)),0,1e-6);
         Assert.InRange(Distance(support,SoldierMotion.ReloadTarget(1,support,magazine,belt)),0,1e-6);
     }
+    [Trait("Speed", "Slow")]
     [Theory]
     [InlineData(0)][InlineData(1)][InlineData(2)]
     public void ThousandPoseSweepPreservesFiniteFullSkeletonLengthsAndQueryBound(int terrain)
