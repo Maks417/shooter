@@ -2,6 +2,32 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-159 licensed soldier body — 2026-12-04
+
+The owner asked for soldiers after the windows and doors. Recorded in [ADR-159](../../decisions.md#adr-159--accepted-licensed-textured-soldier-body-rigged-by-script-in-place-of-the-low-poly-bodies).
+
+**Art in:** "SF Operator (CC0)" by britdawgmasterfunk (Sketchfab, CC-BY 4.0; owner download). The download is an unrigged mesh; `Tools/Rig-SoldierArt.ps1` rigs and skins it in Blender 5.3 (owner installed it) and writes the FBX and nine 1024 px PNGs. `art-sources.json` now lists 136 files in 27 packs (ten in, four Quaternius head models out).
+
+**Rejected on licence:** doctortex "Soldier" (labelled CC-BY) is an Adobe Fuse character; it was downloaded by the owner at the agent's request and not used. The agent could not tell before the download that one candidate had no skeleton and the other was Fuse output.
+
+**Changed:** every soldier seen in the world is the textured operator with its own helmet, headset and vest: woodland for team one, a derived desert recolour for team two. The first-person arms keep the earlier Quaternius rig, because the new body put hands on four weapons under the first-person visibility floors. Simulation, hit volumes, clips, schemas and locks are unchanged; no lock was refrozen.
+
+**Checks (working tree on `85958cc`, run folders under `Artifacts/m0-foundation/85958cc975fab199efbaf9a3f6ccccdf4c6433bb/`):**
+
+| Check | Result | Run |
+|---|---|---|
+| Pure suites (`Test-All`) | PASS | `test-all-20261204T141259244Z-4986b079` |
+| EditMode | PASS, 176/176 | `tests-editmode-20261204T142200163Z-1b627ebd` |
+| PlayMode | PASS, 39/39 | `tests-playmode-20261204T141914288Z-a0866d28` |
+| Soldier review capture (`Capture-SoldierSkins`) | PASS (editor diagnostic) | `capture-soldier-skins-20261204T141219252Z-2ae5f499` |
+| Source provenance | PASS, 1,818 entries | printed by `Test-SourceProvenance` |
+
+Test failures on the way, all fixed: `FoundationEditorTests` (art not yet hash-pinned), `FirstPersonHandVisibilityTests` (hands too small with the new body; first-person arms moved back to the earlier rig), `ProductViewBindingTests` (asserted a flat uniform colour; now asserts the colour and normal maps), `MenuStagingLifetimeTests` (counted shared texture assets as owned).
+
+Review images are kept in `Artifacts/visual-design/adr-159-soldier/` (the wrapper prunes superseded runs).
+
+**Pending:** owner review in play; frame cost of 36k-triangle soldiers in a player build (no LOD exists for the body); nothing is in an installer. Known limits: one look per team, automatic skin weights (stretching at the waist in a deep crouch), first-person sleeves differ from the world body.
+
 ## ADR-158 windows and doors — 2026-12-04
 
 The owner asked for windows and doors after the building surfaces. Recorded in [ADR-158](../../decisions.md#adr-158--accepted-door-and-window-joinery-on-site-buildings-window-sills-drawn-as-wall).

@@ -20,6 +20,7 @@ namespace Shooter.Presentation.Rig
         [Serializable] private sealed class RoleJson { public string role = "", clip = ""; }
         [Serializable] private sealed class FitJson { public string joint = ""; public float[] offset = Array.Empty<float>(); public float[] scale = Array.Empty<float>(); }
         [Serializable] private sealed class PartJson { public string model = "", renderer = ""; }
+        [Serializable] private sealed class BaseMapJson { public string material = "", texture = ""; }
         [Serializable] private sealed class GearJson { public int helmet, vest; public bool backpack, kneePads, belt; }
         [Serializable]
         private sealed class VariantJson
@@ -31,6 +32,8 @@ namespace Shooter.Presentation.Rig
             public string skinTexture = "";
             public FitJson[] gearFit = Array.Empty<FitJson>();
             public PartJson[] parts = Array.Empty<PartJson>();
+            public BaseMapJson[] baseMaps = Array.Empty<BaseMapJson>();
+            public bool doubleSided;
         }
         [Serializable]
         private sealed class CatalogJson
@@ -41,6 +44,7 @@ namespace Shooter.Presentation.Rig
             public RoleJson[] roles = Array.Empty<RoleJson>();
             public string[] deaths = Array.Empty<string>();
             public VariantJson[] variants = Array.Empty<VariantJson>();
+            public VariantJson firstPersonArms = new VariantJson();
         }
 
         public sealed class GearFit
@@ -66,6 +70,10 @@ namespace Shooter.Presentation.Rig
             public string[] PaintRenderers = Array.Empty<string>();
             /// <summary>Optional skin-tone texture replacing the base map of the skin materials.</summary>
             public Texture? SkinTexture;
+            /// <summary>ADR-159: colour maps that replace an authored material's own (a second team's camouflage), by material name.</summary>
+            public readonly Dictionary<string, Texture> BaseMaps = new Dictionary<string, Texture>(StringComparer.Ordinal);
+            /// <summary>ADR-159: authored materials draw both faces (open cloth shells: a shirt hem lifting off the belt).</summary>
+            public bool DoubleSided;
             /// <summary>Skinned parts borrowed from other models of the same pack (rebound to this skeleton by bone name).</summary>
             public (GameObject model, string renderer)[] Parts = Array.Empty<(GameObject, string)>();
             /// <summary>Per semantic joint gear fit in character space (T-pose axes), metres.</summary>
@@ -76,6 +84,11 @@ namespace Shooter.Presentation.Rig
         public AnimationClip?[] Roles { get; } = new AnimationClip?[(int)SoldierClipRole.Count];
         public AnimationClip[] Deaths { get; private set; } = Array.Empty<AnimationClip>();
         public IReadOnlyList<Variant> Variants => variants;
+        /// <summary>
+        /// ADR-159: the body whose rig and sleeves drive the first-person arms, when it is not the worn body. It belongs
+        /// to no team and is never drawn in the world.
+        /// </summary>
+        public Variant? FirstPersonArms { get; private set; }
         private readonly List<Variant> variants = new List<Variant>();
 
         public static SoldierSkinCatalog Load()
@@ -119,7 +132,7 @@ namespace Shooter.Presentation.Rig
             if (catalog.Deaths.Length == 0) throw new InvalidOperationException("Soldier catalog needs at least one death clip.");
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var v in data.variants)
+            Variant Read(VariantJson v)
             {
                 if (string.IsNullOrEmpty(v.id) || !seen.Add(v.id)) throw new InvalidOperationException("Duplicate or empty soldier variant id.");
                 var model = Resources.Load<GameObject>(v.model) ?? throw new InvalidOperationException("Soldier model missing: " + v.model);
@@ -131,7 +144,7 @@ namespace Shooter.Presentation.Rig
                     Id = v.id, Model = model,
                     Teams = v.teams.Select(t => t == 1 || t == 2 ? (byte)t : throw new InvalidOperationException("Bad team in variant " + v.id)).ToArray(),
                     Gear = new SoldierGearSpec((byte)v.gear.helmet, (byte)v.gear.vest, v.gear.backpack, v.gear.kneePads, v.gear.belt),
-                    UniformMaterials = v.uniformMaterials, GearMaterials = v.gearMaterials, SkinMaterials = v.skinMaterials, HideRenderers = v.hideRenderers, HideMaterials = v.hideMaterials, PaintRenderers = v.paintRenderers,
+                    UniformMaterials = v.uniformMaterials, GearMaterials = v.gearMaterials, SkinMaterials = v.skinMaterials, HideRenderers = v.hideRenderers, HideMaterials = v.hideMaterials, PaintRenderers = v.paintRenderers, DoubleSided = v.doubleSided,
                     SkinTexture = string.IsNullOrEmpty(v.skinTexture) ? null : Resources.Load<Texture>(v.skinTexture) ?? throw new InvalidOperationException("Soldier skin texture missing: " + v.skinTexture)
                 };
                 variant.Parts = v.parts.Select(part =>
@@ -141,6 +154,11 @@ namespace Shooter.Presentation.Rig
                         throw new InvalidOperationException("Soldier part renderer missing: " + part.renderer + " in " + part.model);
                     return (donor, part.renderer);
                 }).ToArray();
+                foreach (var map in v.baseMaps)
+                {
+                    if (string.IsNullOrEmpty(map.material) || variant.BaseMaps.ContainsKey(map.material)) throw new InvalidOperationException("Bad base map material in variant " + v.id);
+                    variant.BaseMaps[map.material] = Resources.Load<Texture>(map.texture) ?? throw new InvalidOperationException("Soldier base map missing: " + map.texture);
+                }
                 foreach (var fit in v.gearFit)
                 {
                     int joint = Array.IndexOf(Shooter.Generation.SoldierSkeleton.Names.ToArray(), fit.joint);
@@ -151,7 +169,13 @@ namespace Shooter.Presentation.Rig
                         Scale = fit.scale.Length == 3 ? new Vector3(fit.scale[0], fit.scale[1], fit.scale[2]) : Vector3.one
                     };
                 }
-                catalog.variants.Add(variant);
+                return variant;
+            }
+            foreach (var v in data.variants) catalog.variants.Add(Read(v));
+            if (data.firstPersonArms != null && !string.IsNullOrEmpty(data.firstPersonArms.id))
+            {
+                if (data.firstPersonArms.teams.Length != 0) throw new InvalidOperationException("The first-person arms body belongs to no team.");
+                catalog.FirstPersonArms = Read(data.firstPersonArms);
             }
             for (byte team = 1; team <= 2; team++)
                 if (!catalog.variants.Any(v => v.Teams.Contains(team))) throw new InvalidOperationException("No soldier variant for team " + team);

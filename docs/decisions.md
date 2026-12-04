@@ -171,6 +171,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-156](#adr-156--accepted-licensed-map-props-and-vehicles-in-place-of-code-drawn-cover-containers-trucks-and-trailers) | Accepted | licensed map props and vehicles in place of code-drawn cover, containers, trucks and trailers (amended: tankers; barrier removed by ADR-158) | fourth application of ADR-124; extends ADR-135 (environment art) and ADR-144 (.glb importer); supersedes the ADR-074 truck and trailer dressing and the ADR-103 cover slab for the boxes it draws |
 | [ADR-157](#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings) | Accepted | licensed brick, plaster, sheet-steel and roof-tile surfaces on site buildings | fourth application of ADR-135 surfaces; extends the ADR-109 site dressing; no schema or lock change |
 | [ADR-158](#adr-158--accepted-door-and-window-joinery-on-site-buildings-window-sills-drawn-as-wall) | Accepted | door and window joinery on site buildings; window sills drawn as wall | extends ADR-157; removes ADR-156's barrier prop; no schema or lock change |
+| [ADR-159](#adr-159--accepted-licensed-textured-soldier-body-rigged-by-script-in-place-of-the-low-poly-bodies) | Accepted | licensed textured soldier body, rigged by script, in place of the low-poly bodies | fifth application of ADR-124; narrows ADR-129/ADR-144 (first-person arms keep the earlier rig); no schema or lock change |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3351,3 +3352,36 @@ Date 2026-12-04. **Context.** Owner request ("Windows and doors") after ADR-157.
 Rollback: remove the `BuildingOpenings.Append` call in `MapSolidsMesh.Build`; restoring the barrier would also need the pack back from git history. No lock is involved.
 
 Regression tests: `BuildingOpeningsTests`, `CoverPropDressingTests`. Evidence: [M11 handoff](milestones/m11-playable-release/handoff.md#adr-158-windows-and-doors--2026-12-04).
+
+## ADR-159 — Accepted: licensed textured soldier body, rigged by script, in place of the low-poly bodies
+
+Date 2026-12-04. **Context.** Owner request ("Soldiers") after the licensed weapons, props and building surfaces. The soldiers were the flat-coloured low-poly Quaternius bodies with generated gear, which no longer matched the rest. The licence rule stays CC0 or CC-BY (ADR-124). A search of Sketchfab found no usable soldier that was both original and rigged:
+- the best original model, "SF Operator (CC0)" by britdawgmasterfunk (CC-BY 4.0 in the licence field and in the file), is an unrigged static mesh;
+- the rigged "Soldier" by doctortex is an Adobe Fuse character (Mixamo header, Fuse part names), so its CC-BY label is not the uploader's to give; it was rejected.
+
+The owner installed Blender 5.3 so the first model could be rigged.
+
+**Decision.**
+- **Model.** SF Operator: 36,408 triangles in four parts (body with face, arms, shirt, trousers, boots and gloves; vest with pouches and radio; helmet with headset; helmet pads). New pack `britdawgmasterfunk-sf-operator`, credited as CC-BY 4.0 with the changes named.
+- **Rigged by script, not by hand.** `Tools/blender/rig_sf_operator.py`, run in Blender's background mode by `Tools/Rig-SoldierArt.ps1`, is the whole rig:
+  - scales the mesh to 1.84 m with the soles on the ground;
+  - builds a 52-bone skeleton with Mixamo-style names from a table of measured joint positions (fractions of body height); the fifteen finger bones per hand are found on the mesh (four separate prongs past the knuckles, and the thumb);
+  - skins the body with Blender's automatic (bone heat) weights; the face, helmet and pads follow the head only; the vest takes the weights of the body under it, with arm and leg influence folded into the chest and hips so it stays stiff;
+  - limits every vertex to four bones and fails if any vertex is left unweighted or the finger prongs are not found;
+  - writes `sf_operator.fbx` and 1024 px PNG colour and normal maps (from the 2048 px originals; roughness maps left out).
+- **The source .glb is not committed** (24.8 MB); its hash, size and URL are in the pack notes. The committed FBX and PNGs are hash-pinned like all art. Blender stamps the export time, so a rebuild changes the hashes and needs `Update-ArtSources.ps1` and a look at the captures.
+- **Import.** The FBX goes through the existing `SoldierArtPostprocessor` as a Unity humanoid; the existing clips, retargeting, grip solving and hit volumes apply unchanged. The body's own helmet and vest replace the generated gear kit (gear spec all off).
+- **Teams.** One body, two kits: team one wears the authored woodland maps; team two wears a desert recolour the script derives from them (green-dominant texels take a tan of the same brightness; skin, boots and gloves are untouched). The catalog gains `baseMaps` (colour map per material name, per variant) and `doubleSided` (the cloth is open shells; a shirt hem lifting off the belt showed the ground through it). Authored normal maps now carry into the restyled MapSurface material.
+- **First-person arms keep the earlier rig.** With the new body driving them, hands on four weapons fell under the ADR-142 screen-coverage floors (`FirstPersonHandVisibilityTests`). The catalog therefore names a separate `firstPersonArms` body (the Quaternius Swat rig, no team, never drawn in the world) that drives the ADR-144 glove model exactly as before.
+- **Removed.** The Quaternius Adventurer, Casual2, Suit and Beach head models and the six low-poly variants. `Swat.fbx` stays for the first-person arms; the animation packs stay.
+
+**Tests.** EditMode `AuthoredSoldierTests` (one variant per team, the desert maps on team two, four materials, rigged fingers, the separate first-person body; the existing hit-volume, grip, strafe and support-hand tests run on the new body) and `ProductViewBindingTests` (the worn body carries its colour and normal maps untinted). PlayMode `MenuStagingLifetimeTests` now treats the soldier's imported colour and normal maps as shared assets, not owned resources: they are loaded through Resources and outlive the menu stage. No pure code changed.
+
+**Consequences.**
+- Soldiers are textured and wear modelled gear; teams read as green against tan.
+- Every soldier of a team looks the same: one body, no head or gear variety. The generated gear kit and the region painting stay in code but are unused by the catalog.
+- 36k triangles per soldier, far more than the low-poly bodies, on up to 30 soldiers, with no authored LOD. The cost is not measured in a player build.
+- In first person the player's sleeves are the earlier rig's, while others see bare forearms.
+- Skin weights are automatic: joints deform plausibly in the review poses, with visible stretching at the waist in a deep crouch.
+- Art grows by about 12 MB (FBX 2.7 MB, nine PNGs).
+- Rebuilding the rig needs Blender 5.3; nothing else in the toolchain does.

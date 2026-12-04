@@ -66,10 +66,13 @@ public static class ShooterSoldierSkinCapture
                 if (variant.UniformMaterials.Any(p => AuthoredSoldierBody.Matches(name, p))) return uniform[variant];
                 if (variant.GearMaterials.Any(p => AuthoredSoldierBody.Matches(name, p))) return webbing[variant];
                 Texture skin = variant.SkinMaterials.Any(p => AuthoredSoldierBody.Matches(name, p)) ? variant.SkinTexture : null;
+                if (variant.BaseMaps.TryGetValue(name, out var baseMap)) skin = baseMap;
                 if (restyled.TryGetValue((source, skin), out var cached)) return cached;
                 var texture = skin != null ? skin : source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap") : source.mainTexture;
                 var color = source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
-                return restyled[(source, skin)] = Lit(color, .25f, texture);
+                var lit = Lit(color, .25f, texture);
+                if (variant.DoubleSided) { lit.SetFloat("_Cull", 0f); lit.doubleSidedGI = true; }
+                return restyled[(source, skin)] = lit;
             };
             Mesh Upload(MeshData data)
             {

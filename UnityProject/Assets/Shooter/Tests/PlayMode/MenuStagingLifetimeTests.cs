@@ -92,7 +92,10 @@ namespace Shooter.Tests
                 Object.Destroy(root);
                 yield return null;
                 yield return null; // OnDestroy schedules owned resources for deferred destruction.
-                Assert.That(resources.Where(r => r != null).Select(r => r.name).ToArray(), Is.Empty,
+                // ADR-159: the soldier's colour and normal maps are imported assets shared through Resources, not owned
+                // copies; they outlive the stage like the models they came with. Everything else must be gone.
+                bool Shared(Object r) => r is Texture && Resources.Load<Texture>("SoldierArt/sfop/" + r.name) == r;
+                Assert.That(resources.Where(r => r != null && !Shared(r)).Select(r => r.name).ToArray(), Is.Empty,
                     "Suspended menu destruction must release all owned GPU resources.");
             }
             finally { if (root != null) Object.Destroy(root); }

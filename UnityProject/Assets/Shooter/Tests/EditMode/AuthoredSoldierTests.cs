@@ -34,11 +34,25 @@ namespace Shooter.Tests
         }
 
         [Test]
-        public void CatalogLoadsSeveralHumanoidVariantsPerTeamWithTheirClips()
+        public void CatalogLoadsAHumanoidVariantPerTeamWithItsClips()
         {
             var catalog = SoldierSkinCatalog.Load();
+            // ADR-159: one licensed body, worn in woodland by team one and in the desert recolour by team two.
             for (byte team = 1; team <= 2; team++)
-                Assert.That(catalog.Variants.Count(v => v.Teams.Contains(team)), Is.GreaterThanOrEqualTo(2), "variants for team " + team);
+                Assert.That(catalog.Variants.Count(v => v.Teams.Contains(team)), Is.GreaterThanOrEqualTo(1), "variants for team " + team);
+            Assert.That(catalog.Variants.Single(v => v.Teams.Contains((byte)1)).BaseMaps, Is.Empty);
+            var desert = catalog.Variants.Single(v => v.Teams.Contains((byte)2));
+            Assert.That(desert.BaseMaps.Keys, Is.EquivalentTo(new[] { "sfop_body", "sfop_vest", "sfop_helmet" }));
+            Assert.That(catalog.FirstPersonArms, Is.Not.Null, "the first-person arms keep their own validated body");
+            Assert.That(catalog.FirstPersonArms!.Teams, Is.Empty);
+            Assert.That(catalog.Variants, Has.No.Member(catalog.FirstPersonArms));
+            foreach (var variant in catalog.Variants)
+            {
+                Assert.That(variant.DoubleSided, Is.True, variant.Id);
+                var names = variant.Model.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(r => r.sharedMaterials).Select(m => m.name).Distinct().ToArray();
+                Assert.That(names, Is.EquivalentTo(new[] { "sfop_body", "sfop_vest", "sfop_helmet", "sfop_pads" }), variant.Id);
+                Assert.That(variant.Model.GetComponentInChildren<Animator>(true).GetBoneTransform(HumanBodyBones.LeftIndexDistal), Is.Not.Null, "fingers are rigged");
+            }
             foreach (var role in new[] { SoldierClipRole.Idle, SoldierClipRole.WalkForward, SoldierClipRole.RunForward, SoldierClipRole.CrouchIdle })
                 Assert.That(catalog.Roles[(int)role], Is.Not.Null, role.ToString());
             Assert.That(catalog.Deaths, Is.Not.Empty);

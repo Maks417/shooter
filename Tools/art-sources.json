@@ -16,7 +16,7 @@
       "author": "Quaternius",
       "sourceUrl": "https://quaternius.com/packs/ultimatemodularcharacters.html",
       "license": "CC0-1.0",
-      "notes": "Humanoid Rig FBX: Swat body plus Adventurer, Casual2, Suit and Beach heads; Animations.fbx (24 clips incl. four-way run). The download ships no license file; CC0 is stated on the pack page."
+      "notes": "Humanoid Rig FBX: Swat body (since ADR-159 only the rig and sleeves behind the first-person arms; the Adventurer, Casual2, Suit and Beach heads were removed); Animations.fbx (24 clips incl. four-way run). The download ships no license file; CC0 is stated on the pack page."
     },
     {
       "id": "unity-labs-vfx",
@@ -228,6 +228,15 @@
       "license": "CC-BY-4.0",
       "attribution": "\"Fuel Truck\" by zairiqzairiq (https://sketchfab.com/zairiqzairiq), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
       "notes": "ADR-156 parked fuel tankers. Tools/pack_gltf_glb.py packed the Sketchfab glTF download (scene.gltf, scene.bin, three base-colour textures) into one .glb; the buffer and image bytes are unchanged (no texture exceeds 1024 px). The license, author and source are in the file's glTF asset block. Owner download 2026-12-04."
+    },
+    {
+      "id": "britdawgmasterfunk-sf-operator",
+      "title": "SF Operator (CC0)",
+      "author": "britdawgmasterfunk (Sketchfab @britdawgmasterfunk)",
+      "sourceUrl": "https://sketchfab.com/3d-models/sf-operator-cc0-2439a285a35c4a28bb0778adb4310b40",
+      "license": "CC-BY-4.0",
+      "attribution": "\"SF Operator (CC0)\" by britdawgmasterfunk (https://sketchfab.com/britdawgmasterfunk), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); rigged, skinned, textures resized and recoloured for this game",
+      "notes": "ADR-159 soldier body. The page title and description say CC0, but Sketchfab's license field and the file's glTF asset block say CC-BY-4.0; the stricter CC-BY is honoured. Modified: the download is an unrigged static mesh (sf_operator_cc0.glb, 24,769,724 bytes, sha256 f082327718e8ec8ced304b69d05d6c87724900c144c30477fedb67518522b979; not committed). Tools/blender/rig_sf_operator.py (Blender 5.3.0, run by Tools/Rig-SoldierArt.ps1) scales it to 1.84 m, builds a 52-bone humanoid skeleton, skins it (automatic weights; helmet and its pads rigid to the head; vest by transfer from the body), resamples the 2048 px colour and normal maps to 1024 px PNG, leaves out the roughness maps, paints the untextured helmet pads black and writes a desert recolour of each colour map (_color_desert) for the second team. Owner download 2026-12-04."
     }
   ],
   "files": [
@@ -522,6 +531,56 @@
       "pack": "unity-labs-vfx"
     },
     {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sf_operator.fbx",
+      "sha256": "1be4329cf24e27688ac25059bf42ec9343a00b4e3645fe32b5f89fabddedf3dd",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_body_color_desert.png",
+      "sha256": "db71de5113200c5db6b6a393fbd063659c5d233a108019fbce944d909f6b3e41",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_body_color.png",
+      "sha256": "cb0f942e9bbdcbff7b9fc8d38b97faa5a7ea35ba34e720d3556a3e775d892b49",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_body_normal.png",
+      "sha256": "4d240a2340c595b2b6f871374e3a54b8b4dd29d5b63fcd3206699dfc7d83a4bc",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_helmet_color_desert.png",
+      "sha256": "3ccb8056b0852ffd07cb874bdae46f6e4ec74f9c2ad0230a84a125db15efa033",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_helmet_color.png",
+      "sha256": "de2b5a59f158c4f77b66c8fb24a5a4c7f851b15566de1e030b9f3bce9e992f03",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_helmet_normal.png",
+      "sha256": "29506834d4f69c5d07d8dba5e718ee9947bc5f8dee090df6fe3a8f34dbe736b7",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_vest_color_desert.png",
+      "sha256": "c6303aeae0af79ae176c4cbc2846fac9da0c9b19d650c14d81760d83b9c865b5",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_vest_color.png",
+      "sha256": "1753752b34b21ce50f334baa63959f679f93b3fc856cbe42115a7fa7cdda25d0",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
+      "path": "UnityProject/Assets/Shooter/Art/Soldiers/britdawgmasterfunk-sf-operator/Resources/SoldierArt/sfop/sfop_vest_normal.png",
+      "sha256": "8160abf5ee1ca686f9ecb6689f0fc311853575bc37efc0953499cc647e62de7b",
+      "pack": "britdawgmasterfunk-sf-operator"
+    },
+    {
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/just-hand-with-gloves/Resources/SoldierArt/FirstPersonArms/hand_with_gloves.glb",
       "sha256": "77042c5112bbbbabbc365aaa93b3b6a09a07af93b4544608bf70cd3cfc202d1a",
       "pack": "just-hand-with-gloves"
@@ -532,28 +591,8 @@
       "pack": "quaternius-ual"
     },
     {
-      "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Adventurer.fbx",
-      "sha256": "2dd4bf1bc18968fdc5245863c25dfedcb572dbd63ae7581fe27ae4a8a063d6e3",
-      "pack": "quaternius-umm"
-    },
-    {
       "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Animations.fbx",
       "sha256": "259ed6f6e5f1bb2a15215a66a9ed02e8956083a281a8098103490d1a00292b7f",
-      "pack": "quaternius-umm"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Beach.fbx",
-      "sha256": "2ab227a41c6a8a594c61828fd63beec69b0d5f3d23edc2fd5a938e5859322862",
-      "pack": "quaternius-umm"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Casual2.fbx",
-      "sha256": "16087f97266eab15cbc154859dc9cb8c0dd068f7adcaa6ad4be685744bd61d49",
-      "pack": "quaternius-umm"
-    },
-    {
-      "path": "UnityProject/Assets/Shooter/Art/Soldiers/quaternius-umm/Resources/SoldierArt/umm/Suit.fbx",
-      "sha256": "fea0cd877573ec24e8882f3165708a1c6e3ed1aff7b886b3d867820dee916413",
       "pack": "quaternius-umm"
     },
     {

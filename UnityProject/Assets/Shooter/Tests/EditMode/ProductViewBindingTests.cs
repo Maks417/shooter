@@ -232,13 +232,14 @@ namespace Shooter.Tests
                 }
                 Assert.That(sawHeldShadowsOnly, Is.True, "Local human world weapon must also be ShadowsOnly.");
 
-                // T077 presentation kit: Team1 olive/slate (not flat blue); FP metal/polymer contrast.
-                var team1Mats = localBody[0].sharedMaterials;
+                // ADR-159 presentation kit: Team1 wears the licensed woodland colour maps untinted, with their normal maps.
+                var team1Mats = localBody.SelectMany(r => r.sharedMaterials).ToArray();
                 Assert.That(team1Mats.Length, Is.GreaterThanOrEqualTo(1));
-                Color uniform = team1Mats[0].GetColor("_BaseColor");
-                Assert.That(uniform.g, Is.GreaterThan(uniform.b - 0.02f),
-                    "Ally uniform must read olive/slate, not solid flat blue.");
-                Assert.That(uniform.b, Is.LessThan(0.40f));
+                var bodyMaterial = team1Mats.First(m => m.name == "Authored sfop_body");
+                Assert.That(bodyMaterial.GetTexture("_BaseMap").name, Is.EqualTo("sfop_body_color"));
+                Assert.That(bodyMaterial.GetTexture("_BumpMap").name, Is.EqualTo("sfop_body_normal"));
+                Color uniform = bodyMaterial.GetColor("_BaseColor");
+                Assert.That(uniform.r, Is.GreaterThan(0.99f)); Assert.That(uniform.g, Is.GreaterThan(0.99f)); Assert.That(uniform.b, Is.GreaterThan(0.99f));
                 var fpWeapon = camera.transform.Find("Local FP rifle").GetComponent<MeshRenderer>();
                 Assert.That(fpWeapon.sharedMaterials.Length, Is.GreaterThanOrEqualTo(2));
                 Assert.That(fpWeapon.sharedMaterials[0].GetFloat("_Metallic"), Is.GreaterThan(0.7f));
