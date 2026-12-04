@@ -81,6 +81,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./Tools/test_unity_results.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./Tools/test_test_results.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./Tools/test_artifact_retention.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./Tools/test_package_release.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./Tools/test_build_installer.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python Tools/test_render_counters.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python Tools/test_shader_build_counts.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./Tools/test_source_provenance.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./Tools/Test-SourceProvenance.ps1

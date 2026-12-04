@@ -13,5 +13,6 @@
 /UnityProject/[Rr]ecordings/
 *.csproj.user
 
-# Claude Code local state and agent worktrees
-.claude/
+# Claude Code local state and agent worktrees; shared project settings may be committed
+.claude/*
+!.claude/settings.json

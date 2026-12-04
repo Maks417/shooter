@@ -17,9 +17,9 @@ All C# lives under `UnityProject/Assets/Shooter/`, split into asmdefs with stric
 - `Contracts` (C0-v1) and `Game/Contracts` (Game-v1): BCL-only IDs/DTOs/ports, `noEngineReferences`. Frozen, with hashes in `contract-lock.json` and `game-contract-lock.json`. Changes need an ADR plus fixture migration.
 - `Generation/Core`: pure deterministic generators. `Generation/Editor` is the Unity-only asset compiler; runtime never references it. The content format is frozen in `content-format-lock.json` and the feature recipes in `feature-content-lock.json`.
 - `Simulation`: fixed 60 Hz authority (motor, combat, pose, AI, match, session, TDM). It has no Unity rendering, Editor or transport references. Tick order is specified in `docs/simulation-protocol.md`.
-- `World`: collision/nav adapters. `Content`: cache loading and map packages. `Networking`: codec, prediction and lag compensation, parked and dormant (ADR-076; no new code); it compiles only under `SHOOTER_NETWORKING` and is tested only by `Tools/Test-Networking.ps1` (ADR-120).
-- `Presentation`: client-only, read-only consumer of snapshots. It can never apply damage or mutate authority, and it is excluded under `UNITY_SERVER`.
-- `Bootstrap`: the only composition root (`Core`, `Client`, `Runtime`, `Release`, `Editor`). `ShooterBuild.*` Editor entry points (`BuildClient`, `BuildServer` (parked), `CompileContent`, `InitializeFoundation`, `WriteSettingsProvenance`, …) live here.
+- `World`: collision/nav adapters. `Content`: cache loading and map packages. Networking and the server target were removed by ADR-160 (git history keeps them).
+- `Presentation`: client-only, read-only consumer of snapshots. It can never apply damage or mutate authority.
+- `Bootstrap`: the only composition root (`Core`, `Client`, `Runtime`, `Release`, `Editor`). `ShooterBuild.*` Editor entry points (`BuildClient`, `CompileContent`, `InitializeFoundation`, `WriteSettingsProvenance`, …) live here.
 
 **Key non-obvious point:** every pure asmdef is also compiled outside Unity by a matching SDK project `Tools/<Assembly>/Shooter.<Assembly>.csproj` (e.g. `Tools/Contracts`, `Tools/Game.Contracts`, `Tools/Generation`, `Tools/Simulation`, `Tools/World.Runtime`, `Tools/Presentation.Model`, `Tools/Bootstrap.Core`), which globs the asmdef folder with `<Compile Include="../../UnityProject/Assets/Shooter/<folder>/**/*.cs">` and mirrors its references; `Tools/verify_asmdef_graph.py` fails when the two graphs drift. The xUnit projects `Tools/*.Tests` reference those projects instead of linking source (ADR-076). So code in those folders must stay C# 9 / .NET Standard 2.1-compatible and Unity-free unless the csproj explicitly excludes it. If you add a Unity-dependent file under a pure folder, the pure tests break. If you move code between folders, check the csproj globs and the asmdef graph.
 
@@ -61,7 +61,7 @@ Unity lanes need the locked editor. On a fresh checkout run Configure first: it 
 ```powershell
 ./Tools/Configure-Unity.ps1 -EditorPath '<editor>/Editor/Unity.exe'
 ./Tools/Test-Unity.ps1 -Mode EditMode     # or -Mode PlayMode; zero tests = failure
-./Tools/Build.ps1 -Target Client          # IL2CPP/D3D11; -Target Server (Mono) only on request, parked under ADR-076
+./Tools/Build.ps1 -Target Client          # IL2CPP/D3D11
 ./Tools/Smoke.ps1 -BuildRunDirectory <printed build-run dir>
 ./Tools/Compile-GameContent.ps1           # product map packages
 ./Tools/Package-Release.ps1 -ClientBuildRunDirectory <client build-run>

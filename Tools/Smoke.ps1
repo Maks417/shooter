@@ -11,12 +11,12 @@ $manifest = Get-Content -LiteralPath (Join-Path $buildRoot 'build-manifest.json'
 if ($manifest.result -cne 'Succeeded' -or $manifest.toolchainHash -cne $unity.LockHash) { throw 'Build manifest does not match the locked toolchain.' }
 $run = New-ShooterRun "smoke-$($manifest.target.ToLowerInvariant())" $unity
 try {
-    if ($manifest.target -cnotin @('Client', 'Server')) { throw 'Unknown smoke build target.' }
+    if ($manifest.target -cne 'Client') { throw 'Unknown smoke build target.' }
     Assert-ShooterPackedProvenance $manifest
     $player = Join-Path $buildRoot 'player/Shooter.exe'
     $log = Join-Path $run.Path 'player.log'
     $arguments = @('-batchmode','-logFile',$log,'-shooterSmokeSeconds','2','-shooterProfile','Low')
-    if ($manifest.target -eq 'Server') { $arguments += '-nographics' } else { $arguments += '-force-d3d11' }
+    $arguments += '-force-d3d11'
     Invoke-ShooterProcess -Executable $player -ProcessArguments $arguments -WorkingDirectory (Split-Path -Parent $player) -LogPath (Join-Path $run.Path 'process.log') -TimeoutSeconds $TimeoutSeconds
     if (!(Test-Path -LiteralPath $log -PathType Leaf)) { throw 'Player produced no fresh smoke log.' }
     $readyMarker = 'SHOOTER_READY_' + $manifest.target.ToUpperInvariant()
@@ -80,12 +80,6 @@ try {
         $run.Report['mapCacheRoot'] = $cache
         $run.Report['requirePrebuiltNav'] = $requirePrebuilt
         $run.Report['mapLoads'] = $mapReports
-    }
-    if ($manifest.target -eq 'Server') {
-        foreach ($assembly in @('Shooter.Presentation.dll','Shooter.Bootstrap.Client.dll')) {
-            if (Test-Path -LiteralPath (Join-Path $buildRoot "player/Shooter_Data/Managed/$assembly")) { throw "Server includes client assembly: $assembly" }
-        }
-        if (@($manifest.graphicsSourceAssets).Count) { throw 'Server build manifest contains graphics payloads.' }
     }
     $run.Report['buildManifestSha256'] = Get-ShooterHash (Join-Path $buildRoot 'build-manifest.json')
     $run.Report.result = 'PASS'

@@ -1,6 +1,6 @@
 # Architecture and domain model
 
-The product is a single offline client process: one human plus local bots. Networking is parked under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence). Simulation is the single authority and Presentation is a read-only consumer.
+The product is a single offline client process: one human plus local bots. There is no networking code ([ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence), removed by ADR-160). Simulation is the single authority and Presentation is a read-only consumer.
 
 Read [contracts](contract-details.md), [Game-v1](game-session-contracts.md) and [repo layout](repo-layout.md) before you change a boundary.
 
@@ -22,7 +22,6 @@ Read [contracts](contract-details.md), [Game-v1](game-session-contracts.md) and 
 | Shooter.World.Unity (`World/`) | PhysX queries, NavMesh adapter, map runtime | World.Runtime, Generation.Core, Content.Maps, Unity |
 | Shooter.Presentation.Model | Unity-free view, HUD, menu, scoreboard, mixer and FX models | Contracts, Game.Contracts, VectorMath |
 | Shooter.Presentation | URP rendering, authored soldier rig, input, audio/FX adapters, session views | Presentation.Model, Contracts, Game.Contracts, Game.SessionPorts, Game.Settings, Content.Maps, Content.Runtime, Generation.Core, VectorMath, Unity |
-| Shooter.Networking (parked) | Codec, prediction history, authority adapter; dormant, referenced by no Unity assembly, compiled only under `SHOOTER_NETWORKING` (never defined, so not in players) and tested only by `Tools/Networking.Tests` ([ADR-120](decisions.md#adr-120--accepted-parked-networking-behind-a-define-and-build-once-pure-lanes)) | Contracts, Bootstrap.Core, Simulation |
 | Shooter.Bootstrap.Core / .Runtime / .Release / .Client | The only composition root, tick driver, release helpers | Runtime assemblies |
 | Shooter.Build.Editor / .FeatureBuild.Editor | `ShooterBuild.*` entry points, native content build (NVB1 bakes and the ADR-133 prebuilt NavMesh install bundle), feature compilers | Bootstrap, World.Unity (install data), AssetCompiler.Editor |
 
@@ -31,7 +30,7 @@ Every pure asmdef has a matching `Tools/<Assembly>/Shooter.<Assembly>.csproj`. `
 Boundary rules:
 - Contracts never reference features.
 - Simulation never references renderers, animation, Editor APIs or transport.
-- Presentation cannot apply damage or mutate authority. It reaches the session only through `Shooter.Game.SessionPorts`, and `Tools/verify_asmdef_graph.py` fails if Presentation or Presentation.Model references Game.Session, Simulation or Networking.
+- Presentation cannot apply damage or mutate authority. It reaches the session only through `Shooter.Game.SessionPorts`, and `Tools/verify_asmdef_graph.py` fails if Presentation or Presentation.Model references Game.Session or Simulation.
 - The largest classes are split by concern into partial files (T195): `CombatAiDirector.{Perception,Decision,Navigation,Command}.cs`, `ProductSessionView.{Hud,Audio,CombatFeedback,Camera}.cs` and `ProductShellHost.{Menus,Armory,Settings,Results,Career}.cs`. New work goes into the file for its concern. `Tools/split_partial.py` moves whole members byte-for-byte when a file needs another split.
 - Client view modes (product shell, TDM benchmark, galleries, foundation view) are an ordered table in `FoundationClientComposition.Modes`. A new view is one entry, not another branch. The diagnostic views stay in the player, because `Smoke-Gallery.ps1` and `Measure-Rig.ps1` run them from the client build.
 - The compiler is Editor/tools-only and never referenced at runtime ([ADR-018](decisions.md#adr-018--accepted-initial-p02-compiler-format-and-byte-cache-boundary)).

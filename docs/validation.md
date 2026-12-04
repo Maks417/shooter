@@ -22,7 +22,7 @@ Results are recorded in wrapper reports and milestone handoffs, never on this pa
 | V13 UI/visual | 720p at maximum UI scale, reduced motion, image review | No clipping; readable contrast; signed visual review |
 | V14 Docs/contracts sync | `docs/verify_docs.py`, lock verifiers | Zero broken links; versions documented |
 
-Networking (V11) is parked under ADR-076.
+Networking (V11) was removed with the networking code (ADR-076, ADR-160).
 
 ## Negative and property tests
 

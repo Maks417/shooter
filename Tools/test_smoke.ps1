@@ -21,8 +21,7 @@ function Assert-ShooterPackedProvenance($Manifest) {}
 function Get-ShooterHash($Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Invoke-ShooterProcess {
     param($Executable, $ProcessArguments, $WorkingDirectory, $LogPath, $TimeoutSeconds)
-    $expected = if ($script:fixture.target -ceq 'Server') { '-nographics' } else { '-force-d3d11' }
-    if ($ProcessArguments -cnotcontains $expected) { throw 'Expected client/server process argument missing.' }
+    if ($ProcessArguments -cnotcontains '-force-d3d11') { throw 'Expected client process argument missing.' }
     $logIndex = [Array]::IndexOf($ProcessArguments, '-logFile') + 1
     $text = $script:fixture.log
     $benchmark = [Array]::IndexOf($ProcessArguments, '-shooterBenchmark')
@@ -43,7 +42,7 @@ $goodMap = "SHOOTER_LOAD_PHASE phase=navmesh-install map={map} polygons=1200 sou
 $runtimeMap = $goodMap.Replace('source=prebuilt', 'source=runtime reason=not-shipped')
 $cases = @(
     @{ name='client-minimum'; target='Client'; log="SHOOTER_READY_CLIENT`nSHOOTER_SMOKE_PASS mode=Client ticks=60`n"; pass=$true },
-    @{ name='server-120'; target='Server'; log="SHOOTER_READY_SERVER`r`nSHOOTER_SMOKE_PASS mode=Server ticks=120`r`n"; pass=$true },
+    @{ name='server-target-rejected'; target='Server'; log="SHOOTER_READY_SERVER`r`nSHOOTER_SMOKE_PASS mode=Server ticks=120`r`n"; pass=$false },
     @{ name='unity-stack-lines'; target='Client'; log="Unity startup`nSHOOTER_READY_CLIENT`nUnityEngine.Debug:Log (object)`nSHOOTER_SMOKE_PASS mode=Client ticks=120`nUnityEngine.Debug:Log (object)"; pass=$true },
     @{ name='missing-ready'; target='Client'; log='SHOOTER_SMOKE_PASS mode=Client ticks=120'; pass=$false },
     @{ name='wrong-ready'; target='Client'; log="SHOOTER_READY_SERVER`nSHOOTER_SMOKE_PASS mode=Client ticks=120"; pass=$false },

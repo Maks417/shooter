@@ -22,7 +22,6 @@ Do not run two SDK wrappers that build at the same time in one checkout, because
 ./Tools/Test-Game.ps1             # Game-v1, TDM, settings, workloads
 ./Tools/Test-Maps.ps1             # map catalog, spawn and package tests
 ./Tools/Test-SourceProvenance.ps1 # Assets sources, .meta/GUID completeness, settings provenance
-./Tools/Test-Networking.ps1       # parked networking only (ADR-120); not part of the default lanes
 python docs/fixtures/verify_fixtures.py
 python docs/verify_docs.py
 python Tools/verify_contract_lock.py
@@ -107,7 +106,6 @@ Every Unity wrapper re-runs the curation check. After one full hash verification
 - Staging hard-links player, content and audio files instead of copying them (`stagedHardLinks` / `stagedCopies` in `validation.json`). It falls back to copying across volumes. The inventory hashes every staged file, and `Build-Installer` re-checks it, so a source rewritten in place cannot ship unnoticed.
 - The ZIP is an internal artifact and is opt-in (`-Zip`). It is written with `System.IO.Compression.ZipFile` and verified by hashing every entry stream against the inventory, without extracting it.
 - The installer is described in [installer](features/windows-installer.md) ([ADR-041](decisions.md#adr-041--accepted-inno-setup-per-user-installer-and-in-place-upgrade-t073)).
-- `-Target Server` builds only on request and is parked (ADR-076).
 
 **Real-client view recording** (review only, never acceptance; [ADR-129](decisions.md#adr-129--accepted-licensed-first-person-arms-wrapped-support-grips-strafe-clip-facing-and-grenade-start-contact)):
 - `./Tools/Record-ViewModel.ps1 -BuildRunDirectory <build-client run> -OutDir <dir>` starts the built player windowed, enters a match from Main, and records it with ffmpeg (which must be on `PATH`).

@@ -20,7 +20,5 @@
   "autoReferenced": false,
   "allowUnsafeCode": false,
   "noEngineReferences": false,
-  "defineConstraints": [
-    "!UNITY_SERVER"
-  ]
+  "defineConstraints": []
 }
