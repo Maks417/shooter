@@ -53,6 +53,11 @@
       "minimum": 0,
       "maximum": 1
     },
+    "renderScale": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1
+    },
     "qualityTier": {
       "type": "integer",
       "minimum": 0,

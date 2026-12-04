@@ -407,5 +407,30 @@ namespace Shooter.Game.Contracts.Tests
             string json = Encoding.UTF8.GetString(UserSettingsJson.Encode(quiet)).Replace("\"musicVolume\":0.25", "\"musicVolume\":-1");
             Assert.False(UserSettingsJson.TryDecodeText(json, out _, out diagnostic));
         }
+        [Fact]
+        public void RenderScale_defaults_for_older_files_roundtrips_and_is_bounded()
+        {
+            // ADR-155: additive schema-2 key; the shipped fixture predates it.
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "user-settings.valid.json");
+            Assert.True(UserSettingsJson.TryDecodeText(File.ReadAllText(path), out var legacy, out string diagnostic), diagnostic);
+            Assert.Equal(1f, legacy!.RenderScale);
+            Assert.Equal(1f, UserSettings.Defaults.RenderScale);
+
+            var scaled = new UserSettings(2, 1f, 1f, 0.7f, 0, 1280, 720, DisplayMode.Windowed, false, 60, 80f, 0.1f, false, 1f,
+                false, false, 1f, false, UserSettings.DefaultBindings(), renderScale: 0.75f);
+            Assert.True(UserSettingsJson.TryDecode(UserSettingsJson.Encode(scaled), out var again, out diagnostic), diagnostic);
+            Assert.Equal(0.75f, again!.RenderScale);
+
+            // Copies made by the editors keep the scale, and it is not part of the Keep/Revert display surface.
+            Assert.Equal(0.75f, new InputBindingEditor(again.Bindings).WithBindings(again).RenderScale);
+            Assert.True(again.SameDisplaySurface(scaled));
+
+            Assert.Throws<ArgumentException>(() => new UserSettings(2, 1f, 1f, 0.7f, 0, 1280, 720, DisplayMode.Windowed, false, 60,
+                80f, 0.1f, false, 1f, false, false, 1f, false, UserSettings.DefaultBindings(), renderScale: 0.4f));
+            Assert.Throws<ArgumentException>(() => new UserSettings(2, 1f, 1f, 0.7f, 0, 1280, 720, DisplayMode.Windowed, false, 60,
+                80f, 0.1f, false, 1f, false, false, 1f, false, UserSettings.DefaultBindings(), renderScale: 1.1f));
+            string json = Encoding.UTF8.GetString(UserSettingsJson.Encode(scaled)).Replace("\"renderScale\":0.75", "\"renderScale\":2");
+            Assert.False(UserSettingsJson.TryDecodeText(json, out _, out diagnostic));
+        }
     }
 }

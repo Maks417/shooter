@@ -9,10 +9,11 @@ The reference machine is a Ryzen 5 4600H with integrated Radeon, 16 GB DDR4-3200
 | Control | Low (reference) | Balanced | High |
 |---|---|---|---|
 | Internal render | 1280×720, scale 1.0 for acceptance | 1600×900 | 1920×1080 |
-| Directional shadow | Soft, 2 cascades, 50 m, 2048 atlas ([ADR-116](decisions.md#adr-116--accepted-realistic-map-colour-texture-and-shadows-materialnoise-120)) | Soft, 3 cascades, 80 m, 2048 | Soft, 3 cascades, 100 m, 4096 ([ADR-132](decisions.md#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution)) |
+| Directional shadow | Soft (Low quality), 2 cascades, 50 m, 2048 atlas ([ADR-116](decisions.md#adr-116--accepted-realistic-map-colour-texture-and-shadows-materialnoise-120)) | Soft (Medium), 3 cascades, 80 m, 2048 | Soft (Medium, [ADR-154](decisions.md#adr-154--accepted-frame-cost-round-three-pose-rate-by-distance-budgeted-spawns-a-lighter-high-tier-and-depth-priming)), 3 cascades, 100 m, 4096 ([ADR-132](decisions.md#adr-132--accepted-frame-cost-round-two-frustum-pose-culling-batched-soldiers-avatar-pool-one-quad-minimap-and-play-log-attribution)) |
 | Additional lights | ≤2 per object, no shadows | ≤4, no shadows | ≤4; a local shadow needs budget proof |
-| MSAA / post | Off, FXAA; simple grade | 2×, HDR grade, bloom | 4×, HDR grade, bloom |
-| AO / SSR / volumetrics | Off | SSAO half resolution | SSAO full resolution; SSR and volumetrics not used |
+| MSAA / post | Off, FXAA; simple grade | 2×, HDR grade, bloom | 2× (ADR-154; was 4×), HDR grade, bloom |
+| Depth priming | On (ADR-154; default follows the A/B benchmark) | Off (MSAA) | Off (MSAA) |
+| AO / SSR / volumetrics | Off | SSAO half resolution, normals from depth | SSAO full resolution, normals from depth; SSR and volumetrics not used |
 | Texture layers | 256 typical, 512 hero | 512 | 1024 hero |
 | Licensed map surfaces | 512 px, anisotropy 2× ([ADR-139](decisions.md#adr-139--accepted-licensed-surfaces-on-low-packed-lit-mask-tier-anisotropy-and-a-512-px-low-mip-limit)) | 1024 px, 8× | 1024 px, 16× |
 | Anisotropy | 2× | 8× | 16× |

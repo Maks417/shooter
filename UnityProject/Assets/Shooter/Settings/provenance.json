@@ -6,11 +6,11 @@
     "sources": [
         {
             "path": "UnityProject/Assets/Shooter/Bootstrap/Editor/ShooterBuild.cs",
-            "sha256": "63fef23cd2ce6da40cef983444dea521b4bc34a799c1bf46dd474cc09436cb12"
+            "sha256": "39eb5ba6f202a079889c21cd844b0cacce35e554f93184125d0eb57790a284ba"
         },
         {
             "path": "UnityProject/Assets/Shooter/Bootstrap/Editor/ShooterPostProcessingBuild.cs",
-            "sha256": "09d85c193a0d4d7d804cb908e7754bea10f9fb16d25113b43badc357f0c50086"
+            "sha256": "8988e7585d34625a8b5a555d0b71f19ad5848161f8db738e7fb78a6b7c4738ab"
         }
     ],
     "artifacts": [
@@ -56,11 +56,11 @@
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/FoundationRendererBalanced.asset",
-            "sha256": "669909f5a72f0bc84880523439c69acfe67cb1a18165c3b4a9100dc4368cde57"
+            "sha256": "6e3efc9ad745862583ec2459c0f3802dd07a8d825734fa3746935046ea3c616c"
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/FoundationRendererHigh.asset",
-            "sha256": "a3e9c12d23b43bc242f1fdea745cf7d3a980a00916e355502de802bf15ef1504"
+            "sha256": "eb020306f3078ab838a15f0f62b8a7dd2d7a284562d3ce5ea3298e6efd559322"
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/HarnessMaterial.mat",
@@ -68,7 +68,7 @@
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/High.asset",
-            "sha256": "92c6969f9d1c7607c0b0db23cadaaf16e53da932003bd9de013f271e64a95876"
+            "sha256": "39e7c446d77bbe25607f2419e59b03d13814bd579c8d27a71734120c326379c9"
         },
         {
             "path": "UnityProject/Assets/Shooter/Settings/Low.asset",

@@ -350,13 +350,17 @@ namespace Shooter.Game.Contracts
         }
     }
 
-    /// <summary>Immutable local presentation/input preferences. Schema 2 per ADR-036 (+ optional musicVolume, ADR-096); no gameplay mutation.</summary>
+    /// <summary>Immutable local presentation/input preferences. Schema 2 per ADR-036 (+ optional musicVolume, ADR-096; + optional renderScale, ADR-155); no gameplay mutation.</summary>
     public sealed class UserSettings
     {
         public const string SchemaId = "shooter.user-settings.v2";
         public const string ReservedEscapeControl = "Key.Escape";
         /// <summary>Default music channel level when a file predates ADR-096 or omits the key.</summary>
         public const float DefaultMusicVolume = 0.6f;
+        /// <summary>ADR-155: 3D render scale when a file omits the key (native), and its bounds.</summary>
+        public const float DefaultRenderScale = 1f;
+        public const float MinRenderScale = 0.5f;
+        public const float MaxRenderScale = 1f;
 
         public uint Schema { get; }
         public float MasterVolume { get; }
@@ -364,6 +368,8 @@ namespace Shooter.Game.Contracts
         public float UiVolume { get; }
         /// <summary>Music channel (menu theme, match beds, stingers); multiplied by master. ADR-096.</summary>
         public float MusicVolume { get; }
+        /// <summary>ADR-155: fraction of the output resolution the 3D scene renders at (UI stays native). Visual only.</summary>
+        public float RenderScale { get; }
         public byte QualityTier { get; }
         public int ResolutionWidth { get; }
         public int ResolutionHeight { get; }
@@ -400,7 +406,8 @@ namespace Shooter.Game.Contracts
             float contrast,
             bool subtitles,
             IReadOnlyList<InputBinding> bindings,
-            float musicVolume = DefaultMusicVolume)
+            float musicVolume = DefaultMusicVolume,
+            float renderScale = DefaultRenderScale)
         {
             GameRequire.That(schema == GameContractVersion.SettingsSchema, nameof(schema));
             GameRequire.Finite(masterVolume, nameof(masterVolume));
@@ -411,6 +418,8 @@ namespace Shooter.Game.Contracts
             GameRequire.That(uiVolume >= 0f && uiVolume <= 1f, nameof(uiVolume));
             GameRequire.Finite(musicVolume, nameof(musicVolume));
             GameRequire.That(musicVolume >= 0f && musicVolume <= 1f, nameof(musicVolume));
+            GameRequire.Finite(renderScale, nameof(renderScale));
+            GameRequire.That(renderScale >= MinRenderScale && renderScale <= MaxRenderScale, nameof(renderScale));
             GameRequire.That(qualityTier <= 2, nameof(qualityTier));
             GameRequire.That(resolutionWidth >= GameContractVersion.MinResolutionWidth, nameof(resolutionWidth));
             GameRequire.That(resolutionHeight >= GameContractVersion.MinResolutionHeight, nameof(resolutionHeight));
@@ -430,6 +439,7 @@ namespace Shooter.Game.Contracts
             EffectsVolume = effectsVolume;
             UiVolume = uiVolume;
             MusicVolume = musicVolume;
+            RenderScale = renderScale;
             QualityTier = qualityTier;
             ResolutionWidth = resolutionWidth;
             ResolutionHeight = resolutionHeight;

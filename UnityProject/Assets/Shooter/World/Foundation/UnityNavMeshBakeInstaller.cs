@@ -144,7 +144,15 @@ namespace Shooter.World
         {
             if (TrySamplePosition(point, maxDistance, out sampled)) return true;
             var lowered = new Float3(point.X, point.Y - Settings.AgentHeight * 0.5f, point.Z);
-            return TrySamplePosition(lowered, maxDistance, out sampled);
+            if (TrySamplePosition(lowered, maxDistance, out sampled)) return true;
+            // ADR-154: 0.3.32/0.3.33 logs still missed 5-20 % of goals (Old Town 636 of 3,105 paths). A goal on a
+            // stair, a ramp or beside a ledge has its floor more than one sample sphere below the lowered point. One
+            // taller search accepts only a floor under the point and within the same horizontal reach.
+            if (!TrySamplePosition(lowered, maxDistance + Settings.AgentHeight, out var wide)) return false;
+            float dx = wide.X - point.X, dz = wide.Z - point.Z;
+            if (dx * dx + dz * dz > maxDistance * maxDistance || wide.Y > point.Y + 0.05f) return false;
+            sampled = wide;
+            return true;
         }
 
         /// <summary>

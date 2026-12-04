@@ -238,6 +238,10 @@ namespace Shooter.Presentation.Session
             actors = ProductActorPresentation.Create(transform, camera);
             // Soldiers no camera or shadow map drew last frame keep their last pose and only follow their feet.
             actors.CullHiddenPoses = true;
+            // ADR-154: far soldiers in view are posed every second or third frame.
+            actors.PoseRateByDistance = true;
+            // ADR-154: at most ~6 ms of new soldier bodies per frame.
+            actors.SpawnBudgetMilliseconds = 6;
             // ADR-107: read-only sight lookup so every soldier's gun shows the sight the authority issued.
             actors.SightReader = entity => session != null && session.TryGetPrimarySight(entity, out var sight) ? sight : default;
             actors.LocalHandling = localHandlingScale;
@@ -603,11 +607,7 @@ namespace Shooter.Presentation.Session
                     actors.Sync(
                         snap,
                         session,
-                        i =>
-                        {
-                            session.TryGetCosmeticCorpse(i, out var corpse);
-                            return corpse;
-                        },
+                        corpseReader ??= ReadCorpse,
                         session.CosmeticCorpseCount,
                         session.HumanEntityId,
                         aimHeld,
@@ -617,11 +617,7 @@ namespace Shooter.Presentation.Session
                         movementReader,
                         reducedMotion: reducedCameraMotion);
                     actors.SyncDroppedWeapons(
-                        i =>
-                        {
-                            session.TryGetDroppedWeapon(i, out var dropped);
-                            return dropped;
-                        },
+                        droppedReader ??= ReadDropped,
                         session.DroppedWeaponCount,
                         Time.unscaledTime);
                     visualReview?.SetContext(boundMapId, CurrentQualityName(), session.CompletedTick);
@@ -639,6 +635,22 @@ namespace Shooter.Presentation.Session
             }
 
             TickAccessibilityPresentation(Time.unscaledDeltaTime);
+        }
+
+        // ADR-154: cached delegates; the lambdas they replace allocated two closures per frame.
+        private System.Func<int, ActorLifecycleState>? corpseReader;
+        private System.Func<int, DroppedWeaponView>? droppedReader;
+        private ActorLifecycleState ReadCorpse(int index)
+        {
+            ActorLifecycleState corpse = default;
+            session?.TryGetCosmeticCorpse(index, out corpse);
+            return corpse;
+        }
+        private DroppedWeaponView ReadDropped(int index)
+        {
+            DroppedWeaponView dropped = default;
+            session?.TryGetDroppedWeapon(index, out dropped);
+            return dropped;
         }
 
         public LocalPlayerCommand? SampleHuman(uint tick)

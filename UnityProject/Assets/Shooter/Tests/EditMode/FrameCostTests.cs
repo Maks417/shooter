@@ -56,6 +56,20 @@ namespace Shooter.Tests
         }
 
         [Test]
+        public void DistantSoldiersInViewArePosedLessOftenUnlessAiming()
+        {
+            // ADR-154: every frame up close, every second frame past 25 m, every third past 60 m.
+            Assert.That(ProductActorPresentation.PoseInterval(0f, false), Is.EqualTo(1));
+            Assert.That(ProductActorPresentation.PoseInterval(ProductActorPresentation.HalfPoseRateMeters, false), Is.EqualTo(1));
+            Assert.That(ProductActorPresentation.PoseInterval(ProductActorPresentation.HalfPoseRateMeters + .1f, false), Is.EqualTo(2));
+            Assert.That(ProductActorPresentation.PoseInterval(ProductActorPresentation.ThirdPoseRateMeters, false), Is.EqualTo(2));
+            Assert.That(ProductActorPresentation.PoseInterval(ProductActorPresentation.ThirdPoseRateMeters + .1f, false), Is.EqualTo(3));
+            // A magnified view brings far soldiers close: aiming poses everyone in view every frame.
+            Assert.That(ProductActorPresentation.PoseInterval(200f, true), Is.EqualTo(1));
+            Assert.That(ProductActorPresentation.PoseInterval(float.NaN, false), Is.EqualTo(1));
+        }
+
+        [Test]
         public void ShadowReachFollowsSunElevationAndIsClamped()
         {
             Assert.That(ProductActorPresentation.ShadowReach(Vector3.down, 2f, 14f).magnitude, Is.EqualTo(0f).Within(1e-5f));

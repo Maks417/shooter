@@ -210,7 +210,7 @@ public static class ShooterBuild
             // ADR-116: Low gets soft shadows too, at SoftShadowQuality.Low (the owner allowed the Low-tier change).
             serializedPipeline.FindProperty("m_SoftShadowsSupported").boolValue = true;
             var softQuality = serializedPipeline.FindProperty("m_SoftShadowQuality");
-            if (softQuality != null) softQuality.intValue = i == 2 ? 3 : i == 1 ? 2 : 1; // SoftShadowQuality.High / Medium / Low
+            if (softQuality != null) softQuality.intValue = i == 0 ? 1 : 2; // SoftShadowQuality.Low on Low, Medium on Balanced and High (ADR-154: High was High, 16 taps)
             serializedPipeline.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)LightRenderingMode.PerPixel;
             serializedPipeline.FindProperty("m_AdditionalLightShadowsSupported").boolValue = false;
             // ADR-134: Balanced/High blend the box-projected quadrant probes; Low keeps one unblended probe.
@@ -294,7 +294,9 @@ public static class ShooterBuild
     });
 
     /// <summary>ADR-103 per-profile render budgets (Low, Balanced, High); FoundationEditorTests asserts the same values.</summary>
-    internal static readonly int[] ProfileMsaa = { 1, 2, 4 };
+    // ADR-154: High 4x -> 2x. The 0.3.33 play log ran GPU-bound at 1080p High on the reference integrated GPU
+    // (GPU p50 about 31 ms); 4x HDR colour and depth is the largest bandwidth cost there.
+    internal static readonly int[] ProfileMsaa = { 1, 2, 2 };
     // ADR-132: High 150 m / 4 cascades -> 100 m / 3. The playable maps are about 102 m corner to corner, so the old
     // fourth cascade drew backdrop the player never fights in; the same 4096 atlas now covers 3 nearer cascades.
     internal static readonly float[] ProfileShadowDistance = { 50, 80, 100 }; // ADR-116: Low 40 -> 50 m

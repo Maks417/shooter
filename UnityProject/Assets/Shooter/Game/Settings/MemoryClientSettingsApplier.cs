@@ -103,7 +103,8 @@ namespace Shooter.Game.Settings
                     applied.Contrast,
                     applied.Subtitles,
                     CopyBindings(applied),
-                    applied.MusicVolume);
+                    applied.MusicVolume,
+                    applied.RenderScale);
             }
             pendingDisplay = null;
             RevertCount++;
@@ -131,7 +132,8 @@ namespace Shooter.Game.Settings
                 source.Contrast,
                 source.Subtitles,
                 CopyBindings(source),
-                source.MusicVolume);
+                source.MusicVolume,
+                source.RenderScale);
 
         private static InputBinding[] CopyBindings(UserSettings source)
         {

@@ -121,7 +121,8 @@ namespace Shooter.Game.Settings
                 source.Contrast,
                 source.Subtitles,
                 CopyBindings(source),
-                source.MusicVolume);
+                source.MusicVolume,
+                source.RenderScale);
         }
 
         private static UserSettings Clone(UserSettings source)
@@ -146,7 +147,8 @@ namespace Shooter.Game.Settings
                 source.Contrast,
                 source.Subtitles,
                 CopyBindings(source),
-                source.MusicVolume);
+                source.MusicVolume,
+                source.RenderScale);
         }
 
         private static InputBinding[] CopyBindings(UserSettings source)
@@ -165,7 +167,7 @@ namespace Shooter.Game.Settings
             if (!a.SameDisplaySurface(b)) return false;
             if (a.HipFovDegrees != b.HipFovDegrees || a.MouseSensitivity != b.MouseSensitivity || a.InvertY != b.InvertY) return false;
             if (a.UiScale != b.UiScale || a.ReducedCameraMotion != b.ReducedCameraMotion || a.ReducedFlash != b.ReducedFlash) return false;
-            if (a.Contrast != b.Contrast || a.Subtitles != b.Subtitles) return false;
+            if (a.Contrast != b.Contrast || a.Subtitles != b.Subtitles || a.RenderScale != b.RenderScale) return false;
             if (a.Bindings.Count != b.Bindings.Count) return false;
             for (int i = 0; i < a.Bindings.Count; i++)
                 if (!a.Bindings[i].Equals(b.Bindings[i])) return false;

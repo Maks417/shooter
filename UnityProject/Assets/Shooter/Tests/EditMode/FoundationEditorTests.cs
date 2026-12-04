@@ -32,7 +32,7 @@ namespace Shooter.Tests
             Assert.That(QualitySettings.names, Is.EqualTo(new[] { "Low", "Balanced", "High" }));
             Assert.That(AssetDatabase.GetAssetPath(GraphicsSettings.defaultRenderPipeline), Is.EqualTo("Assets/Shooter/Settings/Low.asset"));
             float[] distances = { 50, 80, 100 }; int[] lights = { 2, 4, 4 }; int[] atlases = { 2048, 2048, 4096 };
-            int[] cascades = { 2, 3, 3 }; int[] msaa = { 1, 2, 4 }; // ADR-103 quality uplift; ADR-116 Low soft 50 m / 2048 shadows; ADR-132 High 100 m / 3.
+            int[] cascades = { 2, 3, 3 }; int[] msaa = { 1, 2, 2 }; // ADR-154 High 2x; ADR-103 quality uplift; ADR-116 Low soft 50 m / 2048 shadows; ADR-132 High 100 m / 3.
             bool[] hdr = { false, true, true }; // ADR-080: Low stays LDR for the reference gate.
             for (int i = 0; i < 3; i++)
             {
