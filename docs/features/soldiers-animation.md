@@ -7,7 +7,7 @@ Soldiers are the largest visual and engineering risk. The code lives in:
 
 **Product body ([ADR-124](../decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)).** In the product, players and bots wear a licensed authored body: CC0 humanoid models and animation clips under `Assets/Shooter/Art/Soldiers`, hash-pinned in `Tools/art-sources.json`. The generated soldier below remains the semantic motion rig and the diagnostics body (`ProductActorPresentation.UseAuthoredBodies = false`, the soldier gallery). See [authored body](#authored-body).
 
-The fixed anatomy, joint IDs, bind transforms, loft counts and the iteration history are in the hash-locked [soldier baseline](../soldier-baseline.md). P05 status is in the [defect inventory](../visual-defect-inventory.md). Animation never drives character movement; the capsule simulation owns root translation.
+The skeleton (joint IDs and bind transforms) is `Generation/Core/Soldiers/SoldierSkeleton.cs`; the generated body mesh and its baseline page were deleted by ADR-160 (git history keeps them). P05 status is in the [defect inventory](../visual-defect-inventory.md). Animation never drives character movement; the capsule simulation owns root translation.
 
 ## Body, kit and skeleton
 

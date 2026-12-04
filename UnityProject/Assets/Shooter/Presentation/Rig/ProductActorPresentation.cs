@@ -574,41 +574,17 @@ namespace Shooter.Presentation.Rig
                         continue;
                     }
                     var set = new WeaponMeshSet();
-                    var licensedProp = LicensedProps.ForMeshKey(source.MeshKey);
-                    if (source.Packaged == (licensedProp != null))
-                        throw new InvalidOperationException("Weapon mesh catalog and licensed prop catalog disagree on " + source.MeshKey + ".");
-                    // ADR-160: a generated mesh is packaged only for a key no licensed model draws. The camera sees
-                    // equipment at arm's length even on Low, so the local copy stays LOD0.
-                    MeshData? heldData = source.Packaged ? MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, weaponLod) : null;
-                    MeshData? localData = !source.Packaged ? null : weaponLod == 0 ? heldData : MapVisualClosure.DecodeWeaponLod(visuals, source.MeshKey, 0);
-                    MeshData iconData;
-                    LicensedPropMesh? licensedArt = null;
-                    if (licensedProp != null)
-                    {
-                        // ADR-152/153: a licensed model draws the weapon in every hand, dropped and in flight, with its own
-                        // pinned textures, and traces the HUD and kill-feed icon. A gun brings its own magazine and cycle part.
-                        var art = licensedArt = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
-                        set.Held = set.Local = art.Mesh;
-                        licensedPropPalettes[art.Mesh] = art.Materials;
-                        if (art.Magazine != null) { set.Magazine = art.Magazine; licensedPropPalettes[art.Magazine] = art.MagazineMaterials!; }
-                        if (art.Cycle != null) { set.Cycle = art.Cycle; licensedPropPalettes[art.Cycle] = art.CycleMaterials!; }
-                        iconData = art.Silhouette;
-                    }
-                    else
-                    {
-                        set.Held = Own(Upload(heldData!, false));
-                        set.Local = weaponLod == 0 ? set.Held : Own(Upload(localData!, false));
-                        iconData = localData!;
-                    }
-                    var silhouetteParts = new List<MeshData> { iconData };
-                    MeshData? cycle = null;
-                    if (licensedArt == null)
-                    {
-                        var magazine = MapVisualClosure.DecodeWeaponMagazine(visuals, source.MeshKey);
-                        if (magazine != null) { set.Magazine = Own(Upload(magazine, false)); silhouetteParts.Add(magazine); }
-                        cycle = MapVisualClosure.DecodeWeaponCycle(visuals, source.MeshKey);
-                        if (cycle != null) { set.Cycle = Own(Upload(cycle, false)); silhouetteParts.Add(cycle); }
-                    }
+                    // ADR-152/153, ADR-160: a licensed model draws every gun, the knife and the grenade in every hand,
+                    // dropped and in flight, with its own pinned textures, and traces the HUD and kill-feed icon. A gun
+                    // brings its own magazine and cycle part.
+                    var licensedProp = LicensedProps.ForMeshKey(source.MeshKey)
+                        ?? throw new InvalidOperationException("No licensed model is defined for weapon mesh key " + source.MeshKey + ".");
+                    var licensedArt = LicensedPropMesh.Load(licensedProp, value => owned.Add(value));
+                    set.Held = set.Local = licensedArt.Mesh;
+                    licensedPropPalettes[licensedArt.Mesh] = licensedArt.Materials;
+                    if (licensedArt.Magazine != null) { set.Magazine = licensedArt.Magazine; licensedPropPalettes[licensedArt.Magazine] = licensedArt.MagazineMaterials!; }
+                    if (licensedArt.Cycle != null) { set.Cycle = licensedArt.Cycle; licensedPropPalettes[licensedArt.Cycle] = licensedArt.CycleMaterials!; }
+                    var silhouetteParts = new List<MeshData> { licensedArt.Silhouette };
                     // ADR-107: a gun's icon includes its factory sight, decoded straight from the package.
                     foreach (var row in WeaponVisualProfiles.All)
                     {
@@ -622,14 +598,14 @@ namespace Shooter.Presentation.Rig
                                 ? Shifted(licensedSightModel.Body, ProceduralRail(sightSource.MountKind!))
                                 : MapVisualClosure.DecodeWeaponLod(visuals, sightKey, 0);
                             // ADR-153: on a licensed gun the factory sight sits on the licensed rail.
-                            if (licensedProp?.Rail is Float3 rail) sightData = Shifted(sightData, V(rail) - ProceduralRail(factory.MountKind));
+                            if (licensedProp.Rail is Float3 rail) sightData = Shifted(sightData, V(rail) - ProceduralRail(factory.MountKind));
                             silhouetteParts.Add(sightData);
                         }
                         break;
                     }
-                    // ADR-085: HUD weapon icons are traced from these same packaged LOD0 meshes.
+                    // ADR-085: HUD weapon icons are traced from these same meshes.
                     silhouettes.Add(new WeaponSilhouetteSource(source.MeshKey, WeaponSilhouetteSource.SpanFor(source.MeshKey), silhouetteParts));
-                    if (licensedProp != null && licensedProp.IsGun && licensedArt != null)
+                    if (licensedProp.IsGun)
                     {
                         // ADR-153: the licensed gun's own points replace the recipe's sockets: the trigger hand keeps the
                         // recipe grip (the model is placed so its pistol grip sits there), the rest come from the definition.
@@ -644,7 +620,6 @@ namespace Shooter.Presentation.Rig
                             if (row.MeshAssetKey == source.MeshKey && WeaponSightChoices.TryGet(row.DefinitionId, out var mount) && licensedProp.Rail is Float3 r)
                             { set.RailOffset = V(r) - ProceduralRail(mount.MountKind); break; }
                     }
-                    else if (source.Sockets != null && localData != null) { var sockets = source.Sockets; set.SightSocket = sockets.SightEye; set.MuzzleSocket = sockets.Muzzle; set.SupportSocket = sockets.Support; set.HasSupportSocket = true; (set.SupportAxis, set.SupportRadius) = AuthoredHandGrip.MeasureHandguard(localData, set.SupportSocket, cycle); set.TriggerSocket = sockets.Grip; set.HasTriggerSocket = true; (set.TriggerGripTop, set.TriggerGripUp, set.TriggerGripRadius) = AuthoredHandGrip.MeasurePistolGrip(localData, set.TriggerSocket);  }
                     weaponMeshes[source.MeshKey] = set;
                     foreach (var part in new[] { set.Held, set.Local, set.Magazine, set.Cycle })
                         if (part != null) weaponMeshKeys[part] = source.MeshKey;

@@ -20,7 +20,6 @@
   },
   "visual": {
     "meshKey": "rifle-carbine",
-    "geometryRecipe": "rifle-carbine",
     "sockets": {
       "grip": [
         0,

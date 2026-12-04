@@ -23,7 +23,6 @@
   },
   "visual": {
     "meshKey": "g17",
-    "geometryRecipe": "g17",
     "sockets": {
       "grip": [
         0,

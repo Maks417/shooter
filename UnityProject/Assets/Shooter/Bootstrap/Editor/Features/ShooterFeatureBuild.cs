@@ -19,168 +19,6 @@ using EntityId = Shooter.Contracts.EntityId;
 
 public static class ShooterFeatureBuild
 {
-    [Serializable] public sealed class Item { public string recipeId, profile, contentId, manifestSha256, sourceHash, seed; public int vertices, triangles, bytes; public bool reused; }
-    [Serializable] public sealed class Socket { public string id; public float[] position, rotation; }
-    [Serializable] public sealed class Weapon { public string kind; public int[] lodTriangles; public Socket[] sockets; }
-    [Serializable] public sealed class CompileProof
-    {
-        public string result = "Verified", scope = "M1 P03/P04 diagnostic content; no soldier, combat or hardware gate", profile, toolchainHash, galleryPlanSha256;
-        public Item[] content; public Weapon[] weapons; public double elapsedMilliseconds;
-        public ShooterBuild.FileProof[] sources;
-    }
-    [Serializable] public sealed class CaptureProof
-    {
-        public string result = "Verified", workload = "M1-content-gallery-v1", scope = "Editor visual diagnostic only; not B01-materials-v1 performance acceptance";
-        public string[] captures; public long textureBytes, meshBytes; public int trianglesAllLods; public ulong shaderVariants;
-        public bool compressedTextures = false, shaderVariantCountAvailable = false;
-        public int declaredKeywordCombinations = 25;
-    }
-    public static void CaptureArsenal() => Guard(() =>
-    {
-        ShooterBuild.CheckToolchain();
-        string output = Path.GetFullPath(ShooterBuild.Argument("-shooterCaptureRoot"));
-        RequireArtifacts(output); Directory.CreateDirectory(output);
-        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        QualitySettings.SetQualityLevel(0, true);
-        var owned = new List<UnityEngine.Object>();
-        try
-        {
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) throw new InvalidOperationException("Required URP Lit unavailable.");
-            Material Surface(int family)
-            {
-                var bake = Shooter.Generation.Environment.FirstPersonSurfaceBaker.Bake(family);
-                return Shooter.Presentation.Rendering.ProductSurfaceMaterial.Create(shader, bake.Albedo, bake.Normal, bake.Mask,
-                    "Arsenal source finish " + family, 10, value => owned.Add(value));
-            }
-            // ADR-102: seven-slot palette (wood and gold tints) so the named guns render with their furniture.
-            // ADR-111: knife and grenade finishes in slots 7-10.
-            var palette = Shooter.Presentation.Rendering.ProductSurfaceMaterial.WeaponFinishes(Surface(0), Surface(1), Surface(4), Surface(5), Surface(6),
-                Surface(7), Surface(8), Surface(9), value => owned.Add(value));
-            var cameraObject = new GameObject("Arsenal capture camera"); owned.Add(cameraObject);
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.075f, .09f, .11f);
-            camera.nearClipPlane = .005f; camera.farClipPlane = 10; camera.fieldOfView = 32;
-            var lightObject = new GameObject("Arsenal key"); owned.Add(lightObject);
-            var key = lightObject.AddComponent<Light>(); key.type = LightType.Directional; key.intensity = 2.0f;
-            key.transform.rotation = Quaternion.Euler(35, -35, 0);
-            RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.32f, .36f, .42f);
-            var paths = new List<string>();
-            string[] arsenal = { "ak47", "ak102", "m16", "mk14", "mtac338", "g17", "golden-eagle", "m4a1", "m24", "mk16", "m870" };
-            foreach (string kind in new[] { "rifle", "pistol", "knife", "grenade" }.Concat(arsenal))
-            {
-                var root = new GameObject(kind); owned.Add(root);
-                var parts = new List<MeshData>();
-                if (kind == "rifle" || kind == "pistol" || arsenal.Contains(kind))
-                {
-                    var build = WeaponGeometry.Build(WeaponRecipe.Parse(Source(kind)));
-                    parts.Add(build.Lods[0]); parts.Add(build.Magazine); parts.Add(build.CyclePart);
-                }
-                else parts.Add(kind == "knife" ? LoadoutPropGeometry.BuildKnife(0) : LoadoutPropGeometry.BuildGrenade(0));
-                foreach (var data in parts)
-                {
-                    var mesh = new Mesh(); owned.Add(mesh);
-                    mesh.vertices = data.Positions.Select(v => new Vector3(v.X, v.Y, v.Z)).ToArray();
-                    mesh.normals = data.Normals.Select(v => new Vector3(v.X, v.Y, v.Z)).ToArray();
-                    mesh.tangents = data.Tangents.Select(v => new Vector4(v.X, v.Y, v.Z, v.W)).ToArray();
-                    mesh.uv = data.Uv.Select(v => new Vector2(v.X, v.Y)).ToArray();
-                    mesh.subMeshCount = data.Submeshes.Count;
-                    for (int i = 0; i < data.Submeshes.Count; i++)
-                    {
-                        var sub = data.Submeshes[i];
-                        mesh.SetIndices(data.Indices.Skip((int)sub.FirstIndex).Take((int)sub.IndexCount).Select(v => (int)v).ToArray(), MeshTopology.Triangles, i);
-                    }
-                    mesh.RecalculateBounds();
-                    var child = new GameObject("Source part"); child.transform.SetParent(root.transform, false);
-                    child.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    child.AddComponent<MeshRenderer>().sharedMaterials = data.Submeshes.Select(sub => palette[sub.MaterialSlot]).ToArray();
-                }
-                var renderers = root.GetComponentsInChildren<MeshRenderer>(); var bounds = renderers[0].bounds;
-                foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                float distance = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z)) * 2.2f;
-                foreach (string angle in new[] { "side", "three-quarter" })
-                {
-                    camera.transform.position = bounds.center + (angle == "side" ? Vector3.right : new Vector3(.8f, .35f, -.7f).normalized) * distance;
-                    camera.transform.LookAt(bounds.center);
-                    string path = Path.Combine(output, kind + "-" + angle + ".png"); Render(camera, path); paths.Add(path);
-                }
-                root.SetActive(false);
-            }
-            File.WriteAllText(Path.Combine(output, "scope.txt"), "Offline source LOD0 arsenal diagnostic, URP Lit, 1280x720. Not gameplay/visual acceptance. geometry.weapon " + WeaponRecipe.GeneratorVersion + " source " + ShooterBuild.HashFile(Path.Combine(Application.dataPath, "Shooter/Generation/Core/Weapons/WeaponGeometry.cs")));
-            Debug.Log("SHOOTER_ARSENAL_CAPTURE files=" + paths.Count);
-        }
-        finally { foreach (var value in owned) if (value != null) UnityEngine.Object.DestroyImmediate(value); }
-    });
-
-    // ADR-106 offline source diagnostic: the product soldier (soldier.loft 1.0.3 and 1.1.0) in bind pose with flat
-    // stand-in colours. Not packaged-player, skinning, material or P05 visual acceptance.
-    public static void CaptureSoldierKit() => Guard(() =>
-    {
-        ShooterBuild.CheckToolchain();
-        string output = Path.GetFullPath(ShooterBuild.Argument("-shooterCaptureRoot"));
-        RequireArtifacts(output); Directory.CreateDirectory(output);
-        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        QualitySettings.SetQualityLevel(0, true); // same as the other captures, so ProjectSettings are not rewritten
-        var owned = new List<UnityEngine.Object>();
-        try
-        {
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) throw new InvalidOperationException("Required URP Lit unavailable.");
-            Material Flat(Color color, float smoothness)
-            { var m = new Material(shader); m.SetColor("_BaseColor", color); m.SetFloat("_Smoothness", smoothness); owned.Add(m); return m; }
-            var palette = new[] { Flat(new Color(.30f, .33f, .22f), .15f), Flat(new Color(.36f, .31f, .23f), .25f), Flat(new Color(.62f, .48f, .38f), .3f),
-                Flat(new Color(.08f, .09f, .10f), .85f), Flat(new Color(.55f, .12f, .10f), .2f), Flat(new Color(.20f, .25f, .45f), .2f) };
-            var cameraObject = new GameObject("Soldier capture camera"); owned.Add(cameraObject);
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.16f, .20f, .25f);
-            camera.nearClipPlane = .01f; camera.farClipPlane = 20; camera.fieldOfView = 30;
-            var lightObject = new GameObject("Soldier key"); owned.Add(lightObject);
-            var key = lightObject.AddComponent<Light>(); key.type = LightType.Directional; key.intensity = 1.8f; key.shadows = LightShadows.Soft;
-            key.transform.rotation = Quaternion.Euler(40, -30, 0);
-            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(.42f, .46f, .52f);
-            RenderSettings.ambientEquatorColor = new Color(.30f, .30f, .30f); RenderSettings.ambientGroundColor = new Color(.18f, .16f, .14f);
-            var paths = new List<string>();
-            foreach (string version in new[] { SoldierRecipe.GeneratorVersion, SoldierRecipe.ProfileVersion })
-            {
-                var recipe = SoldierRecipe.Parse(Encoding.ASCII.GetBytes("{\"schemaId\":\"shooter.soldier.v1\",\"recipeId\":\"soldiers/baseline\",\"generatorId\":\"soldier.loft\",\"generatorVersion\":\"" +
-                    version + "\",\"seed\":\"460072030\",\"parameters\":" + SoldierRecipe.ParametersJson + ",\"dependencies\":[]}"));
-                var build = SoldierGeometry.Build(recipe);
-                for (int lod = 0; lod < 3; lod++)
-                {
-                    var data = build.Lods[lod];
-                    var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; owned.Add(mesh);
-                    mesh.vertices = data.Positions.Select(v => new Vector3(v.X, v.Y, v.Z)).ToArray();
-                    mesh.normals = data.Normals.Select(v => new Vector3(v.X, v.Y, v.Z)).ToArray();
-                    mesh.tangents = data.Tangents.Select(v => new Vector4(v.X, v.Y, v.Z, v.W)).ToArray();
-                    mesh.uv = data.Uv.Select(v => new Vector2(v.X, v.Y)).ToArray();
-                    mesh.subMeshCount = data.Submeshes.Count;
-                    for (int i = 0; i < data.Submeshes.Count; i++)
-                    {
-                        var sub = data.Submeshes[i];
-                        mesh.SetIndices(data.Indices.Skip((int)sub.FirstIndex).Take((int)sub.IndexCount).Select(v => (int)v).ToArray(), MeshTopology.Triangles, i);
-                    }
-                    mesh.RecalculateBounds();
-                    var root = new GameObject("Soldier " + version + " lod" + lod); owned.Add(root);
-                    root.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    root.AddComponent<MeshRenderer>().sharedMaterials = data.Submeshes.Select(sub => palette[Math.Min(5, (int)sub.MaterialSlot)]).ToArray();
-                    var shots = lod == 0 ? new[] { "front", "three-quarter", "back", "head" } : new[] { "three-quarter" };
-                    foreach (string angle in shots)
-                    {
-                        Vector3 target = angle == "head" ? new Vector3(0, 1.62f, 0) : new Vector3(0, .95f, 0);
-                        Vector3 direction = angle == "front" ? Vector3.forward : angle == "back" ? Vector3.back : new Vector3(.75f, .25f, .85f).normalized;
-                        camera.transform.position = target + direction * (angle == "head" ? 1.0f : 4.4f);
-                        camera.transform.LookAt(target);
-                        string path = Path.Combine(output, "soldier-" + version + "-lod" + lod + "-" + angle + ".png"); Render(camera, path); paths.Add(path);
-                    }
-                    root.SetActive(false);
-                }
-            }
-            Debug.Log("SHOOTER_SOLDIER_KIT_CAPTURE files=" + paths.Count);
-        }
-        finally { foreach (var value in owned) if (value != null) UnityEngine.Object.DestroyImmediate(value); }
-    });
-
-    // Editor-only data fixture: no authority/fake adapter can ship from this assembly.
     internal sealed class HandCaptureLifecycle : Shooter.Game.Contracts.IActorLifecycle, Shooter.Game.Session.IActorStateReader
     {
         public Shooter.Game.Contracts.ActorLifecycleState State;
@@ -317,7 +155,7 @@ public static class ShooterFeatureBuild
                 }
                 presentation.Sync(snapshot,lifecycle,null,0,id,false,.016f,Array.Empty<CombatEvent>(),640);
             }
-            File.WriteAllText(Path.Combine(output,"scope.txt"),"Editor packaged Low visual diagnostic; fixed camera and copied authority/action fixtures, no gameplay acceptance. fp.hand.v2 / geometry.weapon " + WeaponRecipe.GeneratorVersion + " / ADR-099 choreography");
+            File.WriteAllText(Path.Combine(output,"scope.txt"),"Editor packaged Low visual diagnostic; fixed camera and copied authority/action fixtures, no gameplay acceptance. licensed weapon models / ADR-099 choreography");
             Debug.Log("SHOOTER_HANDLING_CAPTURE files=29");
         }
         finally { sky?.Dispose(); UnityEngine.Object.DestroyImmediate(root); }
@@ -394,7 +232,6 @@ public static class ShooterFeatureBuild
         }
         finally { RenderTexture.active = prior; if (pixels != null) UnityEngine.Object.DestroyImmediate(pixels); target.Release(); UnityEngine.Object.DestroyImmediate(target); }
     }
-    private static byte[] Source(string name) => File.ReadAllBytes(Path.Combine(Application.dataPath, "Shooter/Generation/FeatureRecipes/" + name + ".json"));
     private static string CacheRoot() { string path = Path.GetFullPath(ShooterBuild.Argument("-shooterCacheRoot")); RequireArtifacts(path); return path; }
     private static void RequireArtifacts(string path)
     { if (!path.StartsWith(Path.Combine(ShooterBuild.RepositoryRoot, "Artifacts") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Output must stay under repository Artifacts."); }

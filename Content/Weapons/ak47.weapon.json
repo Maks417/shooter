@@ -24,7 +24,6 @@
   },
   "visual": {
     "meshKey": "ak47",
-    "geometryRecipe": "ak47",
     "sockets": {
       "grip": [
         0,

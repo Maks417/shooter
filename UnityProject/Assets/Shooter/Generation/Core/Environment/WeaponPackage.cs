@@ -80,26 +80,11 @@ namespace Shooter.Generation.Environment
             foreach (var source in WeaponMeshCatalog.All)
             {
                 keys.Add(source.MeshKey);
-                // ADR-160: a key drawn by a licensed model carries no generated mesh.
+                // ADR-160: only a generated sight carries meshes; licensed models are Unity assets.
                 if (!source.Packaged) continue;
-                if (source.IsSight)
-                {
-                    var sight = WeaponSights.BuildLods(source.MountKind!, source.Sight!);
-                    for (int lod = 0; lod < WeaponMeshCatalog.LodCount; lod++)
-                        Add(dependencies, WeaponMeshCatalog.LodPath(source.MeshKey, lod), sight[lod], source.Fingerprint, toolchainHash);
-                    continue;
-                }
-                if (source.IsProp)
-                {
-                    for (int lod = 0; lod < WeaponMeshCatalog.LodCount; lod++)
-                        Add(dependencies, WeaponMeshCatalog.LodPath(source.MeshKey, lod), source.BuildPropLod(lod), source.Fingerprint, toolchainHash);
-                    continue;
-                }
-                var gun = WeaponGeometry.Build(source.Recipe!);
+                var sight = WeaponSights.BuildLods(source.MountKind!, source.Sight!);
                 for (int lod = 0; lod < WeaponMeshCatalog.LodCount; lod++)
-                    Add(dependencies, WeaponMeshCatalog.LodPath(source.MeshKey, lod), gun.Lods[lod], source.Fingerprint, toolchainHash);
-                Add(dependencies, WeaponMeshCatalog.MagazinePath(source.MeshKey)!, gun.Magazine, source.Fingerprint, toolchainHash);
-                Add(dependencies, WeaponMeshCatalog.CyclePath(source.MeshKey)!, gun.CyclePart, source.Fingerprint, toolchainHash);
+                    Add(dependencies, WeaponMeshCatalog.LodPath(source.MeshKey, lod), sight[lod], WeaponMeshCatalog.SightFingerprint, toolchainHash);
             }
 
             var rows = new List<object?>(dependencies.Count);
@@ -109,8 +94,6 @@ namespace Shooter.Generation.Environment
             {
                 ["packageSchema"] = Schema,
                 ["toolchainHash"] = toolchainHash.ToString(),
-                ["gunGenerator"] = WeaponRecipe.GeneratorId + "." + WeaponRecipe.GeneratorVersion,
-                ["propGenerator"] = WeaponMeshCatalog.PropGeneratorId + "." + WeaponMeshCatalog.PropGeneratorVersion,
                 ["sightGenerator"] = WeaponSights.GeneratorId + "." + WeaponSights.GeneratorVersion,
                 ["meshKeys"] = keys,
                 ["dependencies"] = rows

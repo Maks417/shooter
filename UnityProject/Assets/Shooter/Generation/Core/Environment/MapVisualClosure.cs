@@ -30,12 +30,6 @@ namespace Shooter.Generation.Environment
         // Weapon meshes moved to the shared weapon package (ADR-078); paths come from WeaponMeshCatalog.
         public static string[] LodPathsForMeshKey(string meshAssetKey) => WeaponMeshCatalog.LodPaths(meshAssetKey);
 
-        public static string? MagazinePathForMeshKey(string meshAssetKey) =>
-            WeaponMeshCatalog.TryGet(meshAssetKey, out _) ? WeaponMeshCatalog.MagazinePath(meshAssetKey) : null;
-
-        public static string? CyclePathForMeshKey(string meshAssetKey) =>
-            WeaponMeshCatalog.TryGet(meshAssetKey, out _) ? WeaponMeshCatalog.CyclePath(meshAssetKey) : null;
-
         public static readonly string[] MapMaterialPaths =
         {
             "material-map-concrete.bin",
@@ -252,24 +246,12 @@ namespace Shooter.Generation.Environment
             return GeometryCodec.DecodeMesh(body);
         }
 
-        /// <summary>Weapon LOD from the attached weapon package (ADR-078).</summary>
+        /// <summary>A generated sight LOD from the attached weapon package (ADR-078); guns and props are licensed models.</summary>
         public static MeshData DecodeWeaponLod(PackagedVisualPayloads payloads, string meshAssetKey, int lod)
         {
             var source = WeaponMeshCatalog.Require(meshAssetKey);
             if (!source.Packaged) throw new InvalidOperationException("No packaged mesh: a licensed model draws " + meshAssetKey + ".");
-            return DecodeWeaponMesh(payloads, WeaponMeshCatalog.LodPath(meshAssetKey, lod), source.Fingerprint);
-        }
-
-        public static MeshData? DecodeWeaponMagazine(PackagedVisualPayloads payloads, string meshAssetKey)
-        {
-            string? path = MagazinePathForMeshKey(meshAssetKey);
-            return path == null ? null : DecodeWeaponMesh(payloads, path, WeaponMeshCatalog.Require(meshAssetKey).Fingerprint);
-        }
-
-        public static MeshData? DecodeWeaponCycle(PackagedVisualPayloads payloads, string meshAssetKey)
-        {
-            string? path = CyclePathForMeshKey(meshAssetKey);
-            return path == null ? null : DecodeWeaponMesh(payloads, path, WeaponMeshCatalog.Require(meshAssetKey).Fingerprint);
+            return DecodeWeaponMesh(payloads, WeaponMeshCatalog.LodPath(meshAssetKey, lod), WeaponMeshCatalog.SightFingerprint);
         }
 
         private static MeshData DecodeWeaponMesh(PackagedVisualPayloads payloads, string path, ContentId fingerprint)

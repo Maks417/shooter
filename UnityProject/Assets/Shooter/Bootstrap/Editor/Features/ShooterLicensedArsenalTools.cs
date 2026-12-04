@@ -21,10 +21,10 @@ using EntityId = Shooter.Contracts.EntityId;
 /// knife it writes:
 /// <list type="bullet">
 /// <item>a survey of the weapon's licensed first-person pack at rest (when it has one): a proposed weapon-space
-/// placement (bore along +Z from the authored sight line, pistol grip top at the recipe's right-hand grip) with the support
+/// placement (bore along +Z from the authored sight line, pistol grip top at the definition's grip point) with the support
 /// palm, sight eye and rail carried into weapon space, as a <c>visual.licensedProp</c> block (survey.json);</item>
-/// <item>side and top renders of the baked licensed model (the definition's, else the proposed one) over the packaged
-/// procedural gun, with markers at the recipe sockets (yellow), the licensed points (cyan) and the measured grips
+/// <item>side and top renders of the baked licensed model (the definition's, else the proposed one) with markers at the
+/// definition's gun points (yellow), the licensed points (cyan) and the measured grips
 /// (magenta).</item>
 /// </list>
 /// </summary>
@@ -62,7 +62,6 @@ public static class ShooterLicensedArsenalCapture
                 var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? throw new InvalidOperationException("URP Unlit shader missing.");
                 var lit = Shader.Find("Universal Render Pipeline/Lit") ?? throw new InvalidOperationException("URP Lit shader missing.");
                 Material Flat(Shader shader, Color c) { var m = new Material(shader); m.SetColor("_BaseColor", c); owned.Add(m); return m; }
-                var ghostMaterial = Flat(lit, new Color(.85f, .55f, .2f));
                 var socketMaterial = Flat(unlit, Color.yellow); var pointMaterial = Flat(unlit, Color.cyan); var gripMaterial = Flat(unlit, Color.magenta);
 
                 var weapons = WeaponVisualProfiles.All.Where(p => p.Family != WeaponVisualFamily.Throwable).Select(p => p.DefinitionId)
@@ -72,27 +71,25 @@ public static class ShooterLicensedArsenalCapture
                     var profile = WeaponVisualProfiles.Resolve(weapon, 0);
                     string name = weapon.ToString().Substring("weapons/".Length);
                     var source = WeaponMeshCatalog.All.FirstOrDefault(s => s.MeshKey == profile.MeshAssetKey);
-                    var recipeSockets = source?.Recipe != null ? WeaponGeometry.Sockets(source.Recipe).ToDictionary(s => s.Id, s => SocketPoint(s)) : new Dictionary<string, Vector3>();
+                    var recipeSockets = SocketPoints(source?.Sockets);
                     var view = LicensedViewDefinitions.For(weapon);
                     LicensedPropDefinition? proposal = null;
                     var existing = LicensedProps.ForMeshKey(profile.MeshAssetKey);
-                    if (existing?.ModelPath != null && existing.IsGun && source?.Recipe != null)
+                    if (existing?.ModelPath != null && existing.IsGun && source?.Sockets != null)
                     {
-                        proposal = SurveyStatic(name, existing, recipeSockets, WeaponGeometry.Build(source.Recipe).Lods[0], owned, out string json);
+                        proposal = SurveyStatic(name, existing, recipeSockets, owned, out string json);
                         survey.Append(firstSurvey ? "" : ",\n").Append("  \"").Append(weapon).Append("\": ").Append(json);
                         firstSurvey = false;
                     }
                     else if (view != null && view.Gun == null)
                     {
-                        proposal = Survey(weapon, view, profile.MeshAssetKey, recipeSockets,
-                            source?.Recipe != null ? WeaponGeometry.Build(source.Recipe).Lods[0] : null, profile.Family == WeaponVisualFamily.PrimaryGun, owned, out string json);
+                        proposal = Survey(weapon, view, profile.MeshAssetKey, recipeSockets, profile.Family == WeaponVisualFamily.PrimaryGun, owned, out string json);
                         survey.Append(firstSurvey ? "" : ",\n").Append("  \"").Append(weapon).Append("\": ").Append(json);
                         firstSurvey = false;
                     }
                     var definition = proposal ?? LicensedProps.ForMeshKey(profile.MeshAssetKey);
                     var root = new GameObject("Review " + name); root.transform.SetParent(stage.transform, false);
                     var licensed = new GameObject("Licensed"); licensed.transform.SetParent(root.transform, false);
-                    var ghost = new GameObject("Procedural"); ghost.transform.SetParent(root.transform, false);
                     var markers = new GameObject("Markers"); markers.transform.SetParent(root.transform, false);
                     Bounds bounds = new Bounds(Vector3.zero, Vector3.one * .1f);
                     if (definition != null)
@@ -116,31 +113,15 @@ public static class ShooterLicensedArsenalCapture
                             Marker(markers.transform, V(axis), gripMaterial, Mathf.Max(.006f, half));
                         }
                     }
-                    if (source?.Recipe != null)
-                    {
-                        var build = WeaponGeometry.Build(source.Recipe);
-                        Draw(ghost.transform, Upload(build.Lods[0], owned), new[] { ghostMaterial });
-                        Draw(ghost.transform, Upload(build.Magazine, owned), new[] { ghostMaterial });
-                        foreach (var socket in recipeSockets) Marker(markers.transform, socket.Value, socketMaterial, .01f);
-                        if (definition == null) bounds = Upload(build.Lods[0], owned).bounds;
-                    }
+                    foreach (var socket in recipeSockets) Marker(markers.transform, socket.Value, socketMaterial, .01f);
                     var center = bounds.center; float span = Mathf.Max(bounds.size.z, bounds.size.y * 2f) * .6f + .05f;
                     foreach (var (label, direction, up) in new[] { ("side", Vector3.right, Vector3.up), ("top", Vector3.up, Vector3.forward) })
                     {
                         camera.orthographicSize = span * .5f * Height / (float)Width * 2f;
                         camera.transform.SetPositionAndRotation(center + direction * 2f, Quaternion.LookRotation(-direction, up));
-                        licensed.SetActive(true); ghost.SetActive(false);
-                        var a = Grab(camera);
-                        licensed.SetActive(false); ghost.SetActive(true);
-                        var b = Grab(camera);
-                        licensed.SetActive(true);
-                        var both = Grab(camera);
-                        var overlay = new Texture2D(Width, Height * 2, TextureFormat.RGB24, false);
-                        overlay.SetPixels(0, Height, Width, Height, Blend(a, b));
-                        overlay.SetPixels(0, 0, Width, Height, both.GetPixels());
-                        overlay.Apply();
-                        File.WriteAllBytes(Path.Combine(output, name + "-" + label + ".png"), overlay.EncodeToPNG());
-                        foreach (var tex in new[] { a, b, both, overlay }) UnityEngine.Object.DestroyImmediate(tex);
+                        var shot = Grab(camera);
+                        File.WriteAllBytes(Path.Combine(output, name + "-" + label + ".png"), shot.EncodeToPNG());
+                        UnityEngine.Object.DestroyImmediate(shot);
                     }
                     UnityEngine.Object.DestroyImmediate(root);
                     Debug.Log("SHOOTER_ARSENAL_CAPTURE " + name + " licensed=" + (definition != null));
@@ -164,7 +145,7 @@ public static class ShooterLicensedArsenalCapture
     /// the bore plane) placed on the recipe's right-hand grip.
     /// </summary>
     private static LicensedPropDefinition Survey(DefinitionId weapon, LicensedViewDefinition view, string meshKey,
-        Dictionary<string, Vector3> recipe, MeshData? procedural, bool rifle, List<UnityEngine.Object> owned, out string json)
+        Dictionary<string, Vector3> recipe, bool rifle, List<UnityEngine.Object> owned, out string json)
     {
         var holder = new GameObject("Survey " + weapon);
         try
@@ -208,17 +189,11 @@ public static class ShooterLicensedArsenalCapture
             float scale = 1f;
             LicensedPropMesh Trial() => LicensedPropMesh.Load(new LicensedPropDefinition(meshKey, null, null, F(origin), scale, F(rotation), fromView: weapon,
                 support: default(Float3), sightEye: default(Float3)), owned.Add);
-            if (gun && procedural != null)
+            if (gun)
             {
-                // A first-person pack may draw its gun larger than life (the pistol pack's is about twice): scale it to the
-                // recipe's length, butt (or slide back) to muzzle, when the two differ by more than 30 % (a rifle stock may differ less).
-                float proceduralRear = float.MaxValue;
-                foreach (var p in procedural.Positions) proceduralRear = Mathf.Min(proceduralRear, p.Z);
-                var first = Trial();
-                float ratio = (recipe["muzzle"].z - proceduralRear) / (first.Muzzle.Z - first.Mesh.bounds.min.z);
-                if (Mathf.Abs(ratio - 1f) > .3f) scale = (float)Math.Round(ratio, 3);
-                // Put the licensed pistol grip where the procedural one is: both measured the same way (ADR-129 slices).
-                var (want, _, _) = AuthoredHandGrip.MeasurePistolGrip(procedural, F(target));
+                // Put the licensed pistol grip top on the definition's grip point (visual.sockets.grip). A pack that draws
+                // its gun larger than life needs its scale set by hand in the definition.
+                var want = F(target);
                 for (int pass = 0; pass < 12; pass++)
                 {
                     var (have, _, _) = AuthoredHandGrip.MeasurePistolGrip(Trial().Body, F(target));
@@ -248,11 +223,11 @@ public static class ShooterLicensedArsenalCapture
 
     /// <summary>
     /// ADR-153 static model at its definition's (real-world) scale: centred on the bore plane at the muzzle, its bore at
-    /// the recipe muzzle's height, its pistol grip axis where the procedural one is (both measured the same way), the
+    /// the recipe muzzle's height, its pistol grip top on the definition's grip point, the
     /// support point at the recipe's left-hand-grip station just above the handguard's bottom. Logs a top/bottom profile along the bore
     /// (SHOOTER_ARSENAL_PROFILE) for placing the sight line and rail by hand.
     /// </summary>
-    private static LicensedPropDefinition SurveyStatic(string name, LicensedPropDefinition d, Dictionary<string, Vector3> recipe, MeshData procedural,
+    private static LicensedPropDefinition SurveyStatic(string name, LicensedPropDefinition d, Dictionary<string, Vector3> recipe,
         List<UnityEngine.Object> owned, out string json)
     {
         var R = Quaternion.Euler(V(d.RotationDegrees));
@@ -262,7 +237,7 @@ public static class ShooterLicensedArsenalCapture
             cycle: d.Cycle, slots: d.Slots.ToArray(), hide: d.Hide, finish: d.Finishes.ToArray());
         LicensedPropMesh Trial() => LicensedPropMesh.Load(With(origin, scale), owned.Add);
         var target = recipe["right-hand-grip"];
-        var (want, _, _) = AuthoredHandGrip.MeasurePistolGrip(procedural, F(target));
+        var want = F(target);
         for (int pass = 0; pass < 16; pass++)
         {
             var art = Trial();
@@ -330,7 +305,16 @@ public static class ShooterLicensedArsenalCapture
     private static string J(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "[{0}, {1}, {2}]", Math.Round(v.x, 4), Math.Round(v.y, 4), Math.Round(v.z, 4));
     private static Vector3 V(Float3 f) => new Vector3(f.X, f.Y, f.Z);
     private static Float3 F(Vector3 v) => new Float3(v.x, v.y, v.z);
-    private static Vector3 SocketPoint(WeaponSocket s) => new Vector3(s.Position.X, s.Position.Y, s.Position.Z);
+    /// <summary>The gun points of the weapon definition (visual.sockets), under the names the survey reports.</summary>
+    private static Dictionary<string, Vector3> SocketPoints(WeaponSockets? sockets)
+    {
+        var points = new Dictionary<string, Vector3>();
+        if (sockets == null) return points;
+        points["right-hand-grip"] = V(sockets.Grip); points["left-hand-grip"] = V(sockets.Support); points["magazine"] = V(sockets.Magazine);
+        points["sight-eye"] = V(sockets.SightEye); points["muzzle"] = V(sockets.Muzzle);
+        if (sockets.Shoulder.HasValue) points["shoulder"] = V(sockets.Shoulder.Value);
+        return points;
+    }
 
     private static void Draw(Transform parent, Mesh mesh, Material[] materials)
     {

@@ -86,13 +86,13 @@ public static class ShooterSoldierSkinCapture
                 return mesh;
             }
 
-            var rifle = WeaponRecipe.Parse(File.ReadAllBytes(Path.Combine(Application.dataPath, "Shooter/Generation/FeatureRecipes/rifle.json")));
-            var rifleLod = WeaponGeometry.Build(rifle).Lods[0];
-            var rifleMesh = Upload(rifleLod);
+            // The licensed model the legacy rifle key draws (ADR-160), with its own materials.
+            var rifleDefinition = Shooter.Presentation.View.LicensedProps.ForMeshKey("rifle") ?? throw new InvalidOperationException("No licensed rifle model.");
+            var rifleArt = LicensedPropMesh.Load(rifleDefinition, owned.Add);
+            var rifleMesh = rifleArt.Mesh;
             // ADR-129: the support palm wraps the rifle's own handguard socket.
-            var (supportAxis, supportRadius) = AuthoredHandGrip.MeasureHandguard(rifleLod, WeaponGeometry.Sockets(rifle).First(s => s.Id == "left-hand-grip").Position);
+            var (supportAxis, supportRadius) = AuthoredHandGrip.MeasureHandguard(rifleArt.Body, rifleDefinition.Support!.Value, rifleArt.CycleData);
             var support = new SupportSocket(V(supportAxis), supportRadius);
-            var gunMetal = Lit(new Color(.09f, .09f, .10f), .45f);
 
             var cameraObject = new GameObject("Soldier skin camera"); owned.Add(cameraObject);
             var camera = cameraObject.AddComponent<Camera>();
@@ -122,7 +122,7 @@ public static class ShooterSoldierSkinCapture
                         var body = new AuthoredSoldierBody(catalog, shape, root, 3, Restyle(variant), kits[team].gear, kits[team].paint);
                         var weapon = new GameObject("Rifle"); owned.Add(weapon);
                         weapon.AddComponent<MeshFilter>().sharedMesh = rifleMesh;
-                        weapon.AddComponent<MeshRenderer>().sharedMaterials = Enumerable.Repeat(gunMetal, rifleMesh.subMeshCount).ToArray();
+                        weapon.AddComponent<MeshRenderer>().sharedMaterials = rifleArt.Materials;
                         try
                         {
                             var motion = new SoldierMotion(Shooter.Generation.Environment.WeaponMeshCatalog.Require("rifle").Sockets!, new ShootingPosture());

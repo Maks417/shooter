@@ -23,7 +23,6 @@
   },
   "visual": {
     "meshKey": "golden-eagle",
-    "geometryRecipe": "golden-eagle",
     "sockets": {
       "grip": [
         0,

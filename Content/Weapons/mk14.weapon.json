@@ -24,7 +24,6 @@
   },
   "visual": {
     "meshKey": "mk14",
-    "geometryRecipe": "mk14",
     "sockets": {
       "grip": [
         0,

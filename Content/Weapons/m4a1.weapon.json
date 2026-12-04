@@ -23,7 +23,6 @@
   },
   "visual": {
     "meshKey": "m4a1",
-    "geometryRecipe": "m4a1",
     "sockets": {
       "grip": [
         0,
