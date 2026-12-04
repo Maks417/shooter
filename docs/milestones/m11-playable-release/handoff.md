@@ -2,6 +2,34 @@
 
 Evidence log for M11, newest first. Each delivery and change records identities, results and what stays Pending. Records before 2026-11-15 (deliveries up to 0.3.12, T062–T085) are in git history. Current status is in [next playable build](../../next-playable-build.md) and gates are in [acceptance](../../acceptance.md).
 
+## ADR-158 windows and doors — 2026-12-04
+
+The owner asked for windows and doors after the building surfaces. Recorded in [ADR-158](../../decisions.md#adr-158--accepted-door-and-window-joinery-on-site-buildings-window-sills-drawn-as-wall).
+
+**Defect found and fixed (from ADR-156):** every thin cover slab the props step drew as a concrete barrier was the sill under a ground-floor window (20 across the three maps), so a jersey barrier stood in each of those windows. The agent's review of the ADR-156 captures missed it. Sills are wall again; with the owner's approval the barrier rule and the `emran-bayati-jersey-barrier` pack are removed.
+
+**Art in:** ambientCG Planks023A (CC0, owner approved the download), bytes unchanged. `art-sources.json` now lists 130 files in 26 packs (the wood set in, the barrier pack out).
+
+**Changed:** each door and window has a casing on both wall faces; windows have a sill board; outdoors, shutters and door leaves are folded back against the wall where they fit. Wood on Old Town and Harbour, painted steel on sheet-steel buildings and Oil Depot. Nothing is drawn inside an opening. Collision, navigation, the plan, the content schemas and the locks are unchanged; no lock was refrozen.
+
+| Map | Openings dressed | Leaves hung | Props after the sill fix (boxes / props / triangles) |
+|---|---|---|---|
+| Old Town (`training-compound`) | 58 | 60 | 20 / 227 / 399,774 |
+| Harbour (`depot-yard`) | 53 | 78 | 29 / 126 / 595,908 |
+| Oil Depot (`oil-depot`) | 51 | 54 | 21 / 163 / 463,046 |
+
+**Checks on this source** (uncommitted tree on `ddfba8d`; diagnostic, not acceptance):
+- Pure `Test-All.ps1` PASS (`test-all-20261204T131035742Z-c18a0cdd`), with the new `BuildingOpeningsTests`.
+- Unity EditMode 176/176 (`tests-editmode-20261204T131322999Z-b3c9b2a4`) and PlayMode 39/39 (`tests-playmode-20261204T132027046Z-f5c9d1c6`).
+- `Capture-Maps.ps1` PASS (`m0-foundation/ddfba8d…/capture-maps-20261204T130830023Z-0ea6286b`), now with a door and a window close-up per map. Kept in `Artifacts/visual-design/adr-158-windows-doors` (door and window views at Low and High, High overviews). Reviewed by the agent: sills draw as wall, shutters and leaves lie flat beside their openings with boards running up, steel leaves on Oil Depot, all at Low and High. The Old Town door view shows a door with a casing only (no room for leaves).
+- `Test-SourceProvenance.ps1` PASS (1,798 entries).
+
+**Pending / NotClaimed:**
+- owner review in play: joinery colour, how many doors have leaves, the look of windows without glass;
+- cost in a player build; not in an installer.
+
+**Not done:** no glass or glazing bars (windows are shot through); interior door gaps without a lintel have no casing; upper-floor doors have a casing only.
+
 ## ADR-157 building surfaces — 2026-12-04
 
 The owner asked for building surfaces after the map props. Recorded in [ADR-157](../../decisions.md#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings).
@@ -25,6 +53,7 @@ Shops take brick or plaster by a hash of their name. The chapel, floors, flat ro
 - Unity EditMode 176/176 (`tests-editmode-20261204T124425957Z-41661d16`), with the new building-surface test, and PlayMode 39/39 (`tests-playmode-20261204T124137969Z-031a5449`). A first EditMode run failed one test that counted Harbour's solids materials (7 expected, now 11); the test was updated.
 - `Capture-Maps.ps1` PASS (`capture-maps-20261204T122842521Z-e78e486a`), six views of each map at Low and High. Kept in `Artifacts/visual-design/adr-157-building-surfaces` (overview, team-1 and west views at High, overviews at Low). Reviewed by the agent: brick courses run level on all four sides, steel ribs run upright on walls and from eave to ridge on roofs, tile rows follow the ridge, and all four sets draw at Low and High.
 - `Test-SourceProvenance.ps1` PASS (1,796 entries).
+- The wrapper has since pruned the superseded `601aa6d…` run folders; the kept captures remain in `Artifacts/visual-design/adr-157-building-surfaces`.
 
 **Pending / NotClaimed:**
 - owner review in play: the colours, the brick and plaster mix on Old Town, plaster walls in shade (they read as plain grey from the team-1 spawn view);

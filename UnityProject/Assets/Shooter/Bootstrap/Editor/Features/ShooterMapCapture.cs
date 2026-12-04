@@ -89,6 +89,35 @@ public static class ShooterMapCapture
         return views;
     }
 
+    /// <summary>ADR-158: an outdoor eye-height view of one door and one window per map, the least obstructed of each.</summary>
+    private static List<(string name, Vector3 eye, Vector3 target)> OpeningViews(List<CollisionBox> boxes, string mapId)
+    {
+        var views = new List<(string, Vector3, Vector3)>();
+        var openings = BuildingOpenings.Find(ProductMapPlanner.Generate(mapId));
+        foreach (bool window in new[] { false, true })
+        {
+            Vector3 bestEye = default, bestTarget = default; int bestHits = int.MaxValue;
+            foreach (var o in openings)
+            {
+                if (o.Outward == 0 || (window ? !o.Window : !o.GroundDoor)) continue;
+                var target = new Vector3(o.Center.X, o.Center.Y, o.Center.Z);
+                var normal = o.AlongX ? new Vector3(0f, 0f, o.Outward) : new Vector3(o.Outward, 0f, 0f);
+                var along = o.AlongX ? Vector3.right : Vector3.forward;
+                var eye = target + normal * 4.5f + along * 2.2f; eye.y = 1.7f;
+                int hits = 0;
+                foreach (var box in boxes)
+                {
+                    var bounds = new Bounds(new Vector3(box.Center.X, box.Center.Y, box.Center.Z), new Vector3(box.Size.X, box.Size.Y, box.Size.Z));
+                    var ray = new Ray(eye, (target - eye).normalized);
+                    if (bounds.Contains(eye) || (bounds.IntersectRay(ray, out float distance) && distance < (target - eye).magnitude - 0.5f)) hits++;
+                }
+                if (hits < bestHits) { bestHits = hits; bestEye = eye; bestTarget = target; }
+            }
+            if (bestHits != int.MaxValue) views.Add((window ? "opening-window" : "opening-door", bestEye, bestTarget));
+        }
+        return views;
+    }
+
     public static void Capture() => Guard(() =>
     {
         ShooterBuild.CheckToolchain();
@@ -124,6 +153,7 @@ public static class ShooterMapCapture
                     LogSolidsProbes(view, mapId, label);
                     var views = Views(package.MetadataBytes, sun);
                     views.AddRange(PropViews(boxes, ProductMapView.PublishedFeatures(visuals, mapId)));
+                    views.AddRange(OpeningViews(boxes, mapId));
                     foreach (var (name, eye, target) in views)
                     {
                         camera.transform.position = eye; camera.transform.LookAt(target);

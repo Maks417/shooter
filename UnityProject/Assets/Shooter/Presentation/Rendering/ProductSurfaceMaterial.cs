@@ -38,9 +38,10 @@ namespace Shooter.Presentation.Rendering
                 Building("brick", "Brick wall", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[0]),
                 Building("plaster", "Painted plaster wall", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[1]),
                 Building("steel", "Corrugated sheet steel", metal, ProductSurfaceResponse.CoverMetal, BuildingTargets[2]),
-                Building("rooftile", "Clay roof tiles", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[3])
+                Building("rooftile", "Clay roof tiles", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[3]),
+                Building("wood", "Weathered woodwork", concrete, ProductSurfaceResponse.Concrete, BuildingTargets[4])
             };
-            // ADR-157: slots 9-12. With a shader, the licensed photo set tinted onto its target; without one (map
+            // ADR-157: slots 9-12; ADR-158: slot 13 woodwork. With a shader, the licensed photo set tinted onto its target; without one (map
             // cards, tools, tests on procedural planes) a tint of the packaged concrete or metal.
             Material Building(string role, string name, Material fallback, ProductSurfaceResponse response, Color target)
             {
@@ -71,10 +72,11 @@ namespace Shooter.Presentation.Rendering
             new Color(.70f, .70f, .66f), new Color(.62f, .42f, .04f)
         };
 
-        /// <summary>ADR-157 rendered linear albedo targets for slots 9-12: brick, painted plaster, sheet steel, clay tiles.</summary>
+        /// <summary>ADR-157 rendered linear albedo targets for slots 9-12: brick, painted plaster, sheet steel, clay tiles; ADR-158 slot 13: woodwork.</summary>
         public static readonly Color[] BuildingTargets =
         {
-            new Color(.25f, .17f, .11f), new Color(.55f, .52f, .45f), new Color(.33f, .37f, .38f), new Color(.30f, .11f, .065f)
+            new Color(.25f, .17f, .11f), new Color(.55f, .52f, .45f), new Color(.33f, .37f, .38f), new Color(.30f, .11f, .065f),
+            new Color(.16f, .11f, .07f)
         };
 
         /// <summary>Tint that maps a plane's mean linear albedo onto <paramref name="target"/>, clamped to the validated 0..8 range.</summary>

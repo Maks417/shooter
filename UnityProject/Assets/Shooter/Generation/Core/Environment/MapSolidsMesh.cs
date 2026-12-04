@@ -30,7 +30,9 @@ namespace Shooter.Generation.Environment
         /// <summary>ADR-157: corrugated sheet steel on industrial sheds and oil-depot roofs.</summary>
         CorrugatedSteel = 11,
         /// <summary>ADR-157: clay roof tiles on pitched roofs.</summary>
-        RoofTiles = 12
+        RoofTiles = 12,
+        /// <summary>ADR-158: wooden door leaves, shutters and casings (<see cref="BuildingOpenings"/>).</summary>
+        Woodwork = 13
     }
 
     /// <summary>Builds the combined map-solids mesh with metric UVs and role submeshes.</summary>
@@ -130,16 +132,19 @@ namespace Shooter.Generation.Environment
                 CollisionBox box = plan.CollisionBoxes[i];
                 if (oil && OilDepotDressing.ReplacedByDressing(box)) continue;
                 if (ArenaFeatureDressing.ReplacedByDressing(box, plan.Features)) continue;
-                // ADR-156: licensed props (crates, bags, barrels, barriers, containers) are drawn by presentation instead.
+                // ADR-156: licensed props (crates, bags, barrels, containers) are drawn by presentation instead.
                 if (mapId != null && CoverPropDressing.Replaces(box)) continue;
                 ushort slot = Classify(box, coverIds);
                 bool dressedWall = false;
-                if (site != null && slot == (ushort)MapSolidsMaterialRole.StructureConcrete && BuildingSurfaces.IsWall(box)
+                // ADR-158: a window sill is cover by tag but part of its wall by look.
+                bool sill = site != null && CoverPropDressing.IsWindowSill(box);
+                if (site != null && (sill || slot == (ushort)MapSolidsMaterialRole.StructureConcrete) && BuildingSurfaces.IsWall(box)
                     && BuildingSurfaces.BuildingAt(site, box) is SiteBuilding building)
                 {
                     slot = (ushort)BuildingSurfaces.WallRole(building, mapId!);
                     dressedWall = slot != (ushort)MapSolidsMaterialRole.StructureConcrete;
                 }
+                else if (sill) slot = (ushort)MapSolidsMaterialRole.StructureConcrete;
                 // Small physical edge radii catch directional light instead of a razor-sharp blockout edge.
                 float minimum = Math.Min(box.Size.X, Math.Min(box.Size.Y, box.Size.Z));
                 float bevel = box.Gameplay && minimum >= .3f ? .015f : 0f;
@@ -152,6 +157,7 @@ namespace Shooter.Generation.Environment
             }
             ArenaFeatureDressing.Append(assembly, plan.Features, licensedVehicles: mapId != null);
             if (plan.Site != null) SiteDressing.Append(assembly, plan, mapId);
+            if (site != null) BuildingOpenings.Append(assembly, plan, mapId!);
             if (oil) OilDepotDressing.Append(assembly, plan);
             if (assembly.VertexCount > MaxVisualVertices)
                 throw new InvalidOperationException("Architectural mesh exceeds the reviewed visual vertex budget.");

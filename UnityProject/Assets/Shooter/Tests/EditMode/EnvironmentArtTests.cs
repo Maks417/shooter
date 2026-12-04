@@ -31,9 +31,9 @@ namespace Shooter.Tests
         }
 
         [Test]
-        public void BuildingSurfacesAreLicensedSetsOnSlotsNineToTwelve()
+        public void BuildingSurfacesAreLicensedSetsOnSlotsNineToThirteen()
         {
-            // ADR-157: brick, plaster, sheet steel and roof tiles follow the water slot, each on its own pinned set.
+            // ADR-157: brick, plaster, sheet steel and roof tiles follow the water slot, each on its own pinned set; ADR-158 adds woodwork.
             var catalog = EnvironmentArtCatalog.Load();
             var shader = Shader.Find("Shooter/MapSurface");
             var owned = new System.Collections.Generic.List<Object>();
@@ -45,7 +45,7 @@ namespace Shooter.Tests
                     new Color(.3f, .3f, .3f), owned.Add);
                 var accents = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add, shader);
                 var plain = ProductSurfaceMaterial.ArchitecturalAccents(concrete, metal, owned.Add);
-                string[] roles = { "brick", "plaster", "steel", "rooftile" };
+                string[] roles = { "brick", "plaster", "steel", "rooftile", "wood" };
                 int first = (int)Shooter.Generation.Environment.MapSolidsMaterialRole.BrickWall - (int)Shooter.Generation.Environment.MapSolidsMaterialRole.DepotBlue;
                 Assert.That(accents.Length, Is.EqualTo(first + roles.Length));
                 for (int i = 0; i < roles.Length; i++)

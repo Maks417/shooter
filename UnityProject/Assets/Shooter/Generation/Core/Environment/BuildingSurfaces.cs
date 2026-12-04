@@ -18,9 +18,13 @@ namespace Shooter.Generation.Environment
         /// <summary>Thickest box still read as a wall, sill or lintel (site walls are 0.4 m).</summary>
         public const float MaxWallThickness = 0.61f;
 
-        /// <summary>A structural box thin enough across to be a wall segment rather than a floor or roof slab.</summary>
+        /// <summary>
+        /// A structural box thin enough across to be a wall segment rather than a floor or roof slab, or (ADR-158) the
+        /// low cover-tagged sill under a ground-floor window.
+        /// </summary>
         public static bool IsWall(CollisionBox box) =>
-            box.SurfaceTag == ArenaBoxBuilder.TagSolid && Math.Min(box.Size.X, box.Size.Z) <= MaxWallThickness && box.Size.Y >= 0.3f;
+            (box.SurfaceTag == ArenaBoxBuilder.TagSolid || CoverPropDressing.IsWindowSill(box))
+            && Math.Min(box.Size.X, box.Size.Z) <= MaxWallThickness && box.Size.Y >= 0.3f;
 
         /// <summary>The site building whose footprint holds the box centre, or null.</summary>
         public static SiteBuilding? BuildingAt(SiteLayout site, CollisionBox box)
@@ -91,6 +95,13 @@ namespace Shooter.Generation.Environment
         /// </summary>
         public static MeshData UprightBox(Float3 size, float bevelMeters = 0f)
             => Retexture(PrimitiveGeometry.Box(size, bevelMeters, 1), 0, true, false);
+
+        /// <summary>
+        /// ADR-158: a door leaf or shutter lying on a wall, its boards running up. The plank set's boards run along U,
+        /// so the two broad faces carry U up; on a wall along Z the box generator already lays them that way.
+        /// </summary>
+        public static MeshData PlankBox(Float3 size, bool wallAlongX)
+            => wallAlongX ? Retexture(PrimitiveGeometry.Box(size), 2, true, false) : PrimitiveGeometry.Box(size);
 
         /// <summary>
         /// A roof slab whose top and bottom faces carry U along the ridge and V across the slope.

@@ -9,7 +9,7 @@ namespace Shooter.Presentation.Rendering
 {
     /// <summary>
     /// ADR-156: draws the licensed models that stand in for map objects. <see cref="CoverPropDressing"/> lays out
-    /// crates, cement bags, barrels, barriers and containers in place of cover and cargo boxes, and the package's
+    /// crates, cement bags, barrels and containers in place of cover and cargo boxes, and the package's
     /// vehicle list places trucks, tankers and trailers. The packaged solids omit all of them; collision still has every box.
     /// Each box or vehicle is one combined mesh and one renderer, so it culls and takes its reflection probe on its
     /// own. A missing model is a failure, never a silent plain box.
@@ -35,7 +35,6 @@ namespace Shooter.Presentation.Rendering
             [CoverPropKind.CementBag] = new Model("cement_bag"),
             [CoverPropKind.BarrelA] = new Model("barrel_01"),
             [CoverPropKind.BarrelB] = new Model("barrel_03"),
-            [CoverPropKind.Barrier] = new Model("jersey_barrier"),
             [CoverPropKind.Container] = new Model("shipping_container", 90f),
             [CoverPropKind.Truck] = new Model("ural_4320"),
             [CoverPropKind.Trailer] = new Model("truck_trailer", 90f),
