@@ -31,7 +31,6 @@ shooter/
   Tools/*.Tests/                     # xUnit projects referencing the Tools/<Assembly> projects
   Benchmarks/                        # frozen benchmark definitions
   *-lock.json, global.json           # toolchain, contract, content-format, feature-content, game-contract and build locks
-  coordination.json                  # integrator-owned leases and milestone records
   Artifacts/                         # ignored; newest run per action only, reports/ keeps JSON history (ADR-076)
   .github/workflows/                 # fast pure lane; manual Unity lane
 ```

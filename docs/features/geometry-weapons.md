@@ -1,4 +1,4 @@
-# Feature: procedural weapons
+# Feature: weapons
 
 Weapon geometry is built from code under `Generation/Core/Geometry` and `Generation/Core/Weapons`. Combat mechanics belong to [combat](combat.md), and geometry can never change damage, fire rate or magazine size.
 

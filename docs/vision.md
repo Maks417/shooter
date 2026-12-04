@@ -4,15 +4,14 @@ This page holds scope and requirements. Current state and remaining work are in 
 
 ## Product
 
-A grounded, modern-world military FPS. All geometry, surface detail and motion come from algorithms and numeric definitions.
+A grounded, modern-world military FPS. Models, textures and animation clips are licensed authored art; map layouts, collision, navigation and upper-body motion are generated from code ([ADR-160](decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process)).
 
-Realism means believable scale, silhouettes, material response, motion, lighting and feedback. The owner's quality target is Battlefield V, Bodycam and Warface ([VD0–VD9](visual-direction.md)). Parity is an aspiration that needs named review, not a claim. If the target conflicts with the art boundary or the Low budget, the owner decides. Nothing is reduced automatically.
+Realism means believable scale, silhouettes, material response, motion, lighting and feedback. The owner's quality target is Battlefield V, Bodycam and Warface ([VD0–VD9](visual-direction.md)). Parity is an aspiration that needs named review, not a claim. If the target conflicts with the art rules or the Low budget, the owner decides. Nothing is reduced automatically.
 
 ## First release
 
 The first release is **one human with local allied and enemy bots, entirely offline on the player's PC**. Online play, LAN, an external server, hosting and online services are deferred. Under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence) (2026-11-16):
-- **Networking is parked.** The `Networking` code stays in git but is dormant, and no Unity assembly references it.
-- **No server build.** The Dedicated Server build is not run by CI or by the release flow.
+- **Networking is removed.** The `Networking` code and the Dedicated Server target were deleted under [ADR-160](decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process); git history keeps them.
 - **Server gates are Parked, not Pending.**
 
 Simulation stays the single authority and Presentation stays read-only.
@@ -35,16 +34,16 @@ Delivery is a **Windows installer**. Running a newer installer updates the insta
 | ID | Requirement | Accepted by |
 |---|---|---|
 | R01 | Unity 6, URP, C# gameplay and generation, HLSL shading on the locked toolchain | Clean Client build |
-| R02 | Generated art by default; authored models, textures and clips only through the licensed art track ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)); CC0 photo-sourced PBR surfaces and HDRI skies only inside that track ([ADR-135](decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies)); never painted or AI image textures or sprites | Provenance scan, art-source manifest and regeneration from source |
-| R03 | Generated meshes, PBR arrays, LODs, skeletons, skin weights and sampled motion caches are allowed | Cache manifests name generator and inputs |
+| R02 | Licensed authored art by default: CC0 or CC-BY models, textures and clips, each file pinned in `Tools/art-sources.json` ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first), [ADR-160](decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process)); never AI image textures, paid or non-redistributable files | Provenance scan and art-source manifest |
+| R03 | Generated map meshes, collision, navigation, decals, icons and motion caches are allowed | Cache manifests name generator and inputs |
 | R04 | Reference: Ryzen 5 4600H integrated Radeon, 16 GB DDR4-3200 (two slots), NVMe | Hardware report records adapter, driver, channel mode and power |
 | R05 | Native 1280×720 Low at 30 FPS; 60 FPS is a stretch | [Performance](performance.md) gates on reference hardware |
 | R06 | Quality profiles and repeatable benchmarks | Profiles and workload fixtures |
 | R07 | Collision, cover, hit volumes, AI visibility and weapon rules are identical across graphics profiles | Cross-profile simulation tests |
 | R08 | Reproducible, versioned generation, done outside gameplay | [Generation](generation.md) and cache tests |
-| R10 | Modern weapons, soldiers (licensed authored bodies and clips with generated gear), environments, AI and FPS combat | Feature acceptance tests |
+| R10 | Modern weapons, soldiers (licensed authored bodies and clips), environments, AI and FPS combat | Feature acceptance tests |
 | R11 | Offline TDM at every catalog size, with safe respawn and immutable results | [TDM01–TDM08](acceptance.md#m9--team-deathmatch), REL02 |
-| R12 | Distinct packaged procedural maps, each supporting every catalog size | [MAP01–MAP03](acceptance.md#m10--maps-shell-and-settings), REL01 |
+| R12 | Distinct packaged maps, each supporting every catalog size | [MAP01–MAP03](acceptance.md#m10--maps-shell-and-settings), REL01 |
 | R13 | Real menus, pause, settings, scoreboard and results; persistent settings that actually apply | UI01–UI02, SET01–SET02 |
 | R14 | Source-matched installer with offline install and in-place upgrade | [REL01–REL06](acceptance.md#m11--release), INS01–INS06 |
 | R15 | Reference-comparable visuals against the approved comparison set | VD0–VD9 named owner review |
@@ -53,35 +52,24 @@ Two occupied memory slots do not prove dual-channel operation.
 
 ## Art boundary
 
-**Permitted sources:**
-- code;
-- numeric measurements;
-- analytic curves;
-- rule grammars;
-- JSON definitions;
-- test fixtures.
+Licensed authored art is the default ([ADR-160](decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process)). How to add a file is in [adding content](adding-content.md).
 
-**Not permitted:**
-- hand-edited mesh vertices or sculpts;
-- photo/PBR libraries or scans;
-- downloaded rigs;
-- AI image textures;
-- hand-keyed joint poses;
-- DCC exports;
-- third-party visual packs.
+**Licensed art rules** ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)):
+- CC0, CC-BY 4.0 or CC-BY 3.0 only, and redistributable (the repo is public). Nothing paid, nothing with unclear authorship (for example Fuse or Mixamo characters re-uploaded under a CC label).
+- Files live only under `UnityProject/Assets/Shooter/Art/`.
+- Every file is hash-pinned with author, source URL and licence in `Tools/art-sources.json`; CC-BY packs carry an attribution line, and `CREDITS.md` is generated from the manifest.
+- Import settings are owned by code (postprocessors), not by hand-edited `.meta` values.
+- No AI image textures.
 
-AI coding tools may write generators, but they may not slip authored assets into the output.
+**Still generated from code:**
+- map layouts, building shells, collision and navigation;
+- upper-body soldier motion and IK over the authored body (`SoldierMotion`);
+- UI icons, emblems and installer art;
+- decals, ambient-occlusion volumes and atmosphere.
 
-**Licensed art track** ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)). Authored models, textures and animation clips are permitted only when they are CC0 or CC-BY, live under `UnityProject/Assets/Shooter/Art/`, and are hash-pinned with author, source URL and license in `Tools/art-sources.json`. Soldiers are the first use: CC0 humanoid bodies and clips, dressed in generated military gear. Fire and smoke flipbooks are the second. The third is environment art ([ADR-135](decisions.md#adr-135--accepted-licensed-cc0-environment-surfaces-and-hdri-skies)): CC0 photo-sourced PBR surface sets (ambientCG) for the map material roles and CC0 HDRI skies (Poly Haven), including the photo/PBR library material the list above excludes elsewhere. Everything else in the list above still applies outside that track.
+Generated output must be deterministic and carry provenance. Low detail uses simplified meshes, not billboards.
 
-How generated output is treated:
-- **Textures** are algorithmic raster caches.
-- **Geometry** may be serialized in Unity native form with provenance.
-- **Animation** uses gait, IK and dynamics.
-- **Particles** use generated flipbooks, except fire and smoke, which use licensed CC0 flipbooks ([ADR-126](decisions.md#adr-126--accepted-licensed-fire-and-smoke-flipbooks-and-burning-wrecks)).
-- **Low detail** uses simplified meshes, not billboards.
-
-**Fonts and sound** are outside the 3D art rule. UI uses allowlisted fonts ([ADR-066](decisions.md#adr-066--accepted-non-commercial-ui-typeface-bank-barlow-condensed)). Combat audio is a provenance-recorded stereo PCM bank for non-commercial builds ([ADR-062](decisions.md#adr-062--accepted-stereo-foundauthored-combat-wav-bank-and-per-kind-distance-t089), [audio](features/audio.md)). Audio extracted from commercial games is out of scope.
+**Fonts and sound.** UI uses allowlisted fonts ([ADR-066](decisions.md#adr-066--accepted-non-commercial-ui-typeface-bank-barlow-condensed)). Combat audio is a provenance-recorded stereo PCM bank for non-commercial builds ([ADR-062](decisions.md#adr-062--accepted-stereo-foundauthored-combat-wav-bank-and-per-kind-distance-t089), [audio](features/audio.md)). Audio extracted from commercial games is out of scope.
 
 ## Non-goals
 

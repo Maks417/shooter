@@ -98,7 +98,7 @@ Every Unity wrapper re-runs the curation check. After one full hash verification
 
 **One editor session.** `-AndBuildClient` runs `ShooterBuild.CompileNativeGameContentAndBuildClient`: the navigation bake and the client build share one editor start-up. The build is an ordinary `build-client-<run>` folder with the same manifest and checks as `Build.ps1`, and `validation.json` records it as `buildRunDirectory`.
 
-**Build.** A build prints a run directory containing `player/Shooter.exe`, `build-manifest.json` and logs. The Client is IL2CPP/D3D11. Packed-source audits reject imported art, and splash and logo are off. After a successful build, `Build.ps1` deletes the never-shipped `*_BackUpThisFolder_ButDontShipItWithYourGame` and `*_BurstDebugInformation_DoNotShip` folders, about 1.15 GB per run, and records them in `run.json` as `removedDebugFolders`. The incremental IL2CPP cache stays in `UnityProject/Library`.
+**Build.** A build prints a run directory containing `player/Shooter.exe`, `build-manifest.json` and logs. The Client is IL2CPP/D3D11. The build rejects any art file missing from `Tools/art-sources.json`, and splash and logo are off. After a successful build, `Build.ps1` deletes the never-shipped `*_BackUpThisFolder_ButDontShipItWithYourGame` and `*_BurstDebugInformation_DoNotShip` folders, about 1.15 GB per run, and records them in `run.json` as `removedDebugFolders`. The incremental IL2CPP cache stays in `UnityProject/Library`.
 
 **Smoke.** Smoke needs the ready marker, at least 60 ticks and a clean exit. It is a diagnostic only.
 
@@ -178,7 +178,7 @@ Each wrapper keeps only its newest output (ADR-076). Small `*.json` reports move
 **What it touches.** Only per-commit folders `Artifacts/<area>/<40-hex commit>/`.
 
 **A run is kept when any of these holds:**
-- its full or short hash appears in a file tracked at HEAD (handoffs, `coordination.json`, locks, `evidence-retention.txt`);
+- its full or short hash appears in a file tracked at HEAD (handoff, status page, locks);
 - it is HEAD's run;
 - it is the newest run of its area;
 - it is within `-KeepRecentHours`;

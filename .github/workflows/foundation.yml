@@ -57,6 +57,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/verify_asmdef_graph.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python Tools/generate_credits.py --check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/generate_weapon_catalog.py --check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Tools/test_generate_weapon_catalog.py

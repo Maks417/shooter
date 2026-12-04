@@ -1,8 +1,8 @@
-# Procedural military FPS — documentation
+# Shooter — documentation
 
-This is a Unity 6 URP / C# / HLSL modern-world shooter. Meshes, materials, rigs and motion are generated from code and numeric recipes. The one exception is the licensed art track ([ADR-124](decisions.md#adr-124--accepted-licensed-authored-art-track-characters-first)): CC0/CC-BY soldier bodies and animation clips, dressed in generated gear.
+This is a Unity 6 URP / C# / HLSL modern-world shooter. Models, textures and clips are licensed CC0/CC-BY art; map layouts, collision, navigation and upper-body motion are generated from code ([ADR-160](decisions.md#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process)).
 
-The first version is offline Team Deathmatch for one human plus local bots, on three maps. It ships as a Windows installer that upgrades in place. Networking is parked under [ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence).
+The first version is offline Team Deathmatch for one human plus local bots, on three maps. It ships as a Windows installer that upgrades in place. There is no networking ([ADR-076](decisions.md#adr-076--accepted-offline-only-scope-and-bounded-local-evidence)).
 
 The reference machine is a Ryzen 5 4600H with integrated Radeon. The target is native 720p Low at 30 FPS.
 
@@ -18,13 +18,14 @@ Start with [next playable build](next-playable-build.md), the only page that tra
 | [Visual direction](visual-direction.md) | Quality target, references, VD0–VD9 gates and review rubric |
 | [Visual defect inventory](visual-defect-inventory.md) | P05 soldier status and open visual review items |
 | [Risks](risks.md) | Open risks and mitigations |
-| Milestone handoffs: [M8](milestones/m8-runtime-composition/handoff.md), [M9](milestones/m9-team-deathmatch/handoff.md), [M10](milestones/m10-maps-shell/handoff.md), [M11](milestones/m11-playable-release/handoff.md) | Evidence logs per delivery |
+| [M11 handoff](milestones/m11-playable-release/handoff.md) | Evidence log per delivery (M8–M10 handoffs are in git history) |
 
 ## Specifications
 
 | Document | Purpose |
 |---|---|
 | [Vision](vision.md) | Scope, requirements R01–R15, art boundary, non-goals |
+| [Adding content](adding-content.md) | How to add a weapon, prop, surface, soldier skin or sound |
 | [Architecture](architecture.md) | Assemblies, dependency rules, runtime composition, domain model |
 | [Repository layout](repo-layout.md) | Tree and toolchain |
 | [Contracts — C0](contract-details.md) | Frozen ports, DTOs, enums and buffers |
@@ -48,7 +49,7 @@ Start with [next playable build](next-playable-build.md), the only page that tra
 | [Maps](features/tdm-map-layouts.md) | Catalog, site plans, rules, packages, adding a map |
 | [Combat](features/combat.md) | Motor, weapons, damage |
 | [Combat AI](features/ai.md) | Bot perception, tactics, navigation |
-| [Weapons geometry](features/geometry-weapons.md) | Procedural weapon meshes and sights |
+| [Weapons geometry](features/geometry-weapons.md) | Weapon models, view models and sights |
 | [Soldiers and animation](features/soldiers-animation.md) | Soldier mesh, rig, analytic motion |
 | [Materials and rendering](features/materials-rendering.md) | Materials, lighting, post-processing |
 | [Audio](features/audio.md) | Sample bank, music, distance model |
@@ -70,11 +71,6 @@ Start with [next playable build](next-playable-build.md), the only page that tra
 
 C0 and Game-v1 are frozen. To change either, write an [ADR](decisions.md) and migrate the fixtures.
 
-Every change updates the affected page using real code paths. Status goes only in [next playable build](next-playable-build.md) and the handoffs. Feature pages describe current behavior, not a changelog; history lives in ADRs and git.
+Every change updates the affected page using real code paths. Status goes only in [next playable build](next-playable-build.md) and the handoff. Feature pages describe current behavior, not a changelog; history lives in ADRs and git.
 
-After editing docs:
-1. Run `python docs/verify_docs.py`.
-2. For an intentional change, run `--refresh-manifest`.
-3. Commit the updated `documentation-manifest.json`.
-
-Documentation hashes are never game test results.
+After editing docs, run `python docs/verify_docs.py`. It checks pages, index coverage, links and anchors.

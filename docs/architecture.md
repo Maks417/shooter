@@ -21,7 +21,7 @@ Read [contracts](contract-details.md), [Game-v1](game-session-contracts.md) and 
 | Shooter.World.Runtime | Pure nav compile, revisioned path adapter, streaming scheduler | Contracts, Game.Contracts |
 | Shooter.World.Unity (`World/`) | PhysX queries, NavMesh adapter, map runtime | World.Runtime, Generation.Core, Content.Maps, Unity |
 | Shooter.Presentation.Model | Unity-free view, HUD, menu, scoreboard, mixer and FX models | Contracts, Game.Contracts, VectorMath |
-| Shooter.Presentation | URP rendering, procedural rig, input, audio/FX adapters, session views | Presentation.Model, Contracts, Game.Contracts, Game.SessionPorts, Game.Settings, Content.Maps, Content.Runtime, Generation.Core, VectorMath, Unity |
+| Shooter.Presentation | URP rendering, authored soldier rig, input, audio/FX adapters, session views | Presentation.Model, Contracts, Game.Contracts, Game.SessionPorts, Game.Settings, Content.Maps, Content.Runtime, Generation.Core, VectorMath, Unity |
 | Shooter.Networking (parked) | Codec, prediction history, authority adapter; dormant, referenced by no Unity assembly, compiled only under `SHOOTER_NETWORKING` (never defined, so not in players) and tested only by `Tools/Networking.Tests` ([ADR-120](decisions.md#adr-120--accepted-parked-networking-behind-a-define-and-build-once-pure-lanes)) | Contracts, Bootstrap.Core, Simulation |
 | Shooter.Bootstrap.Core / .Runtime / .Release / .Client | The only composition root, tick driver, release helpers | Runtime assemblies |
 | Shooter.Build.Editor / .FeatureBuild.Editor | `ShooterBuild.*` entry points, native content build (NVB1 bakes and the ADR-133 prebuilt NavMesh install bundle), feature compilers | Bootstrap, World.Unity (install data), AssetCompiler.Editor |

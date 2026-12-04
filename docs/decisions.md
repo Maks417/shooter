@@ -14,12 +14,12 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | ADR | Status | Title | Superseded or amended |
 |---|---|---|---|
 | [ADR-001](#adr-001--accepted-unity-6-urp-rasterization) | Accepted | Unity 6 URP rasterization |  |
-| [ADR-002](#adr-002--accepted-zero-authored-visual-source-assets) | Accepted | zero authored visual source assets | licensed authored art track opened by ADR-124 |
+| [ADR-002](#adr-002--accepted-zero-authored-visual-source-assets) | Accepted | zero authored visual source assets | superseded by ADR-160 (licensed art first); track opened by ADR-124 |
 | [ADR-003](#adr-003--accepted-compilerruntime-separation) | Accepted | compiler/runtime separation |  |
 | [ADR-004](#adr-004--accepted-gameplay-independent-of-visual-quality) | Accepted | gameplay independent of visual quality |  |
 | [ADR-005](#adr-005--accepted-60-hz-authoritative-simulation) | Accepted | 60 Hz authoritative simulation |  |
 | [ADR-006](#adr-006--provisional-gameobjects-and-kinematic-motor) | Provisional | GameObjects and kinematic motor |  |
-| [ADR-007](#adr-007--provisional-generated-humanoid-plus-analytical-ik) | Provisional | generated humanoid plus analytical IK | product body amended by ADR-124 |
+| [ADR-007](#adr-007--provisional-generated-humanoid-plus-analytical-ik) | Provisional | generated humanoid plus analytical IK | generated body superseded by ADR-124/159/160; the analytical IK stays |
 | [ADR-008](#adr-008--provisional-transport-behind-pure-codec-port) | Provisional | transport behind pure codec port | parked by ADR-076 |
 | [ADR-009](#adr-009--accepted-reproducible-source-not-universal-deterministic-physics) | Accepted | reproducible source, not universal deterministic physics |  |
 | [ADR-010](#adr-010--provisional-bounded-compound-and-offline-first-scope) | Provisional | bounded compound and offline-first scope | scope replaced by ADR-033, ADR-076 |
@@ -172,6 +172,7 @@ Accepting a decision never certifies a runtime or hardware gate. The headings be
 | [ADR-157](#adr-157--accepted-licensed-brick-plaster-sheet-steel-and-roof-tile-surfaces-on-site-buildings) | Accepted | licensed brick, plaster, sheet-steel and roof-tile surfaces on site buildings | fourth application of ADR-135 surfaces; extends the ADR-109 site dressing; no schema or lock change |
 | [ADR-158](#adr-158--accepted-door-and-window-joinery-on-site-buildings-window-sills-drawn-as-wall) | Accepted | door and window joinery on site buildings; window sills drawn as wall | extends ADR-157; removes ADR-156's barrier prop; no schema or lock change |
 | [ADR-159](#adr-159--accepted-licensed-textured-soldier-body-rigged-by-script-in-place-of-the-low-poly-bodies) | Accepted | licensed textured soldier body, rigged by script, in place of the low-poly bodies | fifth application of ADR-124; narrows ADR-129/ADR-144 (first-person arms keep the earlier rig); no schema or lock change |
+| [ADR-160](#adr-160--accepted-licensed-art-first-retired-character-and-weapon-generators-networking-removed-lighter-process) | Accepted | licensed art first, retired character and weapon generators, networking removed, lighter process | supersedes ADR-002 and the ADR-007 generated body; completes ADR-124; removes the code parked by ADR-076/120; retires the ADR-019 feature lock in steps |
 
 ## ADR-001 — Accepted: Unity 6 URP rasterization
 
@@ -3385,3 +3386,35 @@ The owner installed Blender 5.3 so the first model could be rigged.
 - Skin weights are automatic: joints deform plausibly in the review poses, with visible stretching at the waist in a deep crouch.
 - Art grows by about 12 MB (FBX 2.7 MB, nine PNGs).
 - Rebuilding the rig needs Blender 5.3; nothing else in the toolchain does.
+
+## ADR-160 — Accepted: licensed art first, retired character and weapon generators, networking removed, lighter process
+
+Date 2026-12-04. **Context.** Owner decision after ADR-124 to ADR-159: the procedural-first rule (ADR-002) is dropped. Generated soldiers, guns and surfaces did not reach an acceptable look, and no measured performance win justified them. Every gun, the soldiers, the first-person arms, props, vehicles, building surfaces and skies are already licensed art. The repository still carried the old shape:
+- rules and public pages called the game procedural and banned imported art;
+- the generated soldier, first-person hands and gun meshes were still built, tested, packaged into every map and uploaded, but not drawn;
+- a new weapon still needed a procedural recipe and a feature-lock refreeze;
+- networking and the server target were dormant but wired into locks, scripts and checks;
+- the process assumed many parallel agents (docs hash manifest, `coordination.json`, per-milestone handoffs).
+
+**Decision.**
+- **Art.** Licensed authored art is the default for models, textures and clips, under the ADR-124 rules (CC0 or CC-BY, under `Assets/Shooter/Art/`, hash-pinned in `Tools/art-sources.json`, code-owned import). Adding an asset needs no ADR. `CREDITS.md` is generated from the manifest by `Tools/generate_credits.py`.
+- **Generated code that stays.** Map layouts, building shells, collision, navigation, `SoldierMotion` and its skeleton, UI icons, decals, AO volumes and atmosphere.
+- **Process, done with this record.**
+  - `docs/documentation-manifest.json` and the hash check in `docs/verify_docs.py` are removed; the script still checks pages, index coverage, links and anchors.
+  - `coordination.json` and `evidence-retention.txt` are removed. Runs they pinned in `Artifacts/` become candidates the next time `Clean-Artifacts.ps1 -Apply` is run by hand.
+  - The M8, M9 and M10 handoffs are removed; the M11 handoff stays as the delivery log.
+  - `AGENTS.md` describes a single-owner workflow.
+  - The C0 and Game-v1 contract locks, the toolchain and build locks, the content-format lock and art provenance stay.
+- **Removal, in later steps under this record:**
+  1. Networking: the `Networking` assembly, its tests and wrapper, the Dedicated Server build target and the server fields of `build-lock.json`. Git history keeps them.
+  2. Unreferenced tooling and the M1 gallery and benchmark paths.
+  3. Trigger grip, motion sockets and rail positions move from the feature recipes into the weapon definitions.
+  4. Generated soldier, hand and gun meshes leave the map and weapon packages (a content-format change with a lock refreeze).
+  5. The weapon, soldier, hand and `material.surface` generators, their tests and fixtures, and `feature-content-lock.json` are deleted, with `docs/weapon-recipe-baseline.md` and `docs/soldier-baseline.md`.
+
+**Consequences.**
+- ADR-002 is superseded. ADR-007's generated body is superseded; its analytical IK stays.
+- A docs edit no longer needs a manifest refresh.
+- Until step 5 lands, the feature lock still guards the generator sources, and a brand-new weapon id still needs a recipe.
+- Old evidence runs are no longer pinned by tracked files.
+- Restoring multiplayer starts from git history, not from parked code.

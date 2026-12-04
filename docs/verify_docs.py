@@ -1,13 +1,11 @@
-"""Verify delivered docs. Run: python verify_docs.py [--refresh-manifest]."""
+"""Verify docs structure: pages, index coverage, local links and anchors, fences. Run: python verify_docs.py."""
 from pathlib import Path
-import hashlib
 import json
 import re
 import sys
 from urllib.parse import unquote
 
 root = Path(__file__).resolve().parent
-refresh = '--refresh-manifest' in sys.argv
 errors = []
 pages = sorted(root.rglob('*.md'))
 links = 0
@@ -59,23 +57,10 @@ for page in pages:
     if page.resolve() not in reachable:
         errors.append(f'Unreachable from root index: {page.relative_to(root).as_posix()}')
 
-files = sorted(p for p in root.rglob('*') if p.is_file() and p.suffix in {'.md', '.py', '.json', '.bin'} and p.name not in {'documentation-manifest.json', 'verification-report.json'} and '__pycache__' not in p.parts)
-hashes = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-manifest_path = root / 'documentation-manifest.json'
-if refresh:
-    manifest_path.write_text(json.dumps({'schemaVersion': 1, 'designDate': '2026-11-11', 'files': hashes}, indent=2) + '\n', encoding='utf-8', newline='\n')
-elif not manifest_path.exists():
-    errors.append('Missing integrity manifest; intentional initial creation requires --refresh-manifest')
-else:
-    expected = json.loads(manifest_path.read_text(encoding='utf-8'))['files']
-    if expected != hashes:
-        errors.append('File inventory or SHA-256 differs from manifest')
-
 report = {'schemaVersion': 1, 'root': str(root), 'markdownFiles': len(pages),
           'wordCount': sum(len(p.read_text(encoding='utf-8').split()) for p in pages),
-          'relativeLinksChecked': links, 'integrityFiles': len(hashes), 'errors': errors,
+          'relativeLinksChecked': links, 'errors': errors,
           'result': 'PASS' if not errors else 'FAIL',
-          'scope': 'Documentation existence, index coverage, local links/anchors, fences and hashes including fixtures/scripts. No game implementation or runtime tests.'}
-(root / 'verification-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
+          'scope': 'Documentation existence, index coverage, local links/anchors and fences. No game implementation or runtime tests.'}
 print(json.dumps(report, indent=2))
 sys.exit(bool(errors))

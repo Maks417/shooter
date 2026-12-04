@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-`AGENTS.md` holds the binding project rules (scope/ownership, the art rule and its licensed art track, verification and completion duties). Read it first; this file only adds orientation and commands.
+`AGENTS.md` holds the binding project rules (scope, working rules, the art rule, verification and completion duties). Read it first; this file only adds orientation and commands.
 
 ## What this is
 
-A Unity 6 URP procedural military FPS (offline team deathmatch vs bots; networking and the dedicated server are parked under ADR-076) where geometry, materials, rigs and motion are generated from code/numeric recipes, except the licensed authored art track (ADR-124: CC0/CC-BY files under `Assets/Shooter/Art/`, pinned in `Tools/art-sources.json`; soldiers first). The repo is spec-heavy: `docs/` is the authoritative specification and status record, and work is organized as milestones (M0–M11) and numbered tasks (T0xx). Before any edit, find the current state and assignment in `docs/next-playable-build.md` (the only status page); gates and scenario IDs are in `docs/acceptance.md`; `docs/index.md` links everything else. Superseded pages are not kept in the tree: use git history. Design changes go through ADRs in `docs/decisions.md` (index table at the top).
+A Unity 6 URP military FPS (offline team deathmatch vs bots). Models, textures and clips are licensed authored art (ADR-124/160: CC0/CC-BY files under `Assets/Shooter/Art/`, pinned in `Tools/art-sources.json`); map layouts, collision, navigation and upper-body motion are generated from code. ADR-160 is retiring the old weapon/soldier generators, the feature lock and the parked networking/server code in steps; check its status row before touching them. Adding content: `docs/adding-content.md`. The repo is spec-heavy: `docs/` is the authoritative specification and status record, and work is organized as milestones (M0–M11) and numbered tasks (T0xx). Before any edit, find the current state and assignment in `docs/next-playable-build.md` (the only status page); gates and scenario IDs are in `docs/acceptance.md`; `docs/index.md` links everything else. Superseded pages are not kept in the tree: use git history. Design changes go through ADRs in `docs/decisions.md` (index table at the top).
 
 Toolchain is pinned in root `toolchain-lock.json` (Unity 6000.3.28f1 rev 8f082d2fe476, URP 17.3.0) and `global.json` (.NET SDK 10.0.301, no roll-forward). Never upgrade or substitute either.
 
@@ -73,7 +73,8 @@ Other `Compile-*`, `Measure-*`, `Benchmark-*` and `Review-Benchmark` wrappers ar
 
 ## Repo-specific gotchas
 
-- **Docs integrity manifest:** any change under `docs/` (`.md`/`.py`/`.json`/`.bin`) makes `docs/verify_docs.py` fail until you deliberately run `python docs/verify_docs.py --refresh-manifest` and commit the updated `docs/documentation-manifest.json`.
+- **Docs check:** `python docs/verify_docs.py` checks pages, index coverage, links and anchors only (the hash manifest was removed by ADR-160). A new page must be linked from `docs/index.md`.
+- **Credits:** after changing `Tools/art-sources.json` run `python Tools/generate_credits.py`; CI runs it with `--check`.
 - **Hash-locked docs:** `docs/content-format.md`, `docs/weapon-recipe-baseline.md`, `docs/soldier-baseline.md` and everything in `docs/fixtures`, `game-fixtures`, `feature-fixtures`, `feature-schemas` and `content-schemas` are pinned by the root lock files; editing them needs a reviewed lock refreeze (`python Tools/verify_<lock>.py --refreeze ADR-NNN`, never a hand edit). The feature lock hashes generator C# by code tokens, so comment-only edits there need no refreeze (ADR-121). ADR headings in `docs/decisions.md` are link anchors cited by schemas, locks and generator output, so never rename them.
 - **Unity `.meta` files:** every asset and folder under `UnityProject/Assets` needs its committed `.meta`. Missing or orphan metadata fails `Test-SourceProvenance.ps1`.
 - **Generated outputs** (`Assets/Shooter/Settings/provenance.json`, generated presets/scenes, goldens, lock files) are regenerated through their named `ShooterBuild` editor method or tool, never hand-edited to make checks pass.

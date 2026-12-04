@@ -27,8 +27,6 @@ def test_deferred_ledger_forbids_unmeasured_claims():
 
 
 def test_regression_matrix_runs():
-    # Ensure docs integrity matches working tree before matrix (closer refreshes on doc edits).
-    subprocess.run([sys.executable, str(REPO / "docs" / "verify_docs.py"), "--refresh-manifest"], cwd=str(REPO), check=True)
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         script = REPO / "Tools" / "ReleaseHardening" / "regression_matrix.py"
